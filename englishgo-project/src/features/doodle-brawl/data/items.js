@@ -21,7 +21,7 @@ export const ITEMS = {
   lunchbox: { en: 'Lunchbox', zh: '便當盒', tier: 1, price: 28, stats: { maxHp: 3 }, effect: 'lunch', text: '餅乾多回復 2 點生命，也更常掉落。' },
   flashlight: { en: 'Flashlight', zh: '手電筒', tier: 1, price: 30, stats: { range: 50, crit: 3 } },
   skateboard: { en: 'Skateboard', zh: '滑板', tier: 1, price: 28, stats: { speed: 12, armor: -1 } },
-  firecracker: { en: 'Firecracker', zh: '鞭炮', tier: 1, price: 34, stats: {}, effect: 'boom', text: '敵人倒下時有 25% 機率爆炸，波及身邊的敵人。' },
+  firecracker: { en: 'Firecracker', zh: '鞭炮', tier: 1, price: 34, stats: {}, effect: 'boom', text: '敵人倒下時有 20% 機率爆炸，波及身邊的敵人。' },
   bandage: { en: 'Bandage', zh: '繃帶', tier: 1, price: 30, stats: { regen: 2, maxHp: 2 } },
   // Rare
   robot: { en: 'Wind-up Robot', zh: '發條機器人', tier: 2, price: 55, stats: {}, effect: 'turret', text: '每一波開始時放下一台會自動射擊的小機器人。' },

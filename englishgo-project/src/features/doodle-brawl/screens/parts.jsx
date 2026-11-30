@@ -43,6 +43,21 @@ export function ThingText({ kind, id, tier }) {
   </div>;
 }
 
+// 1234 → "1.2k": damage numbers on small tiles.
+export function shortNumber(value) {
+  const n = Math.max(0, Math.round(value || 0));
+  if (n < 1000) return String(n);
+  if (n < 100000) return `${(n / 1000).toFixed(n < 10000 ? 1 : 0).replace(/\.0$/, '')}k`;
+  return `${Math.round(n / 1000)}k`;
+}
+
+// What a weapon or item dealt last wave, as a line for its detail view.
+export function DamageNote({ value, total }) {
+  if (value == null) return <p className="db-modal-note">買下後還沒上場，下一波結束就會顯示它造成的傷害。</p>;
+  const share = total > 0 ? Math.round((value / total) * 100) : 0;
+  return <p className="db-damage-note">上一波造成 <b>{Math.round(value).toLocaleString()}</b> 點傷害{share ? `（佔 ${share}%）` : ''}</p>;
+}
+
 export function thingName(kind, id) {
   const def = kind === 'weapon' ? WEAPONS[id] : ITEMS[id];
   return { en: def.en, zh: def.zh, art: kind === 'weapon' ? weaponArt(id) : itemArt(id), label: kind === 'weapon' ? `武器 · ${KIND_LABEL[def.kind]}` : '道具' };

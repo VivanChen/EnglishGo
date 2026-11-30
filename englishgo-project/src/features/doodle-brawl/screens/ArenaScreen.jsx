@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ELITE_WAVES, ENEMIES, WAVE_COUNT } from '../data/enemies.js';
+import { ELITE_WAVES, ENEMIES, WAVE_COUNT, freshEnemies } from '../data/enemies.js';
+import { enemyArt } from '../art.js';
 import { xpForLevel } from '../engine/build.js';
 import { STEP, createWorld, stepWorld, timeLeft } from '../engine/sim.js';
 import { createRenderer } from '../render/draw.js';
 import { play } from '../sound.js';
-import { StarIcon } from './parts.jsx';
+import { Art, StarIcon } from './parts.jsx';
 
 const KEYS = {
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
@@ -24,14 +25,17 @@ function snapshot(world) {
 
 function waveTitle(wave) {
   if (wave >= WAVE_COUNT) return { en: 'Final Wave', zh: '墨水大王來了！打倒牠就贏了。' };
-  const elite = ELITE_WAVES[wave];
-  if (elite) return { en: `Wave ${wave}`, zh: `小心！精英怪 ${ENEMIES[elite].en}（${ENEMIES[elite].zh}）會出現。` };
-  return { en: `Wave ${wave}`, zh: wave === 1 ? '撐到倒數結束，武器會自動攻擊！' : '撐到倒數結束！' };
+  if (ELITE_WAVES[wave]) return { en: `Wave ${wave}`, zh: '小心！這一波有精英怪。' };
+  if (wave === 1) return { en: `Wave ${wave}`, zh: '撐到倒數結束，武器會自動攻擊！' };
+  return { en: `Wave ${wave}`, zh: freshEnemies(wave).length ? '新的墨水怪出現了！撐到倒數結束！' : '撐到倒數結束！' };
 }
 
 export default function ArenaScreen({ run, paused, onPause, onDone, firstTime }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
+  const barsRef = useRef(null);
+  const hudRef = useRef(null);
+  const bossRef = useRef(null);
   const inputRef = useRef({ x: 0, y: 0 });
   const keysRef = useRef(new Set());
   const stickRef = useRef(null);
@@ -49,10 +53,12 @@ export default function ArenaScreen({ run, paused, onPause, onDone, firstTime })
   const [hint, setHint] = useState(firstTime);
   const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
+  // Monsters met for the first time get a longer intro with their picture.
+  const fresh = freshEnemies(run.wave);
   useEffect(() => {
-    const timer = window.setTimeout(() => setIntro(false), 2200);
+    const timer = window.setTimeout(() => setIntro(false), fresh.length ? 3400 : 2200);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [fresh.length]);
   useEffect(() => {
     if (!hint) return undefined;
     const timer = window.setTimeout(() => setHint(false), 7000);
@@ -67,19 +73,25 @@ export default function ArenaScreen({ run, paused, onPause, onDone, firstTime })
     const draw = createRenderer();
     const raf = window.requestAnimationFrame?.bind(window) || (cb => window.setTimeout(() => cb(performance.now()), 16));
     const cancel = window.cancelAnimationFrame?.bind(window) || window.clearTimeout;
-    let frameId = 0, last = performance.now(), acc = 0, hudAt = 0, reported = false;
-    let size = { width: 0, height: 0, dpr: 1 };
+    let frameId = 0, last = performance.now(), acc = 0, hudAt = 0, reported = false, ticked = Infinity;
+    let size = { width: 0, height: 0, dpr: 1, inset: 0 };
     const resize = () => {
       const rect = wrapRef.current?.getBoundingClientRect();
       if (!rect || !canvas) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      size = { width: rect.width, height: rect.height, dpr };
+      // The health and level bars cover the top of the stage; the camera
+      // frames the page below them.
+      const covered = [barsRef.current, bossRef.current].filter(Boolean).map(el => el.getBoundingClientRect().bottom - rect.top + 6);
+      const inset = Math.max(0, ...covered);
+      size = { width: rect.width, height: rect.height, dpr, inset };
       canvas.width = Math.max(1, Math.round(rect.width * dpr));
       canvas.height = Math.max(1, Math.round(rect.height * dpr));
     };
     resize();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     if (observer && wrapRef.current) observer.observe(wrapRef.current);
+    // The HUD grows when the boss bar appears.
+    if (observer && hudRef.current) observer.observe(hudRef.current);
     window.addEventListener('resize', resize);
     const frame = now => {
       frameId = raf(frame);
@@ -90,6 +102,11 @@ export default function ArenaScreen({ run, paused, onPause, onDone, firstTime })
         let steps = 0;
         while (acc >= STEP && steps < 6) { stepWorld(world, inputRef.current, STEP); acc -= STEP; steps += 1; }
         if (steps === 6) acc = 0;
+      }
+      // Tick for the last three seconds of a wave.
+      if (!world.final && world.phase === 'fight') {
+        const left = Math.ceil(world.duration - world.time);
+        if (left <= 3 && left >= 1 && left < ticked) { ticked = left; play('tick'); }
       }
       if (world.events.length) {
         const heard = new Set(world.events);
@@ -172,8 +189,8 @@ export default function ArenaScreen({ run, paused, onPause, onDone, firstTime })
       {stick && <div className="db-stick" style={{ left: stick.ox, top: stick.oy }} aria-hidden="true"><i style={{ transform: `translate(${stick.kx}px, ${stick.ky}px)` }}/></div>}
     </div>
 
-    <div className="db-hud">
-      <div className="db-hud-left">
+    <div ref={hudRef} className="db-hud">
+      <div ref={barsRef} className="db-hud-left">
         <div className={`db-bar is-hp ${lowHp ? 'is-low' : ''}`} role="meter" aria-label="生命" aria-valuemin={0} aria-valuemax={hud.maxHp} aria-valuenow={hud.hp}>
           <span style={{ width: `${hpRatio * 100}%` }}/><b>{hud.hp} / {hud.maxHp}</b>
         </div>
@@ -184,9 +201,6 @@ export default function ArenaScreen({ run, paused, onPause, onDone, firstTime })
       <div className="db-hud-center">
         <small lang="en">{run.wave >= WAVE_COUNT ? 'FINAL WAVE' : `WAVE ${run.wave} / ${WAVE_COUNT}`}</small>
         {hud.time !== null && <strong className={hud.time <= 5 && hud.phase === 'fight' ? 'is-ending' : ''} aria-live="off">{hud.time}</strong>}
-        {hud.boss && <div className="db-boss-bar" role="meter" aria-label="墨水大王的生命" aria-valuemin={0} aria-valuemax={hud.boss.maxHp} aria-valuenow={hud.boss.hp}>
-          <span style={{ width: `${(hud.boss.hp / hud.boss.maxHp) * 100}%` }}/><b lang="en">The Ink King</b>
-        </div>}
       </div>
       <div className="db-hud-right">
         <span className="db-hud-stars" aria-label={`星星 ${run.stars + hud.stars}`}><StarIcon size={20}/><b>{run.stars + hud.stars}</b></span>
@@ -195,9 +209,22 @@ export default function ArenaScreen({ run, paused, onPause, onDone, firstTime })
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="currentColor"/></svg>
         </button>
       </div>
+      {/* Its own row, so it never squeezes the hero's health bar on a phone. */}
+      {hud.boss && <div ref={bossRef} className="db-boss-bar" role="meter" aria-label="墨水大王的生命" aria-valuemin={0} aria-valuemax={hud.boss.maxHp} aria-valuenow={hud.boss.hp}>
+        <span style={{ width: `${(hud.boss.hp / hud.boss.maxHp) * 100}%` }}/><b lang="en">The Ink King</b>
+      </div>}
     </div>
 
-    {intro && hud.phase === 'fight' && <div className="db-banner is-intro" aria-live="polite"><b lang="en">{title.en}</b><span>{title.zh}</span></div>}
+    {intro && hud.phase === 'fight' && <div className="db-banner is-intro" aria-live="polite">
+      <b lang="en">{title.en}</b><span>{title.zh}</span>
+      {fresh.length > 0 && <ul className="db-intro-foes">{fresh.map(id => {
+        const def = ENEMIES[id];
+        return <li key={id} className={def.boss || def.elite ? 'is-big' : ''}>
+          <Art src={enemyArt(def.sprite || id)} label={def.en} size={def.boss || def.elite ? 64 : 52}/>
+          <span><em>{def.boss ? 'BOSS' : def.elite ? 'ELITE' : 'NEW'}</em><b lang="en">{def.en}</b> {def.zh}<small>{def.tip}</small></span>
+        </li>;
+      })}</ul>}
+    </div>}
     {hud.phase === 'outro' && <div className="db-banner is-clear" aria-live="polite"><b lang="en">{hud.outcome === 'victory' ? 'You Win!' : 'Wave Clear!'}</b><span>{hud.outcome === 'victory' ? '筆記本得救了！' : '星星收集中…'}</span></div>}
     {hud.phase === 'dead' && <div className="db-banner is-dead" aria-live="polite"><b lang="en">Oh no!</b><span>被墨水淹沒了…</span></div>}
     {hint && !intro && <div className="db-hint">{coarse ? '按住畫面任何地方拖曳來移動' : '用 WASD 或方向鍵移動（也可以按住滑鼠拖曳）'}<small>武器會自動瞄準最近的墨水怪</small></div>}

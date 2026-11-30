@@ -19,8 +19,26 @@ export function newRun({ seed, hero = 'sketch', difficulty = 'normal', startedAt
     wave: 1, phase: 'wave', stars: 0, xp: 0, level: 0, pendingLevels: 0, levelOffer: null, levelRerolls: 0,
     bonus: {}, weapons: [{ id: HEROES[heroId].weapon, tier: 0 }], items: {}, crates: 0, crate: null, shop: null,
     offerId: 0, kills: 0, damage: 0, words: [], waveLog: [], lastHarvest: 0,
+    damageBy: {}, lastItemDamage: {}, lastDamage: 0,
   };
 }
+
+// Folds a wave's damage report into the run: each weapon remembers what it
+// dealt last wave (shown in the shop), and the run keeps totals by weapon and
+// item for the summary.
+function recordDamage(run, result) {
+  const perWeapon = Array.isArray(result.weaponDamage) && result.weaponDamage.length === run.weapons.length ? result.weaponDamage : null;
+  const itemDamage = result.itemDamage || {};
+  const damageBy = { ...(run.damageBy || {}) };
+  run.weapons.forEach((weapon, index) => { if (perWeapon?.[index]) damageBy[weapon.id] = (damageBy[weapon.id] || 0) + perWeapon[index]; });
+  Object.entries(itemDamage).forEach(([id, value]) => { if (value) damageBy[id] = (damageBy[id] || 0) + value; });
+  return {
+    weapons: perWeapon ? run.weapons.map((weapon, index) => ({ ...weapon, dmg: perWeapon[index] })) : run.weapons,
+    damageBy, lastItemDamage: itemDamage, lastDamage: result.damage || 0,
+  };
+}
+
+const sumDamage = (a, b) => (a.dmg == null && b.dmg == null ? undefined : (a.dmg || 0) + (b.dmg || 0));
 
 // Adds a weapon, merging it into a same-tier copy when every slot is full.
 export function addWeapon(weapons, weapon) {
@@ -102,6 +120,7 @@ export function runReducer(run, action) {
       const result = action.result;
       const base = {
         ...run,
+        ...recordDamage(run, result),
         kills: run.kills + (result.kills || 0),
         damage: run.damage + (result.damage || 0),
         xp: result.xp ?? run.xp,
@@ -188,7 +207,7 @@ export function runReducer(run, action) {
       if (run.phase !== 'shop') return run;
       const partner = combinePartner(run.weapons, action.index);
       if (partner < 0) return run;
-      const weapons = run.weapons.map((weapon, i) => (i === action.index ? { ...weapon, tier: weapon.tier + 1 } : weapon)).filter((_, i) => i !== partner);
+      const weapons = run.weapons.map((weapon, i) => (i === action.index ? { ...weapon, tier: weapon.tier + 1, dmg: sumDamage(weapon, run.weapons[partner]) } : weapon)).filter((_, i) => i !== partner);
       return { ...run, weapons };
     }
     case 'NEXT_WAVE': {

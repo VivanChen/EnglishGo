@@ -64,6 +64,26 @@ describe('Doodle Brawl', () => {
     expect(JSON.parse(localStorage.getItem(RUN_KEY)).stars).toBeLessThan(200);
     fireEvent.click(screen.getByRole('button', { name: '開始第 2 波 →' }));
     expect(await screen.findByText('WAVE 2 / 12')).toBeInTheDocument();
+    // Wave 2 brings a new monster, introduced by name.
+    expect(screen.getByText('Blot')).toBeInTheDocument();
+    expect(screen.getByText('又大又硬，但走得很慢。')).toBeInTheDocument();
+  });
+
+  it('shows what each weapon and item dealt last wave', () => {
+    let run = { ...newRun({ seed: 42, hero: 'sketch', difficulty: 'easy' }), weapons: [{ id: 'pencil', tier: 0 }, { id: 'ruler', tier: 0 }], items: { firecracker: 2, snack: 1 } };
+    run = runReducer(run, { type: 'WAVE_DONE', result: { outcome: 'cleared', stars: 20, kills: 20, xp: 3, level: 0, levelsGained: 0, crates: 0, damage: 400, weaponDamage: [250, 50], itemDamage: { firecracker: 100 } } });
+    save(run);
+    view();
+    fireEvent.click(screen.getByRole('button', { name: /繼續/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Pencil I 階，上一波傷害 250/ }));
+    expect(screen.getByText(/上一波造成/)).toHaveTextContent('上一波造成 250 點傷害（佔 63%）');
+    fireEvent.click(screen.getByRole('dialog').parentElement);
+    fireEvent.click(screen.getByRole('button', { name: /Firecracker 鞭炮 × 2/ }));
+    const dialog = screen.getByRole('dialog', { name: '鞭炮 × 2' });
+    expect(within(dialog).getByText(/上一波造成/)).toHaveTextContent('100 點傷害（佔 25%）');
+    fireEvent.click(within(dialog).getByRole('button', { name: '關閉' }));
+    fireEvent.click(screen.getByRole('button', { name: /Snack 點心/ }));
+    expect(screen.getByRole('dialog', { name: '點心' })).not.toHaveTextContent('上一波造成');
   });
 
   it('combines two matching weapons from the build panel', () => {
@@ -119,7 +139,7 @@ describe('Doodle Brawl', () => {
   });
 
   it('sums up a lost run with the crate words to review', () => {
-    let run = { ...shopRun(20), words: [{ w: 'apple', m: '蘋果', ok: true, wave: 1 }, { w: 'river', m: '河流', ok: false, wave: 1 }] };
+    let run = { ...shopRun(20), words: [{ w: 'apple', m: '蘋果', ok: true, wave: 1 }, { w: 'river', m: '河流', ok: false, wave: 1 }], damageBy: { robot: 300, pencil: 900 } };
     run = runReducer(runReducer(run, { type: 'NEXT_WAVE' }), { type: 'WAVE_DONE', result: { outcome: 'dead', stars: 2, kills: 5, xp: 1, level: 0, levelsGained: 0, crates: 0, damage: 30 }, at: Date.now() });
     expect(run.phase).toBe('defeat');
     const speak = vi.fn(), onAgain = vi.fn();
@@ -128,6 +148,11 @@ describe('Doodle Brawl', () => {
     expect(screen.getByText('在第 2 波倒下了')).toBeInTheDocument();
     expect(screen.getByText(/新英雄解鎖/)).toHaveTextContent('Zip');
     expect(screen.getByText(/答對 1 \/ 2/)).toBeInTheDocument();
+    const ranking = screen.getByText('傷害排行').closest('div');
+    expect(within(ranking).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(ranking).getAllByRole('listitem')[0]).toHaveTextContent('Pencil');
+    expect(within(ranking).getAllByRole('listitem')[1]).toHaveTextContent('Wind-up Robot');
+    expect(within(ranking).getAllByRole('listitem')[0]).toHaveTextContent('900');
     fireEvent.click(screen.getByRole('button', { name: '聽 river' }));
     expect(speak).toHaveBeenCalledWith('river');
     fireEvent.click(screen.getByRole('button', { name: /再玩一次/ }));

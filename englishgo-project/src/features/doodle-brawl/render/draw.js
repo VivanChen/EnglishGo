@@ -3,7 +3,7 @@
 // and keeps no game state of its own.
 import { ENEMIES } from '../data/enemies.js';
 import { HEROES } from '../data/heroes.js';
-import { ARENA } from '../engine/sim.js';
+import { ARENA, SPLAT_LIFE } from '../engine/sim.js';
 import { enemyArt, heroArt, itemArt, loadSprite, pickupArt, weaponArt, whiteSprite } from '../art.js';
 
 const TAU = Math.PI * 2;
@@ -19,6 +19,26 @@ export function viewScale(width, height) {
   const scale = height > width ? width / 490 : height / 560;
   return Math.max(0.5, Math.min(1.25, scale));
 }
+
+// Where the page sits on screen. `inset` is the strip at the top that the HUD
+// covers: the camera frames the play area below it, so the hero (and monsters
+// spawning along the top edge) never hide under the health bar.
+export function camera(world, { width, height, inset = 0 }) {
+  const top = Math.max(0, Math.min(inset, height * 0.3));
+  const playH = height - top;
+  const scale = viewScale(width, playH);
+  const p = world.player;
+  const halfW = width / scale / 2, halfH = playH / scale / 2;
+  const camX = halfW * 2 >= ARENA.w + 80 ? ARENA.w / 2 : Math.max(halfW - 40, Math.min(ARENA.w - halfW + 40, p.x));
+  const camY = halfH * 2 >= ARENA.h + 80 ? ARENA.h / 2 : Math.max(halfH - 40, Math.min(ARENA.h - halfH + 40, p.y));
+  const originX = width / 2, originY = top + playH / 2;
+  return {
+    scale, camX, camY, originX, originY, top,
+    toScreen: (x, y) => ({ x: originX + (x - camX) * scale, y: originY + (y - camY) * scale }),
+  };
+}
+
+const reducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function mulberry(seed) {
   let s = seed >>> 0;
@@ -117,14 +137,13 @@ function sprite(ctx, src, x, y, size, { rot = 0, flipX = false, flipY = false, s
 
 export function createRenderer() {
   let doodles = null, doodleWave = 0;
+  const calm = reducedMotion();
   return function draw(ctx, world, view) {
     const { width, height, dpr, time } = view;
-    const scale = viewScale(width, height);
+    const cam = camera(world, view);
+    const { scale, camX, camY, originX, originY } = cam;
     const p = world.player;
-    const halfW = width / scale / 2, halfH = height / scale / 2;
-    const camX = halfW * 2 >= ARENA.w + 80 ? ARENA.w / 2 : Math.max(halfW - 40, Math.min(ARENA.w - halfW + 40, p.x));
-    const camY = halfH * 2 >= ARENA.h + 80 ? ARENA.h / 2 : Math.max(halfH - 40, Math.min(ARENA.h - halfH + 40, p.y));
-    const shake = world.shake > 0 ? world.shake : 0;
+    const shake = world.shake > 0 && !calm ? world.shake : 0;
     const sx = shake ? (Math.random() - 0.5) * shake : 0, sy = shake ? (Math.random() - 0.5) * shake : 0;
     if (doodleWave !== world.wave || !doodles) { doodles = makeDoodles(world.wave); doodleWave = world.wave; }
 
@@ -134,10 +153,11 @@ export function createRenderer() {
     // Desk
     ctx.fillStyle = '#e9dcc3';
     ctx.fillRect(0, 0, width, height);
-    ctx.translate(width / 2 + sx, height / 2 + sy);
+    ctx.translate(originX + sx, originY + sy);
     ctx.scale(scale, scale);
     ctx.translate(-camX, -camY);
-    const left = camX - halfW - 10, right = camX + halfW + 10, top = camY - halfH - 10, bottom = camY + halfH + 10;
+    const left = camX - originX / scale - 10, right = camX + (width - originX) / scale + 10;
+    const top = camY - originY / scale - 10, bottom = camY + (height - originY) / scale + 10;
 
     // Paper sheet
     ctx.fillStyle = 'rgba(80, 60, 30, .18)';
@@ -168,7 +188,7 @@ export function createRenderer() {
     for (const s of world.fx.splats) {
       if (s.x < left - 80 || s.x > right + 80 || s.y < top - 80 || s.y > bottom + 80) continue;
       ctx.fillStyle = s.color;
-      ctx.globalAlpha = 0.16;
+      ctx.globalAlpha = 0.16 * Math.max(0, Math.min(1, (SPLAT_LIFE - (s.age || 0)) / 3));
       blob(ctx, s.x, s.y, s.r, s.seed);
       ctx.fill();
     }
@@ -368,10 +388,10 @@ export function createRenderer() {
     for (const e of world.enemies) {
       const def = ENEMIES[e.type];
       if (!def.elite && !def.boss) continue;
-      const ex = (e.x - camX) * scale + width / 2, ey = (e.y - camY) * scale + height / 2;
-      if (ex > 0 && ex < width && ey > 0 && ey < height) continue;
-      const angle = Math.atan2(ey - height / 2, ex - width / 2);
-      const px = Math.max(26, Math.min(width - 26, ex)), py = Math.max(80, Math.min(height - 26, ey));
+      const { x: ex, y: ey } = cam.toScreen(e.x, e.y);
+      if (ex > 0 && ex < width && ey > cam.top && ey < height) continue;
+      const angle = Math.atan2(ey - originY, ex - originX);
+      const px = Math.max(26, Math.min(width - 26, ex)), py = Math.max(cam.top + 26, Math.min(height - 26, ey));
       ctx.save();
       ctx.translate(px, py); ctx.rotate(angle);
       ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;

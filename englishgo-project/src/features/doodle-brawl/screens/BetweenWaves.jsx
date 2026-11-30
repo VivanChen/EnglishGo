@@ -8,7 +8,7 @@ import { computeStats, recycleValue, rerollCost, weaponSellValue } from '../engi
 import { addWeapon, combinePartner } from '../engine/run.js';
 import { itemArt, pickupArt, weaponArt } from '../art.js';
 import { play } from '../sound.js';
-import { Art, Modal, StarIcon, Stars, StatSheet, ThingText, TierTag, thingName } from './parts.jsx';
+import { Art, DamageNote, Modal, StarIcon, Stars, StatSheet, ThingText, TierTag, shortNumber, thingName } from './parts.jsx';
 
 function Header({ run, kicker, title, children }) {
   return <header className="db-between-head">
@@ -146,6 +146,7 @@ function OfferCard({ run, slot, index, dispatch }) {
 export function ShopScreen({ run, dispatch, onNext }) {
   const stats = useMemo(() => computeStats(run), [run]);
   const [picked, setPicked] = useState(null);
+  const [itemPicked, setItemPicked] = useState(null);
   const [sheet, setSheet] = useState(false);
   const cost = rerollCost(run.wave, run.shop.rerolls);
   const nextWave = run.wave + 1;
@@ -172,15 +173,17 @@ export function ShopScreen({ run, dispatch, onNext }) {
             const w = run.weapons[index];
             if (!w) return <span key={index} className="db-slot is-empty" aria-hidden="true"/>;
             const canCombine = combinePartner(run.weapons, index) >= 0;
-            return <button type="button" key={index} className={`db-slot ${canCombine ? 'can-combine' : ''}`} style={{ '--tier': TIERS[w.tier].color }} onClick={() => { play('select'); setPicked(index); }} aria-label={`${WEAPONS[w.id].en} ${TIERS[w.tier].roman} 階${canCombine ? '，可以合成' : ''}`}>
+            const dealt = w.dmg != null ? `，上一波傷害 ${Math.round(w.dmg)}` : '';
+            return <button type="button" key={index} className={`db-slot ${canCombine ? 'can-combine' : ''}`} style={{ '--tier': TIERS[w.tier].color }} onClick={() => { play('select'); setPicked(index); }} aria-label={`${WEAPONS[w.id].en} ${TIERS[w.tier].roman} 階${canCombine ? '，可以合成' : ''}${dealt}`}>
               <Art src={weaponArt(w.id)} label={WEAPONS[w.id].en} size={44}/><b lang="en">{TIERS[w.tier].roman}</b>{canCombine && <i aria-hidden="true">⇧</i>}
+              {w.dmg != null && <small className="db-slot-dmg" aria-hidden="true">⚔ {shortNumber(w.dmg)}</small>}
             </button>;
           })}
         </div>
         <h3>道具 <small>{itemList.reduce((sum, [, count]) => sum + count, 0)}</small></h3>
-        {itemList.length ? <div className="db-item-list">{itemList.map(([id, count]) => <span key={id} className="db-item-chip" title={`${ITEMS[id].en} ${ITEMS[id].zh}`} style={{ '--tier': TIERS[ITEMS[id].tier].color }}>
+        {itemList.length ? <div className="db-item-list">{itemList.map(([id, count]) => <button type="button" key={id} className="db-item-chip" title={`${ITEMS[id].en} ${ITEMS[id].zh}`} aria-label={`${ITEMS[id].en} ${ITEMS[id].zh}${count > 1 ? ` × ${count}` : ''}`} style={{ '--tier': TIERS[ITEMS[id].tier].color }} onClick={() => { play('select'); setItemPicked(id); }}>
           <Art src={itemArt(id)} label={ITEMS[id].en} size={36}/>{count > 1 && <b>×{count}</b>}
-        </span>)}</div> : <p className="db-empty">還沒有道具。道具的效果可以疊加！</p>}
+        </button>)}</div> : <p className="db-empty">還沒有道具。道具的效果可以疊加！</p>}
       </aside>
     </div>
     <div className="db-shop-go">
@@ -190,11 +193,18 @@ export function ShopScreen({ run, dispatch, onNext }) {
 
     {weapon && <Modal title={`${WEAPONS[weapon.id].zh} ${TIERS[weapon.tier].roman}`} kicker={WEAPONS[weapon.id].en} onClose={() => setPicked(null)} className="db-weapon-modal">
       <div className="db-weapon-detail" style={{ '--tier': TIERS[weapon.tier].color }}><Art src={weaponArt(weapon.id)} label={WEAPONS[weapon.id].en} size={88}/><ThingText kind="weapon" id={weapon.id} tier={weapon.tier}/></div>
+      <DamageNote value={weapon.dmg} total={run.lastDamage}/>
       {partner < 0 && weapon.tier < 3 && <p className="db-modal-note">再拿到一把 {TIERS[weapon.tier].roman} 階的{WEAPONS[weapon.id].zh}就能合成升級。</p>}
       <div className="db-modal-actions">
         <button type="button" className="db-btn is-danger" disabled={run.weapons.length <= 1} onClick={() => { play('buy'); dispatch({ type: 'SELL', index: picked }); setPicked(null); }}>賣出 <StarIcon size={16}/>+{weaponSellValue(weapon, run.wave)}</button>
         <button type="button" className="db-btn is-primary" disabled={partner < 0} onClick={() => { play('levelup'); dispatch({ type: 'COMBINE', index: picked }); setPicked(null); }}>合成升級 → {TIERS[Math.min(3, weapon.tier + 1)].roman}</button>
       </div>
+    </Modal>}
+    {itemPicked && ITEMS[itemPicked] && <Modal title={`${ITEMS[itemPicked].zh}${run.items[itemPicked] > 1 ? ` × ${run.items[itemPicked]}` : ''}`} kicker={ITEMS[itemPicked].en} onClose={() => setItemPicked(null)} className="db-weapon-modal">
+      <div className="db-weapon-detail" style={{ '--tier': TIERS[ITEMS[itemPicked].tier].color }}><Art src={itemArt(itemPicked)} label={ITEMS[itemPicked].en} size={88}/><ThingText kind="item" id={itemPicked} tier={ITEMS[itemPicked].tier}/></div>
+      {run.items[itemPicked] > 1 && <p className="db-modal-note">你有 {run.items[itemPicked]} 個，效果已經疊加 {run.items[itemPicked]} 次。</p>}
+      {run.lastItemDamage?.[itemPicked] != null && <DamageNote value={run.lastItemDamage[itemPicked]} total={run.lastDamage}/>}
+      <div className="db-modal-actions"><button type="button" className="db-btn is-primary" autoFocus onClick={() => setItemPicked(null)}>關閉</button></div>
     </Modal>}
     {sheet && <Modal title="能力值" kicker="STATS" onClose={() => setSheet(false)} className="db-sheet-modal">
       <StatSheet stats={stats}/>

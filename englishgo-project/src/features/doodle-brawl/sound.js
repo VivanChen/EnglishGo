@@ -102,6 +102,7 @@ const SOUNDS = {
   right: () => [659, 880, 1175, 1568].forEach((f, i) => tone(f, { at: i * 0.06, dur: 0.28, gain: 0.045, type: 'triangle' })),
   wrong: () => tone(440, { dur: 0.3, gain: 0.04, to: 300, type: 'sine' }),
   go: () => [392, 523, 784].forEach((f, i) => tone(f, { at: i * 0.08, dur: 0.2, gain: 0.05, type: 'triangle' })),
+  tick: () => tone(1320, { dur: 0.07, gain: 0.035, type: 'square' }),
 };
 
 export function play(name) {

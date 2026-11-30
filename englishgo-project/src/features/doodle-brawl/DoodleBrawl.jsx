@@ -3,7 +3,7 @@ import { buildRunePool } from '../echo-archive/chant.js';
 import { HERO_IDS, heroUnlocked } from './data/heroes.js';
 import { SAVE_VERSION, runReducer } from './engine/run.js';
 import { makeSeed } from './engine/rng.js';
-import { play, setHapticsEnabled, setSoundEnabled } from './sound.js';
+import { hasHaptics, play, setHapticsEnabled, setSoundEnabled } from './sound.js';
 import ArenaScreen from './screens/ArenaScreen.jsx';
 import { CrateScreen, LevelUpScreen, ShopScreen } from './screens/BetweenWaves.jsx';
 import { NewRunScreen, SummaryScreen, TitleScreen } from './screens/Menus.jsx';
@@ -142,6 +142,7 @@ export default function DoodleBrawl({ lv = 'elementary', onBack, onXp, trackWeak
         <Toggle label="音效" hint="射擊、撿星星和升級的聲音" checked={settings.sfx} onChange={value => setSetting('sfx', value)}/>
         <Toggle label="寶箱密語" hint="開寶箱前的英文單字題" checked={settings.words} onChange={value => setSetting('words', value)}/>
         <Toggle label="單字發音" hint="寶箱密語出現時唸出英文" checked={settings.voice} onChange={value => setSetting('voice', value)}/>
+        {hasHaptics() && <Toggle label="震動" hint="受傷時手機會輕輕震動" checked={settings.haptics} onChange={value => setSetting('haptics', value)}/>}
       </div>
       <p className="db-modal-note">{inWave ? '離開的話，這一波會從頭開始；之前的進度都會保留。' : '進度會自動保存。'}</p>
       <div className="db-modal-actions is-stack">

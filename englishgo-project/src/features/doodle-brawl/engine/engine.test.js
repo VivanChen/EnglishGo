@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMIES, WAVE_COUNT, enemyHp, waveDuration } from '../data/enemies.js';
+import { ENEMIES, WAVE_COUNT, enemyHp, freshEnemies, waveDuration } from '../data/enemies.js';
 import { HEROES, HERO_IDS, heroUnlocked } from '../data/heroes.js';
 import { ITEMS, ITEM_IDS } from '../data/items.js';
 import { STATS } from '../data/stats.js';
@@ -7,7 +7,8 @@ import { WEAPONS, WEAPON_IDS } from '../data/weapons.js';
 import { armorFactor, computeStats, rerollCost, tierOdds, xpForLevel } from './build.js';
 import { botBetweenWaves, playRun, playWave } from './bot.js';
 import { addWeapon, combinePartner, newRun, runReducer } from './run.js';
-import { STEP, createWorld, stepWorld } from './sim.js';
+import { ARENA, SPLAT_LIFE, STEP, createWorld, stepWorld } from './sim.js';
+import { camera } from '../render/draw.js';
 
 const start = (options = {}) => newRun({ seed: 1234, hero: 'sketch', difficulty: 'normal', ...options });
 
@@ -43,6 +44,15 @@ describe('Doodle Brawl data', () => {
     expect(heroUnlocked('zip', { bestWave: 5 })).toBe(false);
     expect(heroUnlocked('zip', { bestWave: 6 })).toBe(true);
     expect(heroUnlocked('lucky', { wins: 1 })).toBe(true);
+  });
+
+  it('introduces each new monster once, in the wave it first appears', () => {
+    expect(freshEnemies(1)).toEqual(['scribble']);
+    expect(freshEnemies(3)).toEqual(['dash']);
+    expect(freshEnemies(6)).toEqual(['grumble']);
+    expect(freshEnemies(7)).toEqual([]);
+    expect(freshEnemies(WAVE_COUNT)).toEqual(['king']);
+    Object.entries(ENEMIES).filter(([id]) => id !== 'mini').forEach(([id, def]) => expect(def.tip, id).toBeTruthy());
   });
 
   it('makes later waves longer and monsters tougher, with a boss at the end', () => {
@@ -121,6 +131,62 @@ describe('the arena', () => {
     expect(world.player.hp).toBe(world.player.maxHp - 3);
   });
 
+  it('credits every point of damage to the weapon or item that dealt it', () => {
+    const run = { ...start(), wave: 5, weapons: [{ id: 'pencil', tier: 1 }, { id: 'glue', tier: 1 }, { id: 'eraser', tier: 0 }], items: { robot: 1, kite: 1, firecracker: 2 }, bonus: { maxHp: 40 } };
+    const { result } = playWave(run);
+    expect(result.weaponDamage).toHaveLength(3);
+    result.weaponDamage.forEach(value => expect(value).toBeGreaterThan(0));
+    expect(result.itemDamage.robot).toBeGreaterThan(0);
+    const total = result.weaponDamage.reduce((a, b) => a + b, 0) + Object.values(result.itemDamage).reduce((a, b) => a + b, 0);
+    expect(total).toBe(result.damage);
+  });
+
+  it('points the Ink King’s charge warning at the hero, then holds it just before the dash', () => {
+    const world = createWorld({ ...start(), wave: WAVE_COUNT });
+    world.player.x = 300; world.player.y = 500;
+    // Half health is phase two, whose second move is a charge.
+    world.enemies.push({ ...createWorld(start()).player, id: 7, type: 'king', x: 900, y: 500, r: 62, hp: 10000, maxHp: 20000, speed: 0, dmg: 6, state: 'walk', t: 0, cd: 0, dirX: 0, dirY: 0, chain: 0, kx: 0, ky: 0, flash: 0, slowT: 0, slowK: 0, face: -1, wob: 0, born: 1, kiteCd: 0, phase: 2, spin: 0, volley: 0, plan: 0 });
+    world.boss = world.enemies[0];
+    world.bossSpawned = true;
+    world.weapons = [];
+    const boss = world.boss;
+    stepWorld(world, {}, STEP);
+    expect(boss).toMatchObject({ state: 'windup', next: 'charge' });
+    expect(boss.dirX).toBeCloseTo(-1);
+    // While winding up, the warning line follows the hero…
+    world.player.y = 300;
+    for (let i = 0; i < 10; i++) stepWorld(world, {}, STEP);
+    expect(boss.dirY).toBeLessThan(-0.1);
+    // …until just before the dash, when it holds still so a sidestep works.
+    while (boss.t < 0.56) stepWorld(world, {}, STEP);
+    const held = { x: boss.dirX, y: boss.dirY };
+    world.player.y = 900;
+    while (boss.state === 'windup') stepWorld(world, {}, STEP);
+    expect(boss.state).toBe('dash');
+    expect(boss.dirX).toBeCloseTo(held.x);
+    expect(boss.dirY).toBeCloseTo(held.y);
+  });
+
+  it('fades ink splats away after a while', () => {
+    const world = playWave(start());
+    expect(world.fx.splats.every(splat => splat.age <= SPLAT_LIFE)).toBe(true);
+    const fresh = createWorld(start());
+    fresh.fx.splats.push({ x: 10, y: 10, r: 10, color: '#000', rot: 0, seed: 1, age: SPLAT_LIFE - 0.01 });
+    stepWorld(fresh, {}, STEP * 3);
+    expect(fresh.fx.splats).toHaveLength(0);
+  });
+
+  it('frames the hero below the HUD even at the top edge of the page', () => {
+    const world = createWorld(start());
+    world.player.y = world.player.r;
+    const inset = 70;
+    const cam = camera(world, { width: 390, height: 760, inset });
+    expect(cam.toScreen(world.player.x, world.player.y - 40).y).toBeGreaterThan(inset);
+    const wide = camera(world, { width: 1280, height: 720, inset });
+    expect(wide.toScreen(world.player.x, world.player.y - 40).y).toBeGreaterThan(inset);
+    expect(wide.toScreen(ARENA.w / 2, ARENA.h / 2).x).toBeCloseTo(640, -2);
+  });
+
   it('ends the final wave when the Ink King falls', () => {
     const run = { ...start({ difficulty: 'easy' }), wave: WAVE_COUNT, weapons: [{ id: 'pencil', tier: 3 }, { id: 'pencil', tier: 3 }, { id: 'highlighter', tier: 3 }, { id: 'eraser', tier: 3 }, { id: 'crayon', tier: 3 }, { id: 'plane', tier: 3 }], items: { crown: 3, trophy: 3, backpack: 4, raincoat: 3 } };
     const world = createWorld(run);
@@ -190,6 +256,22 @@ describe('between waves', () => {
     run = runReducer(run, { type: 'WAVE_DONE', result: { outcome: 'cleared', stars: 5, kills: 5, xp: run.xp, level: run.level, levelsGained: 0, crates: 0, damage: 10 } });
     expect(run.phase).toBe('shop');
     expect(run.shop.slots[3]).toMatchObject({ key: kept.key, id: kept.id, locked: true });
+  });
+
+  it('remembers what each weapon dealt last wave and totals the run', () => {
+    const run = { ...start(), weapons: [{ id: 'pencil', tier: 0 }, { id: 'pencil', tier: 0 }, { id: 'ruler', tier: 0 }] };
+    const result = { outcome: 'cleared', stars: 5, kills: 5, xp: 0, level: 0, levelsGained: 0, crates: 0, damage: 360, weaponDamage: [100, 60, 150], itemDamage: { robot: 50 } };
+    let next = runReducer(run, { type: 'WAVE_DONE', result });
+    while (next.phase === 'levelup') next = runReducer(next, { type: 'PICK_LEVEL', index: 0 });
+    expect(next.weapons.map(w => w.dmg)).toEqual([100, 60, 150]);
+    expect(next.damageBy).toEqual({ pencil: 160, ruler: 150, robot: 50 });
+    expect(next.lastItemDamage).toEqual({ robot: 50 });
+    expect(next.lastDamage).toBe(360);
+    const combined = runReducer(next, { type: 'COMBINE', index: 0 });
+    expect(combined.weapons).toEqual([{ id: 'pencil', tier: 1, dmg: 160 }, { id: 'ruler', tier: 0, dmg: 150 }]);
+    // A report that doesn't match the weapons (an old save) leaves them alone.
+    const odd = runReducer(run, { type: 'WAVE_DONE', result: { ...result, weaponDamage: [1] } });
+    expect(odd.weapons).toEqual(run.weapons);
   });
 
   it('merges weapons: two of the same tier become the next tier', () => {

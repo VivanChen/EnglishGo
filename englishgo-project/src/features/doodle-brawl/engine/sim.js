@@ -9,10 +9,14 @@ import { rnd, weighted } from './rng.js';
 
 export const STEP = 1 / 60;
 export const ARENA = { w: 1400, h: 1000 };
+// Ink splats left by defeated monsters fade away after this many seconds.
+export const SPLAT_LIFE = 16;
 const PLAYER_R = 18;
 const BASE_SPEED = 215;
 const BASE_PICKUP = 72;
 const MAX_STAR_DROPS = 150;
+// A charge stops turning this long before it dashes, so a quick sidestep dodges it.
+const AIM_LOCK = 0.18;
 const TAU = Math.PI * 2;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -32,11 +36,11 @@ export function createWorld(run, options = {}) {
     rng: ((options.seed ?? run.seed) ^ Math.imul(run.wave + 1, 0x9e3779b1)) >>> 0,
     time: 0, duration: waveDuration(run.wave), phase: 'fight', outro: 0, done: false, result: null,
     player: { x: ARENA.w / 2, y: ARENA.h / 2, r: PLAYER_R, vx: 0, vy: 0, hp: stats.maxHp, maxHp: stats.maxHp, inv: 0, regen: 0, steal: 0, face: 1, moving: false, walk: 0 },
-    weapons: run.weapons.map((weapon, index) => ({ id: weapon.id, tier: weapon.tier, cd: 0.25 + index * 0.08, angle: 0, x: 0, y: 0, lunge: 0, reach: 0 })),
+    weapons: run.weapons.map((weapon, index) => ({ id: weapon.id, tier: weapon.tier, cd: 0.25 + index * 0.08, angle: 0, x: 0, y: 0, lunge: 0, reach: 0, dmg: 0 })),
     enemies: [], shots: [], foeShots: [], pickups: [], telegraphs: [], puddles: [], turrets: [], kites: [],
     fx: { particles: [], texts: [], splats: [], strokes: [] },
     shake: 0, events: [], nextId: 1, spawnAcc: 0, eliteSpawned: false, bossSpawned: false, boss: null,
-    stars: 0, xp: run.xp || 0, level: run.level || 0, levelsGained: 0, kills: 0, crates: 0, cratesDropped: 0, damage: 0,
+    stars: 0, xp: run.xp || 0, level: run.level || 0, levelsGained: 0, kills: 0, crates: 0, cratesDropped: 0, damage: 0, itemDamage: {},
   };
   for (let i = 0; i < stats.effects.turret; i++) {
     const angle = (i / Math.max(1, stats.effects.turret)) * TAU + 0.6;
@@ -63,7 +67,7 @@ function burst(world, x, y, color, count = 6, speed = 160, size = 4) {
 function splat(world, x, y, r, color) {
   const list = world.fx.splats;
   if (list.length > 90) list.shift();
-  list.push({ x, y, r, color, rot: rnd(world) * TAU, seed: Math.floor(rnd(world) * 1000), life: 1 });
+  list.push({ x, y, r, color, rot: rnd(world) * TAU, seed: Math.floor(rnd(world) * 1000), age: 0 });
 }
 function stroke(world, item) {
   if (world.fx.strokes.length > 60) world.fx.strokes.shift();
@@ -72,13 +76,15 @@ function stroke(world, item) {
 function emit(world, name) { if (world.events.length < 40) world.events.push(name); }
 
 function updateFx(world, dt) {
-  const { particles, texts, strokes } = world.fx;
+  const { particles, texts, strokes, splats } = world.fx;
   for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 3 * dt; p.vy *= 1 - 3 * dt; p.life -= dt; }
   for (const t of texts) { t.y -= (t.big ? 34 : 52) * dt; t.life -= dt; }
   for (const s of strokes) s.life -= dt;
+  for (const s of splats) s.age += dt;
   world.fx.particles = particles.filter(p => p.life > 0);
   world.fx.texts = texts.filter(t => t.life > 0);
   world.fx.strokes = strokes.filter(s => s.life > 0);
+  if (splats.length && splats[0].age > SPLAT_LIFE) world.fx.splats = splats.filter(s => s.age <= SPLAT_LIFE);
   world.shake = Math.max(0, world.shake - dt * 30);
 }
 
@@ -248,7 +254,7 @@ function chargeAi(world, e, def, d, ux, uy, dt, chainMode) {
     return 1;
   }
   if (e.state === 'windup') {
-    e.dirX = ux; e.dirY = uy;
+    if (e.t < charge.windup - AIM_LOCK) { e.dirX = ux; e.dirY = uy; }
     if (e.t >= charge.windup) { e.state = 'dash'; e.t = 0; emit(world, 'whoosh'); }
     return 0;
   }
@@ -283,9 +289,12 @@ function bossAi(world, e, def, d, ux, uy, dt) {
   const shotDamage = enemyDamage(def.shot.dmg, world.wave, world.difficulty);
   const angle = Math.atan2(uy, ux);
   if (e.state === 'windup') {
-    if (e.t >= 0.7 / tempo) {
+    const windup = 0.7 / tempo;
+    // The warning line follows the hero until just before the charge.
+    if (e.next === 'charge' && e.t < windup - AIM_LOCK) { e.dirX = ux; e.dirY = uy; }
+    if (e.t >= windup) {
       e.t = 0;
-      if (e.next === 'charge') { e.state = 'dash'; e.dirX = ux; e.dirY = uy; emit(world, 'whoosh'); }
+      if (e.next === 'charge') { e.state = 'dash'; emit(world, 'whoosh'); }
       else {
         if (e.next === 'ring') ring(world, e, phase === 3 ? 22 : 16, def.shot.speed, shotDamage, rnd(world) * TAU);
         if (e.next === 'double') { ring(world, e, 14, def.shot.speed, shotDamage, 0); ring(world, e, 14, def.shot.speed * 0.7, shotDamage, Math.PI / 14); }
@@ -336,7 +345,7 @@ function bossAi(world, e, def, d, ux, uy, dt) {
       e.cd = 1.6;
     } else if (next === 'spiral') { e.state = 'spiral'; e.volley = 0; e.cd = 1.4; }
     else if (next === 'burst') { e.state = 'burst'; e.volley = 0; e.chain = 0; e.cd = 1.8; }
-    else { e.state = 'windup'; e.next = next; e.cd = 2.1; }
+    else { e.state = 'windup'; e.next = next; e.cd = 2.1; e.dirX = ux; e.dirY = uy; }
   }
   return phase === 3 ? 1.25 : 1;
 }
@@ -424,21 +433,26 @@ function separate(world) {
 }
 
 // ── Damage ──
-function rollDamage(world, def, tier, base) {
+// `src` is who dealt the hit: an arena weapon, or the id of an item effect.
+function rollDamage(world, def, tier, base, src = null) {
   const s = world.stats;
   const bonus = 1 + (s.damage + (s[def.kind] || 0)) / 100;
   let amount = Math.max(1, (base ?? def.dmg[tier]) * bonus);
   const crit = rnd(world) < (def.crit || 0) + s.crit / 100;
   if (crit) amount *= (def.critMult || 1.5) + s.critDmg / 100;
-  return { amount: Math.max(1, Math.round(amount)), crit };
+  return { amount: Math.max(1, Math.round(amount)), crit, src };
 }
 
 function hitEnemy(world, e, hit, dirX = 0, dirY = 0, knock = 0) {
   if (e.dead || world.phase !== 'fight') return;
   const def = ENEMIES[e.type];
+  // Only the damage that lands counts toward the stats, not the overkill.
+  const dealt = Math.min(hit.amount, Math.max(0, e.hp));
   e.hp -= hit.amount;
   e.flash = 0.09;
-  world.damage += hit.amount;
+  world.damage += dealt;
+  if (hit.src && typeof hit.src === 'object') hit.src.dmg += dealt;
+  else if (hit.src) world.itemDamage[hit.src] = (world.itemDamage[hit.src] || 0) + dealt;
   const weight = def.boss ? 0.04 : def.elite ? 0.25 : 1;
   e.kx += dirX * knock * 7 * weight;
   e.ky += dirY * knock * 7 * weight;
@@ -489,15 +503,15 @@ function killEnemy(world, e) {
   }
   if (def.boss) world.bossDead = true;
   const booms = world.stats.effects.boom;
-  if (booms > 0 && !def.boss && rnd(world) < Math.min(0.75, 0.25 * booms)) {
+  if (booms > 0 && !def.boss && rnd(world) < Math.min(0.6, 0.2 * booms)) {
     const radius = 62;
-    const base = 6 + 2 * world.wave;
+    const base = 5 + 1.6 * world.wave;
     stroke(world, { kind: 'boom', x: e.x, y: e.y, r: radius, max: 0.3 });
     emit(world, 'boom');
     for (const other of world.enemies) {
       if (other.dead || other === e) continue;
       if (Math.hypot(other.x - e.x, other.y - e.y) < radius + other.r) {
-        const hit = rollDamage(world, { crit: 0, kind: 'magic' }, 0, base);
+        const hit = rollDamage(world, { crit: 0, kind: 'magic' }, 0, base, 'firecracker');
         hitEnemy(world, other, { ...hit, quiet: true }, 0, 0, 0);
       }
     }
@@ -530,7 +544,7 @@ function fireWeapon(world, w, def, target, range) {
   const cos = Math.cos(angle), sin = Math.sin(angle);
   const tier = w.tier;
   const shot = extra => {
-    world.shots.push({ x: w.x + cos * 10, y: w.y + sin * 10, r: 6, weapon: w.id, tier, hits: [], pierce: def.pierce?.[tier] || 0, life: range / (extra.speed || def.speed) + 0.08, ...extra });
+    world.shots.push({ x: w.x + cos * 10, y: w.y + sin * 10, r: 6, weapon: w.id, src: w, tier, hits: [], pierce: def.pierce?.[tier] || 0, life: range / (extra.speed || def.speed) + 0.08, ...extra });
   };
   switch (def.style) {
     case 'shot': {
@@ -566,7 +580,7 @@ function fireWeapon(world, w, def, target, range) {
       const ex = w.x + cos * range, ey = w.y + sin * range;
       stroke(world, { kind: 'beam', x: w.x, y: w.y, x2: ex, y2: ey, width: def.width, max: 0.22 });
       for (const e of world.enemies) {
-        if (!e.dead && distToSegment(e.x, e.y, w.x, w.y, ex, ey) < def.width / 2 + e.r) hitEnemy(world, e, rollDamage(world, def, tier), cos, sin, def.knock);
+        if (!e.dead && distToSegment(e.x, e.y, w.x, w.y, ex, ey) < def.width / 2 + e.r) hitEnemy(world, e, rollDamage(world, def, tier, undefined, w), cos, sin, def.knock);
       }
       emit(world, 'beam');
       break;
@@ -579,7 +593,7 @@ function fireWeapon(world, w, def, target, range) {
         const ex = w.x + cos * (reach + 16), ey = w.y + sin * (reach + 16);
         stroke(world, { kind: 'thrust', x: w.x, y: w.y, x2: ex, y2: ey, width: def.width, max: 0.16 });
         for (const e of world.enemies) {
-          if (!e.dead && distToSegment(e.x, e.y, w.x, w.y, ex, ey) < def.width / 2 + e.r) hitEnemy(world, e, rollDamage(world, def, tier), cos, sin, def.knock);
+          if (!e.dead && distToSegment(e.x, e.y, w.x, w.y, ex, ey) < def.width / 2 + e.r) hitEnemy(world, e, rollDamage(world, def, tier, undefined, w), cos, sin, def.knock);
         }
       } else if (def.style === 'snip') {
         stroke(world, { kind: 'snip', x: w.x, y: w.y, angle, r: reach + 12, arc: def.arc, max: 0.16 });
@@ -587,7 +601,7 @@ function fireWeapon(world, w, def, target, range) {
           if (e.dead) continue;
           const d = Math.hypot(e.x - w.x, e.y - w.y);
           const diff = Math.abs(((Math.atan2(e.y - w.y, e.x - w.x) - angle + Math.PI) % TAU + TAU) % TAU - Math.PI);
-          if (d < reach + 14 + e.r && (diff < def.arc / 2 || d < e.r + 10)) hitEnemy(world, e, rollDamage(world, def, tier), cos, sin, def.knock);
+          if (d < reach + 14 + e.r && (diff < def.arc / 2 || d < e.r + 10)) hitEnemy(world, e, rollDamage(world, def, tier, undefined, w), cos, sin, def.knock);
         }
       } else {
         const cx = w.x + cos * reach, cy = w.y + sin * reach;
@@ -596,7 +610,7 @@ function fireWeapon(world, w, def, target, range) {
         for (const e of world.enemies) {
           if (!e.dead && Math.hypot(e.x - cx, e.y - cy) < def.radius + e.r) {
             const a = Math.atan2(e.y - cy, e.x - cx);
-            hitEnemy(world, e, rollDamage(world, def, tier), Math.cos(a), Math.sin(a), def.knock);
+            hitEnemy(world, e, rollDamage(world, def, tier, undefined, w), Math.cos(a), Math.sin(a), def.knock);
           }
         }
       }
@@ -642,32 +656,35 @@ function turretStep(world, dt) {
     turret.cd = 1.0;
     turret.recoil = 0.12;
     const speed = 600, cos = Math.cos(turret.angle), sin = Math.sin(turret.angle);
-    world.shots.push({ x: turret.x + cos * 16, y: turret.y + sin * 16, vx: cos * speed, vy: sin * speed, speed, r: 6, weapon: 'turret', tier: 0, hits: [], pierce: 0, life: 380 / speed + 0.1, base: 5 + 0.9 * world.wave, def });
+    world.shots.push({ x: turret.x + cos * 16, y: turret.y + sin * 16, vx: cos * speed, vy: sin * speed, speed, r: 6, weapon: 'turret', src: 'robot', tier: 0, hits: [], pierce: 0, life: 380 / speed + 0.1, base: 5 + 0.9 * world.wave, def });
   }
 }
 
+// The kite circles wide enough to sweep monsters before they reach the hero;
+// each monster can be hit by it a few times a second.
+const KITE = { rx: 118, ry: 100, spin: 2.4, hitR: 28, every: 0.4, knock: 26 };
 function kiteStep(world, dt) {
   const p = world.player;
-  const base = 8 + world.wave;
+  const base = 10 + 3 * world.wave;
   for (const kite of world.kites) {
-    kite.angle += 2.6 * dt;
-    kite.x = p.x + Math.cos(kite.angle) * 92;
-    kite.y = p.y + Math.sin(kite.angle) * 80;
+    kite.angle += KITE.spin * dt;
+    kite.x = p.x + Math.cos(kite.angle) * KITE.rx;
+    kite.y = p.y + Math.sin(kite.angle) * KITE.ry;
     for (const e of world.enemies) {
       if (e.dead || e.kiteCd > 0) continue;
-      if (Math.hypot(e.x - kite.x, e.y - kite.y) < 22 + e.r) {
-        e.kiteCd = 0.5;
+      if (Math.hypot(e.x - kite.x, e.y - kite.y) < KITE.hitR + e.r) {
+        e.kiteCd = KITE.every;
         const a = angleTo(kite, e);
-        hitEnemy(world, e, rollDamage(world, { kind: 'magic', crit: 0.05, critMult: 1.5 }, 0, base), Math.cos(a), Math.sin(a), 18);
+        hitEnemy(world, e, rollDamage(world, { kind: 'magic', crit: 0.08, critMult: 1.6 }, 0, base, 'kite'), Math.cos(a), Math.sin(a), KITE.knock);
       }
     }
   }
 }
 
-function addPuddle(world, x, y, tier) {
+function addPuddle(world, x, y, tier, src) {
   const def = WEAPONS.glue.puddle;
   if (world.puddles.length > 24) world.puddles.shift();
-  world.puddles.push({ x, y, r: def.radius, dps: def.dps[tier], slow: def.slow, life: def.life, max: def.life, tick: 0 });
+  world.puddles.push({ x, y, r: def.radius, dps: def.dps[tier], slow: def.slow, life: def.life, max: def.life, tick: 0, src });
   emit(world, 'splash');
 }
 
@@ -686,7 +703,7 @@ function shotStep(world, dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     if (s.life <= 0 || s.x < -20 || s.y < -20 || s.x > ARENA.w + 20 || s.y > ARENA.h + 20) {
       s.done = true;
-      if (s.glob) addPuddle(world, clamp(s.x, 0, ARENA.w), clamp(s.y, 0, ARENA.h), s.tier);
+      if (s.glob) addPuddle(world, clamp(s.x, 0, ARENA.w), clamp(s.y, 0, ARENA.h), s.tier, s.src);
       continue;
     }
     for (const e of world.enemies) {
@@ -694,9 +711,9 @@ function shotStep(world, dt) {
       if (Math.hypot(e.x - s.x, e.y - s.y) > e.r + s.r) continue;
       const def = s.def || WEAPONS[s.weapon];
       const length = Math.hypot(s.vx, s.vy) || 1;
-      hitEnemy(world, e, rollDamage(world, def, s.tier, s.base), s.vx / length, s.vy / length, def.knock || 0);
+      hitEnemy(world, e, rollDamage(world, def, s.tier, s.base, s.src), s.vx / length, s.vy / length, def.knock || 0);
       s.hits.push(e.id);
-      if (s.glob) { addPuddle(world, e.x, e.y, s.tier); s.done = true; }
+      if (s.glob) { addPuddle(world, e.x, e.y, s.tier, s.src); s.done = true; }
       else if (s.bounces > 0) {
         const next = nearestEnemy(world, s.x, s.y, 280, s.hits);
         if (next) {
@@ -734,7 +751,7 @@ function puddleStep(world, dt) {
     for (const e of world.enemies) {
       if (e.dead || Math.hypot(e.x - puddle.x, e.y - puddle.y) > puddle.r + e.r * 0.5) continue;
       e.slowT = 0.3; e.slowK = Math.max(e.slowK, puddle.slow);
-      if (tick) hitEnemy(world, e, { ...rollDamage(world, { kind: 'magic', crit: 0, critMult: 1 }, 0, puddle.dps * 0.25), quiet: true }, 0, 0, 0);
+      if (tick) hitEnemy(world, e, { ...rollDamage(world, { kind: 'magic', crit: 0, critMult: 1 }, 0, puddle.dps * 0.25, puddle.src), quiet: true }, 0, 0, 0);
     }
   }
   world.puddles = world.puddles.filter(puddle => puddle.life > 0);
@@ -785,7 +802,10 @@ function finish(world, outcome) {
   world.done = true;
   world.result = {
     outcome, stars: world.stars, xp: world.xp, level: world.level, levelsGained: world.levelsGained,
-    kills: world.kills, crates: world.crates, damage: world.damage,
+    kills: world.kills, crates: world.crates, damage: Math.round(world.damage),
+    // Damage by weapon slot (same order as the run's weapons) and by item effect.
+    weaponDamage: world.weapons.map(w => Math.round(w.dmg)),
+    itemDamage: Object.fromEntries(Object.entries(world.itemDamage).map(([id, value]) => [id, Math.round(value)])),
   };
 }
 

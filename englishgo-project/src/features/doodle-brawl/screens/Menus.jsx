@@ -88,6 +88,8 @@ export function SummaryScreen({ run, unlocked = [], speak, onAgain, onTitle }) {
   const hero = HEROES[run.hero];
   const items = Object.entries(run.items).filter(([, count]) => count > 0);
   const minutes = run.endedAt && run.startedAt ? Math.max(1, Math.round((run.endedAt - run.startedAt) / 60000)) : null;
+  // The three weapons or items that dealt the most damage over the run.
+  const ranking = Object.entries(run.damageBy || {}).filter(([id, value]) => value > 0 && (WEAPONS[id] || ITEMS[id])).sort((a, b) => b[1] - a[1]).slice(0, 3);
   return <section className={`db-summary ${won ? 'is-win' : 'is-lose'}`} aria-labelledby="db-summary-title">
     <div className="db-summary-head">
       <Art src={heroArt(run.hero)} label={hero.en} size={120} className={won ? 'is-bobbing' : 'is-sad'}/>
@@ -105,6 +107,19 @@ export function SummaryScreen({ run, unlocked = [], speak, onAgain, onTitle }) {
       <span><small>總傷害</small><b>{run.damage.toLocaleString()}</b></span>
       {minutes && <span><small>時間</small><b>{minutes} 分鐘</b></span>}
     </div>
+    {ranking.length > 0 && <div className="db-damage-rank">
+      <h3>傷害排行 <small lang="en">Top Damage</small></h3>
+      <ol>{ranking.map(([id, value], index) => {
+        const def = WEAPONS[id] || ITEMS[id];
+        return <li key={id}>
+          <span className="db-rank-no" aria-hidden="true">{index + 1}</span>
+          <Art src={WEAPONS[id] ? weaponArt(id) : itemArt(id)} label={def.en} size={36}/>
+          <span className="db-rank-name"><b lang="en">{def.en}</b><small>{def.zh}</small></span>
+          <span className="db-rank-bar" aria-hidden="true"><i style={{ width: `${Math.max(4, (value / ranking[0][1]) * 100)}%` }}/></span>
+          <b className="db-rank-value">{Math.round(value).toLocaleString()}</b>
+        </li>;
+      })}</ol>
+    </div>}
     <div className="db-summary-build">
       <h3>最後的配備</h3>
       <div className="db-summary-icons">
