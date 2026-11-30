@@ -4,6 +4,7 @@ import { DIFFICULTIES, HEROES, HERO_IDS, heroUnlocked } from '../data/heroes.js'
 import { ITEMS } from '../data/items.js';
 import { TIERS, WEAPONS } from '../data/weapons.js';
 import { TITLE_ART, heroArt, itemArt, weaponArt } from '../art.js';
+import { TWISTS } from '../data/twists.js';
 import { hasHaptics, play } from '../sound.js';
 import { Art, StarIcon, Toggle } from './parts.jsx';
 
@@ -31,8 +32,8 @@ export function TitleScreen({ saved, meta, onContinue, onNew, onBack, onSetting 
     </div>
     <ol className="db-howto">
       <li><b>① 移動閃避</b><span>電腦用 WASD／方向鍵，手機按住畫面拖曳。碰到墨水怪會受傷！</span></li>
-      <li><b>② 自動攻擊</b><span>武器會自己瞄準最近的敵人。撿星星升級、存錢。</span></li>
-      <li><b>③ 商店變強</b><span>每波結束去文具小舖買武器和道具，相同武器可以合成升級。</span></li>
+      <li><b>② 自動攻擊＋必殺技</b><span>武器會自己瞄準最近的敵人。能量滿了按必殺技（電腦按空白鍵）。撿字母拼出單字，能量一口氣充滿！</span></li>
+      <li><b>③ 商店變強</b><span>每波結束去文具小舖買武器和道具，相同武器可以合成升級。第 3 波起常有特別事件！</span></li>
     </ol>
     <div className="db-records" aria-label="紀錄">
       <span><small>最佳紀錄</small><b>{meta.bestWave >= WAVE_COUNT ? '通關！' : `第 ${meta.bestWave} 波`}</b></span>
@@ -42,6 +43,7 @@ export function TitleScreen({ saved, meta, onContinue, onNew, onBack, onSetting 
     <div className="db-settings">
       <Toggle label="音效" hint="射擊、撿星星和升級的聲音" checked={settings.sfx} onChange={value => onSetting('sfx', value)}/>
       <Toggle label="寶箱密語" hint="開寶箱前可以回答一個英文單字題，答對寶物升級" checked={settings.words} onChange={value => onSetting('words', value)}/>
+      <Toggle label="拼字能量" hint="戰鬥中撿怪物掉的字母拼出英文單字，拼完必殺技直接充滿" checked={settings.spell} onChange={value => onSetting('spell', value)}/>
       <Toggle label="單字發音" hint="寶箱密語出現時唸出英文" checked={settings.voice} onChange={value => onSetting('voice', value)}/>
       {hasHaptics() && <Toggle label="震動" hint="受傷時手機會輕輕震動" checked={settings.haptics} onChange={value => onSetting('haptics', value)}/>}
     </div>
@@ -66,6 +68,7 @@ export function NewRunScreen({ meta, onStart, onBack }) {
           <span>{def.zh}</span>
           {open ? <>
             <small>{def.perk}</small>
+            <small className="db-special-note">必殺技：{def.special.zh}</small>
             <em><Art src={weaponArt(def.weapon)} label={weapon.en} size={26}/>起始武器：<span lang="en">{weapon.en}</span> {weapon.zh}</em>
           </> : <small className="db-lock-note">🔒 {def.unlock.text}</small>}
         </button>;
@@ -89,7 +92,10 @@ export function SummaryScreen({ run, unlocked = [], speak, onAgain, onTitle }) {
   const items = Object.entries(run.items).filter(([, count]) => count > 0);
   const minutes = run.endedAt && run.startedAt ? Math.max(1, Math.round((run.endedAt - run.startedAt) / 60000)) : null;
   // The three weapons or items that dealt the most damage over the run.
-  const ranking = Object.entries(run.damageBy || {}).filter(([id, value]) => value > 0 && (WEAPONS[id] || ITEMS[id])).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const sourceOf = id => (id === 'special' ? { def: hero.special, art: heroArt(run.hero) } : WEAPONS[id] ? { def: WEAPONS[id], art: weaponArt(id) } : ITEMS[id] ? { def: ITEMS[id], art: itemArt(id) } : null);
+  const ranking = Object.entries(run.damageBy || {}).filter(([id, value]) => value > 0 && sourceOf(id)).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const crateWords = run.words.filter(word => !word.spell);
+  const spelled = run.words.filter(word => word.spell).length;
   return <section className={`db-summary ${won ? 'is-win' : 'is-lose'}`} aria-labelledby="db-summary-title">
     <div className="db-summary-head">
       <Art src={heroArt(run.hero)} label={hero.en} size={120} className={won ? 'is-bobbing' : 'is-sad'}/>
@@ -110,10 +116,10 @@ export function SummaryScreen({ run, unlocked = [], speak, onAgain, onTitle }) {
     {ranking.length > 0 && <div className="db-damage-rank">
       <h3>傷害排行 <small lang="en">Top Damage</small></h3>
       <ol>{ranking.map(([id, value], index) => {
-        const def = WEAPONS[id] || ITEMS[id];
+        const { def, art } = sourceOf(id);
         return <li key={id}>
           <span className="db-rank-no" aria-hidden="true">{index + 1}</span>
-          <Art src={WEAPONS[id] ? weaponArt(id) : itemArt(id)} label={def.en} size={36}/>
+          <Art src={art} label={def.en} size={36}/>
           <span className="db-rank-name"><b lang="en">{def.en}</b><small>{def.zh}</small></span>
           <span className="db-rank-bar" aria-hidden="true"><i style={{ width: `${Math.max(4, (value / ranking[0][1]) * 100)}%` }}/></span>
           <b className="db-rank-value">{Math.round(value).toLocaleString()}</b>
@@ -128,10 +134,10 @@ export function SummaryScreen({ run, unlocked = [], speak, onAgain, onTitle }) {
       </div>
     </div>
     {run.words.length > 0 && <div className="db-word-review">
-      <h3>寶箱密語回顧 <small>答對 {run.words.filter(word => word.ok).length} / {run.words.length}</small></h3>
+      <h3>單字回顧 <small>{[crateWords.length ? `寶箱密語答對 ${crateWords.filter(word => word.ok).length} / ${crateWords.length}` : '', spelled ? `拼出 ${spelled} 個單字` : ''].filter(Boolean).join(' · ')}</small></h3>
       <ul>{run.words.map((word, index) => <li key={`${word.w}-${index}`} className={word.ok ? 'is-right' : 'is-wrong'}>
         <button type="button" onClick={() => speak?.(word.w)} aria-label={`聽 ${word.w}`}>🔊</button>
-        <b lang="en">{word.w}</b><span>{word.m}</span><i aria-label={word.ok ? '答對' : '再練習'}>{word.ok ? '✓' : '↺'}</i>
+        <b lang="en">{word.w}</b><span>{word.m}</span>{word.spell ? <i className="is-spell" aria-label="拼出來的">✎</i> : <i aria-label={word.ok ? '答對' : '再練習'}>{word.ok ? '✓' : '↺'}</i>}
       </li>)}</ul>
     </div>}
     <div className="db-between-actions">

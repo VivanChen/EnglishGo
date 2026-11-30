@@ -12,6 +12,8 @@ export function botInput(world) {
   let fx = 0, fy = 0;
   for (const e of world.enemies) {
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
+    // Chase a Star Thief until it is in weapon range.
+    if (e.type === 'thief') { if (d > 220) { fx -= (dx / d) * 1.6; fy -= (dy / d) * 1.6; } continue; }
     const reach = 150 + e.r * 2 + (e.state === 'windup' || e.state === 'dash' ? 120 : 0);
     if (d < reach) { const w = (reach - d) / reach; fx += (dx / d) * w * w * 3; fy += (dy / d) * w * w * 3; }
   }
@@ -33,16 +35,28 @@ export function botInput(world) {
   fx += ((ARENA.w / 2 - p.x) / ARENA.w) * 0.25;
   fy += ((ARENA.h / 2 - p.y) / ARENA.h) * 0.25;
   const length = Math.hypot(fx, fy);
-  return length > 0.05 ? { x: fx / length, y: fy / length } : { x: 0, y: 0 };
+  const move = length > 0.05 ? { x: fx / length, y: fy / length } : { x: 0, y: 0 };
+  return { ...move, special: wantsSpecial(world) };
+}
+
+// Uses the special once it is charged and it would do something: monsters or
+// ink balls close by, or the hero hurt.
+function wantsSpecial(world) {
+  if (world.special < 1) return false;
+  const p = world.player;
+  const near = world.enemies.filter(e => Math.hypot(e.x - p.x, e.y - p.y) < 240).length;
+  const shots = world.foeShots.filter(s => Math.hypot(s.x - p.x, s.y - p.y) < 200).length;
+  return near >= 5 || shots >= 4 || (near >= 1 && p.hp < p.maxHp * 0.5);
 }
 
 export function playWave(run, options = {}) {
-  const world = createWorld(run);
+  const world = createWorld(run, { words: options.words, ...(options.twist !== undefined ? { twist: options.twist } : {}) });
   const limit = options.maxSeconds || 400;
   let steps = 0;
   while (!world.done && steps < limit / STEP) {
     stepWorld(world, options.idle ? {} : botInput(world), STEP);
     world.events.length = 0;
+    world.notices.length = 0;
     steps += 1;
   }
   return world;

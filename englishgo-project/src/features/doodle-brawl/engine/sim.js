@@ -2,7 +2,8 @@
 // stepWorld advances it by a fixed step. The world is a plain mutable object
 // so a frame stays cheap; it is seeded, so the same inputs replay the same wave.
 import { ELITE_WAVES, ENEMIES, WAVE_COUNT, enemyDamage, enemyHp, maxAlive, spawnRate, waveDuration, wavePool } from '../data/enemies.js';
-import { DIFFICULTIES } from '../data/heroes.js';
+import { DIFFICULTIES, HEROES } from '../data/heroes.js';
+import { twistFor } from '../data/twists.js';
 import { WEAPONS } from '../data/weapons.js';
 import { armorFactor, computeStats, effectiveDodge, xpForLevel } from './build.js';
 import { rnd, weighted } from './rng.js';
@@ -17,6 +18,15 @@ const BASE_PICKUP = 72;
 const MAX_STAR_DROPS = 150;
 // A charge stops turning this long before it dashes, so a quick sidestep dodges it.
 const AIM_LOCK = 0.18;
+// The hero's special fills in this many seconds on its own; kills and spelled
+// letters top it up.
+const SPECIAL_SECONDS = 34;
+const SPECIAL_PER_KILL = 0.003;
+const SPECIAL_PER_LETTER = 0.08;
+// Spelling: a letter drops from a defeated monster at most this often, and an
+// uncollected one fades after a while.
+const LETTER_GAP = 3;
+const LETTER_LIFE = 14;
 const TAU = Math.PI * 2;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -27,18 +37,29 @@ function turnToward(angle, target, amount) {
   return angle + Math.sign(diff) * amount;
 }
 
+// Words the hero can spell this wave (letters of the current one drop in order).
+function spellWords(words) {
+  const list = (words || []).filter(word => /^[a-z]{3,8}$/i.test(word?.w || '')).map(word => ({ w: word.w.toLowerCase(), m: word.m || '' }));
+  return list.length ? { words: list, index: 0, got: 0, cd: LETTER_GAP } : null;
+}
+
+// options: seed (replay), twist (override the run's plan; null for none) and
+// words (the vocabulary the hero can spell this wave).
 export function createWorld(run, options = {}) {
   const stats = computeStats(run);
   const difficulty = DIFFICULTIES[run.difficulty] || DIFFICULTIES.normal;
   const final = run.wave >= WAVE_COUNT;
+  const twist = options.twist !== undefined ? options.twist : twistFor(run.seed, run.wave);
   const world = {
-    wave: run.wave, final, difficulty, stats, heroId: run.hero,
+    wave: run.wave, final, difficulty, stats, heroId: run.hero, twist,
+    special: 0, casts: 0, golden: 0, spell: spellWords(options.words), spelled: [], notices: [],
+    props: [], propCd: 0, rainCd: 1.5, thieves: 0,
     rng: ((options.seed ?? run.seed) ^ Math.imul(run.wave + 1, 0x9e3779b1)) >>> 0,
     time: 0, duration: waveDuration(run.wave), phase: 'fight', outro: 0, done: false, result: null,
-    player: { x: ARENA.w / 2, y: ARENA.h / 2, r: PLAYER_R, vx: 0, vy: 0, hp: stats.maxHp, maxHp: stats.maxHp, inv: 0, regen: 0, steal: 0, face: 1, moving: false, walk: 0 },
+    player: { x: ARENA.w / 2, y: ARENA.h / 2, r: PLAYER_R, vx: 0, vy: 0, hp: stats.maxHp, maxHp: stats.maxHp, inv: 0, regen: 0, steal: 0, face: 1, moving: false, walk: 0, shield: 0, boost: 0 },
     weapons: run.weapons.map((weapon, index) => ({ id: weapon.id, tier: weapon.tier, cd: 0.25 + index * 0.08, angle: 0, x: 0, y: 0, lunge: 0, reach: 0, dmg: 0 })),
     enemies: [], shots: [], foeShots: [], pickups: [], telegraphs: [], puddles: [], turrets: [], kites: [],
-    fx: { particles: [], texts: [], splats: [], strokes: [] },
+    fx: { particles: [], texts: [], splats: [], strokes: [], flash: 0 },
     shake: 0, events: [], nextId: 1, spawnAcc: 0, eliteSpawned: false, bossSpawned: false, boss: null,
     stars: 0, xp: run.xp || 0, level: run.level || 0, levelsGained: 0, kills: 0, crates: 0, cratesDropped: 0, damage: 0, itemDamage: {},
   };
@@ -47,6 +68,7 @@ export function createWorld(run, options = {}) {
     world.turrets.push({ x: ARENA.w / 2 + Math.cos(angle) * 130, y: ARENA.h / 2 + Math.sin(angle) * 100, cd: 0.6 + i * 0.2, angle: 0, recoil: 0 });
   }
   for (let i = 0; i < stats.effects.kite; i++) world.kites.push({ angle: (i / stats.effects.kite) * TAU, x: 0, y: 0 });
+  if (twist === 'bottles') for (let i = 0; i < 4; i++) addBottle(world, 240);
   return world;
 }
 
@@ -86,6 +108,7 @@ function updateFx(world, dt) {
   world.fx.strokes = strokes.filter(s => s.life > 0);
   if (splats.length && splats[0].age > SPLAT_LIFE) world.fx.splats = splats.filter(s => s.age <= SPLAT_LIFE);
   world.shake = Math.max(0, world.shake - dt * 30);
+  world.fx.flash = Math.max(0, world.fx.flash - dt);
 }
 
 // ── Player ──
@@ -94,7 +117,7 @@ function movePlayer(world, input, dt) {
   let ix = Number(input?.x) || 0, iy = Number(input?.y) || 0;
   const length = Math.hypot(ix, iy);
   if (length > 1) { ix /= length; iy /= length; }
-  const speed = BASE_SPEED * (1 + clamp(world.stats.speed, -50, 150) / 100);
+  const speed = BASE_SPEED * (1 + clamp(world.stats.speed, -50, 150) / 100) * (p.boost > 0 ? 1.7 : 1);
   const blend = 1 - Math.exp(-14 * dt);
   p.vx += (ix * speed - p.vx) * blend;
   p.vy += (iy * speed - p.vy) * blend;
@@ -105,6 +128,8 @@ function movePlayer(world, input, dt) {
   if (Math.abs(p.vx) > 12) p.face = p.vx > 0 ? 1 : -1;
   p.inv = Math.max(0, p.inv - dt);
   p.steal = Math.max(0, p.steal - dt);
+  p.shield = Math.max(0, p.shield - dt);
+  p.boost = Math.max(0, p.boost - dt);
   if (world.stats.regen > 0 && p.hp < p.maxHp) {
     p.regen += (world.stats.regen / 5) * dt;
     while (p.regen >= 1) { p.regen -= 1; heal(world, 1, false); }
@@ -120,7 +145,7 @@ function heal(world, amount, show = true) {
 
 function hurtPlayer(world, raw, x, y) {
   const p = world.player;
-  if (p.inv > 0 || world.phase !== 'fight') return false;
+  if (p.inv > 0 || p.shield > 0 || world.phase !== 'fight') return false;
   if (rnd(world) * 100 < effectiveDodge(world.stats)) {
     p.inv = 0.3;
     text(world, p.x, p.y - 34, 'Dodge!', '#7fd0ff');
@@ -145,7 +170,7 @@ function hurtPlayer(world, raw, x, y) {
 }
 
 function gainXp(world, amount) {
-  world.xp += amount;
+  world.xp += world.twist === 'study' ? amount * 1.5 : amount;
   while (world.xp >= xpForLevel(world.level)) {
     world.xp -= xpForLevel(world.level);
     world.level += 1;
@@ -169,14 +194,18 @@ function farPoint(world, minDistance) {
 function makeEnemy(world, type, x, y) {
   const def = ENEMIES[type];
   const wave = world.wave, difficulty = world.difficulty;
-  const hp = enemyHp(type, wave, difficulty);
+  const common = !def.boss && !def.elite && !def.thief;
+  // Big Blots: fewer monsters, but bigger, tougher and worth more.
+  const giant = common && world.twist === 'giants';
+  const hp = Math.round(enemyHp(type, wave, difficulty) * (giant ? 1.9 : 1));
   const jitter = def.boss || def.elite ? 1 : 0.92 + rnd(world) * 0.16;
+  const rush = common && world.twist === 'rush' ? 1.25 : 1;
   return {
-    id: world.nextId++, type, x, y, r: def.r, hp, maxHp: hp,
-    speed: def.speed * jitter * (def.boss ? 1 : 1 + Math.min(0.22, (wave - 1) * 0.02)),
+    id: world.nextId++, type, x, y, r: def.r * (giant ? 1.3 : 1), hp, maxHp: hp, scale: giant ? 1.3 : 1, giant,
+    speed: def.speed * jitter * rush * (def.boss ? 1 : 1 + Math.min(0.22, (wave - 1) * 0.02)),
     dmg: enemyDamage(def.dmg, wave, difficulty),
     state: 'walk', t: 0, cd: 0.6 + rnd(world) * (def.shoot?.every || def.ring?.every || 1.2), dirX: 0, dirY: 0, chain: 0,
-    kx: 0, ky: 0, flash: 0, slowT: 0, slowK: 0, face: -1, wob: rnd(world) * TAU, born: 0, kiteCd: 0, phase: 1, spin: 0, volley: 0,
+    kx: 0, ky: 0, flash: 0, slowT: 0, slowK: 0, face: -1, wob: rnd(world) * TAU, born: 0, kiteCd: 0, phase: 1, spin: 0, volley: 0, stunT: 0, boostCd: 0,
   };
 }
 
@@ -196,7 +225,8 @@ function spawnStep(world, dt) {
       world.spawnAcc += spawnRate(wave, 0.4, world.difficulty) * 0.55 * dt;
     }
   } else {
-    world.spawnAcc += spawnRate(wave, world.time / world.duration, world.difficulty) * dt;
+    world.spawnAcc += spawnRate(wave, world.time / world.duration, world.difficulty) * (world.twist === 'giants' ? 0.55 : 1) * dt;
+    twistStep(world, dt);
     const elite = ELITE_WAVES[wave];
     if (elite && !world.eliteSpawned && world.time >= 6) {
       world.eliteSpawned = true;
@@ -232,6 +262,7 @@ function telegraphStep(world, dt) {
     const enemy = makeEnemy(world, mark.type, mark.x, mark.y);
     world.enemies.push(enemy);
     if (ENEMIES[mark.type].boss) { world.boss = enemy; world.shake = 16; emit(world, 'phase'); }
+    if (ENEMIES[mark.type].thief) { text(world, mark.x, mark.y - 40, 'Star Thief!', '#ffb02e', true); emit(world, 'thief'); }
     burst(world, mark.x, mark.y, '#2b2d42', ENEMIES[mark.type].boss ? 24 : 5, 120, 3);
   }
 }
@@ -359,11 +390,34 @@ function enemyStep(world, dt) {
     e.flash = Math.max(0, e.flash - dt);
     e.kiteCd = Math.max(0, e.kiteCd - dt);
     e.slowT = Math.max(0, e.slowT - dt);
+    e.boostCd = Math.max(0, e.boostCd - dt);
     const dx = p.x - e.x, dy = p.y - e.y;
     const d = Math.hypot(dx, dy) || 1;
     const ux = dx / d, uy = dy / d;
+    // Stunned (Ground Pound): no moving or attacking, only drifting from knockback.
+    if (e.stunT > 0) {
+      e.stunT = Math.max(0, e.stunT - dt);
+      e.x = clamp(e.x + e.kx * dt, e.r, ARENA.w - e.r);
+      e.y = clamp(e.y + e.ky * dt, e.r, ARENA.h - e.r);
+      const decay = Math.exp(-9 * dt);
+      e.kx *= decay; e.ky *= decay;
+      continue;
+    }
     let move = 1, mx = ux, my = uy;
     switch (def.ai) {
+      case 'flee': {
+        // Run from the hero, curving along the walls instead of getting stuck.
+        let fx = -ux * 1.4 + -uy * (e.id % 2 ? 0.8 : -0.8), fy = -uy * 1.4 + ux * (e.id % 2 ? 0.8 : -0.8);
+        const wall = 160;
+        if (e.x < wall) fx += (wall - e.x) / wall * 2.5;
+        if (e.x > ARENA.w - wall) fx -= (e.x - ARENA.w + wall) / wall * 2.5;
+        if (e.y < wall) fy += (wall - e.y) / wall * 2.5;
+        if (e.y > ARENA.h - wall) fy -= (e.y - ARENA.h + wall) / wall * 2.5;
+        const m = Math.hypot(fx, fy) || 1;
+        mx = fx / m; my = fy / m;
+        if (e.t > 10) { escapeThief(world, e); continue; }
+        break;
+      }
       case 'charge': move = chargeAi(world, e, def, d, ux, uy, dt, false); break;
       case 'chain': move = chargeAi(world, e, def, d, ux, uy, dt, true); break;
       case 'shoot': {
@@ -408,8 +462,8 @@ function enemyStep(world, dt) {
     e.kx *= decay; e.ky *= decay;
     e.x = clamp(e.x, e.r, ARENA.w - e.r);
     e.y = clamp(e.y, e.r, ARENA.h - e.r);
-    if (Math.abs(dx) > 4) e.face = dx > 0 ? 1 : -1;
-    if (d < e.r + p.r - 4) hurtPlayer(world, e.dmg, e.x, e.y);
+    if (Math.abs(dx) > 4) e.face = def.ai === 'flee' ? (dx > 0 ? -1 : 1) : dx > 0 ? 1 : -1;
+    if (d < e.r + p.r - 4 && !def.thief) hurtPlayer(world, e.dmg, e.x, e.y);
   }
 }
 
@@ -465,7 +519,7 @@ function hitEnemy(world, e, hit, dirX = 0, dirY = 0, knock = 0) {
 
 function dropPickup(world, kind, x, y, value = 1) {
   const angle = rnd(world) * TAU, v = 60 + rnd(world) * 90;
-  world.pickups.push({ kind, x, y, value, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, t: rnd(world) * 3, magnet: false, speed: 0 });
+  world.pickups.push({ kind, x, y, value, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, t: kind === 'letter' ? 0 : rnd(world) * 3, magnet: false, speed: 0 });
 }
 
 function killEnemy(world, e) {
@@ -477,8 +531,12 @@ function killEnemy(world, e) {
   burst(world, e.x, e.y, def.ink, def.boss ? 40 : def.elite ? 22 : 8, def.boss ? 340 : 190, def.boss ? 7 : 4);
   emit(world, def.boss ? 'bossdown' : def.elite ? 'elitedown' : 'pop');
   const luck = 1 + world.stats.luck / 100;
-  // Stars
-  let count = def.stars >= 1 ? def.stars : rnd(world) < def.stars ? 1 : 0;
+  chargeSpecial(world, SPECIAL_PER_KILL);
+  dropLetter(world, e);
+  // Stars: Ink Rush, Big Blots and Lucky Stars raise the count.
+  const mult = (world.twist === 'rush' ? 1.1 : 1) * (e.giant ? 2 : 1) * (world.golden > 0 ? 2 : 1);
+  const raw = def.thief ? 6 + 2 * world.wave : def.stars * mult;
+  let count = raw >= 1 ? Math.floor(raw) + (rnd(world) < raw % 1 ? 1 : 0) : rnd(world) < raw ? 1 : 0;
   const starCount = world.pickups.filter(pk => pk.kind === 'star').length;
   if (count > 0) {
     if (starCount > MAX_STAR_DROPS) {
@@ -490,7 +548,8 @@ function killEnemy(world, e) {
     }
   }
   if (!def.boss && rnd(world) < (0.022 + 0.015 * world.stats.effects.lunch) * Math.max(0.3, luck)) dropPickup(world, 'cookie', e.x, e.y);
-  if (def.elite || (world.cratesDropped < 3 && rnd(world) < 0.011 * Math.max(0.3, luck))) {
+  if (def.thief) text(world, e.x, e.y - 40, 'Got it!', '#ffd23f', true);
+  if (def.elite || def.thief || (world.cratesDropped < 3 && rnd(world) < 0.011 * Math.max(0.3, luck))) {
     world.cratesDropped += 1;
     dropPickup(world, 'crate', e.x, e.y);
   }
@@ -524,7 +583,9 @@ function nearestEnemy(world, x, y, range, skip) {
   for (const e of world.enemies) {
     if (e.dead || (skip && skip.includes(e.id))) continue;
     const d = Math.hypot(e.x - x, e.y - y) - e.r;
-    if (d < range && d < bestD) { best = e; bestD = d; }
+    // A Star Thief in range is worth chasing, so weapons favour it.
+    const score = ENEMIES[e.type].thief ? d * 0.5 : d;
+    if (d < range && score < bestD) { best = e; bestD = score; }
   }
   return best;
 }
@@ -681,6 +742,173 @@ function kiteStep(world, dt) {
   }
 }
 
+// ── Hero specials ──
+// A spelled word (amount 1) always fills it; anything else charges faster on
+// Chill and slower on Wild.
+function chargeSpecial(world, amount) {
+  if (world.special >= 1 || world.phase !== 'fight') return;
+  world.special = Math.min(1, world.special + (amount >= 1 ? 1 : amount * (world.difficulty.special || 1)));
+  if (world.special >= 1) {
+    text(world, world.player.x, world.player.y - 58, 'READY!', '#ff8f3f', true);
+    emit(world, 'ready');
+  }
+}
+
+// Hits every monster within a radius of a point.
+function areaHit(world, x, y, radius, def, base, knock, onHit) {
+  for (const e of [...world.enemies]) {
+    if (e.dead || Math.hypot(e.x - x, e.y - y) > radius + e.r) continue;
+    const a = Math.atan2(e.y - y, e.x - x);
+    onHit?.(e);
+    hitEnemy(world, e, rollDamage(world, def, 0, base, 'special'), Math.cos(a), Math.sin(a), knock);
+  }
+}
+
+export function castSpecial(world) {
+  if (world.special < 1 || world.phase !== 'fight') return false;
+  const p = world.player, w = world.wave;
+  const kind = HEROES[world.heroId]?.special?.id || 'eraser';
+  world.special = 0;
+  world.casts += 1;
+  world.shake = Math.min(18, world.shake + 10);
+  world.fx.flash = 0.3;
+  emit(world, 'special');
+  if (kind === 'eraser') {
+    // Rub out every ink ball, then a shockwave.
+    for (const shot of world.foeShots) burst(world, shot.x, shot.y, '#d7d2e8', 2, 70, 2);
+    world.foeShots = [];
+    stroke(world, { kind: 'wave', x: p.x, y: p.y, r: 300, max: 0.5 });
+    areaHit(world, p.x, p.y, 300, { kind: 'magic', crit: 0.1, critMult: 1.8 }, 12 + 6 * w, 70);
+  } else if (kind === 'stomp') {
+    stroke(world, { kind: 'stomp', x: p.x, y: p.y, r: 240, max: 0.55 });
+    p.shield = Math.max(p.shield, 1);
+    areaHit(world, p.x, p.y, 240, { kind: 'melee', crit: 0.05, critMult: 2 }, 16 + 8 * w, 45, e => { e.stunT = ENEMIES[e.type].boss ? 0.5 : 1.6; });
+  } else if (kind === 'dash') {
+    // Three seconds of speed and invulnerability; monsters in the way get bowled over.
+    p.boost = 3;
+    p.shield = Math.max(p.shield, 3);
+    stroke(world, { kind: 'wave', x: p.x, y: p.y, r: 120, max: 0.3 });
+  } else {
+    // Lucky Stars: shooting stars, every star on the page flies home, double stars for a while.
+    world.golden = 6;
+    for (const pk of world.pickups) if (pk.kind !== 'letter') pk.magnet = true;
+    const targets = world.enemies.filter(e => !e.dead).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 8);
+    for (const e of targets) {
+      stroke(world, { kind: 'meteor', x: e.x, y: e.y, r: 34, max: 0.45 });
+      hitEnemy(world, e, rollDamage(world, { kind: 'magic', crit: 0.15, critMult: 2 }, 0, 14 + 7 * w, 'special'), 0, 0, 0);
+    }
+  }
+  return true;
+}
+
+// Turbo Dash: monsters the hero runs into take a hit and fly off.
+function boostStep(world) {
+  const p = world.player;
+  if (p.boost <= 0) return;
+  if (rnd(world) < 0.6) world.fx.particles.push({ x: p.x + (rnd(world) - 0.5) * 20, y: p.y + 10, vx: -p.vx * 0.2, vy: -p.vy * 0.2, color: '#8fd3ff', size: 5, life: 0.35, max: 0.35 });
+  for (const e of [...world.enemies]) {
+    if (e.dead || e.boostCd > 0 || Math.hypot(e.x - p.x, e.y - p.y) > p.r + e.r + 10) continue;
+    e.boostCd = 0.35;
+    const a = Math.atan2(e.y - p.y, e.x - p.x);
+    hitEnemy(world, e, rollDamage(world, { kind: 'melee', crit: 0.1, critMult: 2 }, 0, 10 + 5 * world.wave, 'special'), Math.cos(a), Math.sin(a), 60);
+  }
+}
+
+// ── Wave twists ──
+function twistStep(world, dt) {
+  const { twist, duration } = world;
+  if (twist === 'stars') {
+    // Star Shower: stars fall from the sky all wave long.
+    world.rainCd -= dt;
+    if (world.rainCd <= 0) {
+      world.rainCd = 2;
+      const x = 60 + rnd(world) * (ARENA.w - 120), y = 60 + rnd(world) * (ARENA.h - 120);
+      world.pickups.push({ kind: 'star', x, y, value: 1, vx: 0, vy: 0, t: 0, magnet: false, speed: 0, drop: 0.6 });
+    }
+  } else if (twist === 'thief') {
+    const due = world.thieves === 0 ? 0.2 : world.thieves === 1 ? 0.58 : Infinity;
+    if (world.time >= duration * due) {
+      world.thieves += 1;
+      const at = farPoint(world, 320);
+      queueSpawn(world, 'thief', at.x, at.y, 1.1);
+    }
+  } else if (twist === 'bottles') {
+    world.propCd -= dt;
+    if (world.propCd <= 0 && world.props.length < 3) { world.propCd = 8; addBottle(world, 220); }
+  }
+}
+
+function escapeThief(world, e) {
+  e.dead = true;
+  burst(world, e.x, e.y, '#ffd23f', 12, 200, 4);
+  text(world, e.x, e.y - 40, '溜走了…', '#9aa0b4', true);
+  emit(world, 'escape');
+}
+
+function addBottle(world, minDistance) {
+  const at = farPoint(world, minDistance);
+  world.props.push({ id: world.nextId++, kind: 'bottle', x: at.x, y: at.y, r: 20, t: 0 });
+}
+
+// An ink bottle bursts, blasting the monsters around it (never the hero).
+function breakBottle(world, bottle) {
+  world.props = world.props.filter(prop => prop !== bottle);
+  splat(world, bottle.x, bottle.y, 70, '#2747a8');
+  burst(world, bottle.x, bottle.y, '#2747a8', 22, 300, 5);
+  stroke(world, { kind: 'boom', x: bottle.x, y: bottle.y, r: 150, max: 0.35 });
+  world.shake = Math.min(14, world.shake + 6);
+  emit(world, 'boom');
+  for (const e of [...world.enemies]) {
+    if (e.dead || Math.hypot(e.x - bottle.x, e.y - bottle.y) > 150 + e.r) continue;
+    const a = Math.atan2(e.y - bottle.y, e.x - bottle.x);
+    hitEnemy(world, e, rollDamage(world, { kind: 'magic', crit: 0.05, critMult: 1.5 }, 0, 22 + 10 * world.wave, 'bottle'), Math.cos(a), Math.sin(a), 80);
+  }
+}
+
+function propStep(world, dt) {
+  const p = world.player;
+  for (const prop of [...world.props]) {
+    prop.t += dt;
+    if (Math.hypot(prop.x - p.x, prop.y - p.y) < prop.r + p.r) breakBottle(world, prop);
+  }
+}
+
+// ── Spelling ──
+function dropLetter(world, e) {
+  const spell = world.spell;
+  if (!spell || spell.index >= spell.words.length || spell.cd > 0 || world.phase !== 'fight') return;
+  if (world.pickups.some(pk => pk.kind === 'letter') || rnd(world) > 0.45) return;
+  const word = spell.words[spell.index].w;
+  spell.cd = LETTER_GAP;
+  dropPickup(world, 'letter', e.x, e.y, word[spell.got]);
+}
+
+function collectLetter(world, pk) {
+  const spell = world.spell;
+  if (!spell || spell.index >= spell.words.length) return;
+  const word = spell.words[spell.index];
+  if (pk.value !== word.w[spell.got]) return;
+  const p = world.player;
+  spell.got += 1;
+  spell.cd = Math.min(spell.cd, 1);
+  text(world, p.x, p.y - 44, pk.value.toUpperCase(), '#7c5cff', true);
+  emit(world, 'letter');
+  if (spell.got < word.w.length) { chargeSpecial(world, SPECIAL_PER_LETTER); return; }
+  // The whole word: a full special, bonus stars, and the word said out loud.
+  spell.got = 0;
+  spell.index += 1;
+  spell.cd = LETTER_GAP;
+  world.spelled.push(word);
+  world.notices.push({ type: 'word', w: word.w, m: word.m });
+  const bonus = 1 + Math.floor(world.wave / 2);
+  world.stars += bonus;
+  text(world, p.x, p.y - 70, `${word.w.toUpperCase()}!`, '#7c5cff', true);
+  text(world, p.x, p.y - 40, `+${bonus}★`, '#ffb02e');
+  burst(world, p.x, p.y, '#b197fc', 18, 240, 5);
+  emit(world, 'word');
+  chargeSpecial(world, 1);
+}
+
 function addPuddle(world, x, y, tier, src) {
   const def = WEAPONS.glue.puddle;
   if (world.puddles.length > 24) world.puddles.shift();
@@ -706,6 +934,8 @@ function shotStep(world, dt) {
       if (s.glob) addPuddle(world, clamp(s.x, 0, ARENA.w), clamp(s.y, 0, ARENA.h), s.tier, s.src);
       continue;
     }
+    const bottle = world.props.find(prop => Math.hypot(prop.x - s.x, prop.y - s.y) < prop.r + s.r);
+    if (bottle) { breakBottle(world, bottle); s.done = true; continue; }
     for (const e of world.enemies) {
       if (e.dead || s.hits.includes(e.id)) continue;
       if (Math.hypot(e.x - s.x, e.y - s.y) > e.r + s.r) continue;
@@ -762,6 +992,8 @@ function pickupStep(world, dt) {
   const radius = BASE_PICKUP * (1 + Math.max(-50, world.stats.pickup) / 100);
   for (const pk of world.pickups) {
     pk.t += dt;
+    if (pk.drop > 0) { pk.drop = Math.max(0, pk.drop - dt); continue; }
+    if (pk.kind === 'letter' && pk.t > LETTER_LIFE && world.phase === 'fight') { pk.done = true; if (world.spell) world.spell.cd = 1; continue; }
     const dx = p.x - pk.x, dy = p.y - pk.y, d = Math.hypot(dx, dy) || 1;
     if (!pk.magnet && (d < radius || world.phase === 'outro')) pk.magnet = true;
     if (pk.magnet) {
@@ -777,6 +1009,7 @@ function pickupStep(world, dt) {
       pk.done = true;
       if (pk.kind === 'star') { world.stars += pk.value; gainXp(world, pk.value); emit(world, 'star'); }
       else if (pk.kind === 'cookie') { heal(world, 3 + 2 * world.stats.effects.lunch); emit(world, 'heal'); }
+      else if (pk.kind === 'letter') collectLetter(world, pk);
       else { world.crates += 1; text(world, p.x, p.y - 40, 'Mystery Box!', '#ffb02e', true); emit(world, 'crate'); }
     }
   }
@@ -806,6 +1039,7 @@ function finish(world, outcome) {
     // Damage by weapon slot (same order as the run's weapons) and by item effect.
     weaponDamage: world.weapons.map(w => Math.round(w.dmg)),
     itemDamage: Object.fromEntries(Object.entries(world.itemDamage).map(([id, value]) => [id, Math.round(value)])),
+    spelled: world.spelled.map(word => ({ ...word })), casts: world.casts, twist: world.twist,
   };
 }
 
@@ -830,6 +1064,10 @@ export function stepWorld(world, input = {}, dt = STEP) {
     return world;
   }
   world.time += dt;
+  if (input?.special) castSpecial(world);
+  chargeSpecial(world, (dt / SPECIAL_SECONDS) * (world.twist === 'study' ? 1.5 : 1));
+  world.golden = Math.max(0, world.golden - dt);
+  if (world.spell) world.spell.cd = Math.max(0, world.spell.cd - dt);
   spawnStep(world, dt);
   telegraphStep(world, dt);
   enemyStep(world, dt);
@@ -837,6 +1075,8 @@ export function stepWorld(world, input = {}, dt = STEP) {
   weaponStep(world, dt);
   turretStep(world, dt);
   kiteStep(world, dt);
+  boostStep(world);
+  propStep(world, dt);
   shotStep(world, dt);
   puddleStep(world, dt);
   if (world.enemies.some(e => e.dead)) world.enemies = world.enemies.filter(e => !e.dead);

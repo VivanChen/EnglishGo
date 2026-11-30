@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ELITE_WAVES, ENEMIES, WAVE_COUNT, freshEnemies } from '../data/enemies.js';
-import { enemyArt } from '../art.js';
+import { HEROES } from '../data/heroes.js';
+import { TWISTS } from '../data/twists.js';
+import { enemyArt, heroArt } from '../art.js';
 import { xpForLevel } from '../engine/build.js';
 import { STEP, createWorld, stepWorld, timeLeft } from '../engine/sim.js';
 import { createRenderer } from '../render/draw.js';
@@ -20,7 +22,15 @@ function snapshot(world) {
     hp: Math.ceil(p.hp), maxHp: p.maxHp, level: world.level, xp: world.xp, need: xpForLevel(world.level),
     stars: world.stars, crates: world.crates, time: timeLeft(world), phase: world.phase, outcome: world.outcome,
     boss: boss ? { hp: Math.max(0, Math.ceil(boss.hp)), maxHp: boss.maxHp } : null,
+    special: world.special, ready: world.special >= 1,
+    spell: spellState(world.spell),
   };
+}
+
+// The word being spelled: its letters, how many are collected, and its meaning.
+function spellState(spell) {
+  const word = spell && spell.words[spell.index];
+  return word ? { w: word.w, m: word.m, got: spell.got } : null;
 }
 
 function waveTitle(wave) {
@@ -30,12 +40,13 @@ function waveTitle(wave) {
   return { en: `Wave ${wave}`, zh: freshEnemies(wave).length ? '新的墨水怪出現了！撐到倒數結束！' : '撐到倒數結束！' };
 }
 
-export default function ArenaScreen({ run, paused, onPause, onDone, firstTime }) {
+export default function ArenaScreen({ run, paused, onPause, onDone, firstTime, words = [], onWord }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const barsRef = useRef(null);
   const hudRef = useRef(null);
   const bossRef = useRef(null);
+  const specialRef = useRef(null);
   const inputRef = useRef({ x: 0, y: 0 });
   const keysRef = useRef(new Set());
   const stickRef = useRef(null);
@@ -43,22 +54,29 @@ export default function ArenaScreen({ run, paused, onPause, onDone, firstTime })
   const doneRef = useRef(onDone);
   const pauseRef = useRef(onPause);
   const worldRef = useRef(null);
+  const castRef = useRef(false);
+  const wordRef = useRef(onWord);
   pausedRef.current = paused;
   doneRef.current = onDone;
   pauseRef.current = onPause;
-  if (!worldRef.current) worldRef.current = createWorld(run);
+  wordRef.current = onWord;
+  if (!worldRef.current) worldRef.current = createWorld(run, { words });
   const [hud, setHud] = useState(() => snapshot(worldRef.current));
   const [stick, setStick] = useState(null);
   const [intro, setIntro] = useState(true);
   const [hint, setHint] = useState(firstTime);
   const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
-  // Monsters met for the first time get a longer intro with their picture.
+  // Monsters met for the first time, and the wave's twist, get a longer intro.
   const fresh = freshEnemies(run.wave);
+  const twist = worldRef.current.twist ? TWISTS[worldRef.current.twist] : null;
+  const longIntro = fresh.length > 0 || Boolean(twist);
   useEffect(() => {
-    const timer = window.setTimeout(() => setIntro(false), fresh.length ? 3400 : 2200);
+    const timer = window.setTimeout(() => setIntro(false), longIntro ? 3600 : 2200);
     return () => window.clearTimeout(timer);
-  }, [fresh.length]);
+  }, [longIntro]);
+  const hero = HEROES[run.hero] || HEROES.sketch;
+  const cast = () => { if (!pausedRef.current) castRef.current = true; };
   useEffect(() => {
     if (!hint) return undefined;
     const timer = window.setTimeout(() => setHint(false), 7000);
@@ -83,7 +101,9 @@ export default function ArenaScreen({ run, paused, onPause, onDone, firstTime })
       // frames the page below them.
       const covered = [barsRef.current, bossRef.current].filter(Boolean).map(el => el.getBoundingClientRect().bottom - rect.top + 6);
       const inset = Math.max(0, ...covered);
-      size = { width: rect.width, height: rect.height, dpr, inset };
+      const button = specialRef.current?.getBoundingClientRect();
+      const insetBottom = button ? Math.max(0, rect.bottom - button.top + 6) : 0;
+      size = { width: rect.width, height: rect.height, dpr, inset, insetBottom };
       canvas.width = Math.max(1, Math.round(rect.width * dpr));
       canvas.height = Math.max(1, Math.round(rect.height * dpr));
     };
@@ -100,9 +120,16 @@ export default function ArenaScreen({ run, paused, onPause, onDone, firstTime })
       if (!pausedRef.current && !world.done) {
         acc += dt;
         let steps = 0;
-        while (acc >= STEP && steps < 6) { stepWorld(world, inputRef.current, STEP); acc -= STEP; steps += 1; }
+        while (acc >= STEP && steps < 6) {
+          // A special request rides on the next step only.
+          const input = castRef.current ? { ...inputRef.current, special: true } : inputRef.current;
+          castRef.current = false;
+          stepWorld(world, input, STEP);
+          acc -= STEP; steps += 1;
+        }
         if (steps === 6) acc = 0;
       }
+      if (world.notices.length) world.notices.splice(0).forEach(notice => wordRef.current?.(notice));
       // Tick for the last three seconds of a wave.
       if (!world.final && world.phase === 'fight') {
         const left = Math.ceil(world.duration - world.time);
@@ -131,6 +158,12 @@ export default function ArenaScreen({ run, paused, onPause, onDone, firstTime })
     };
     const down = event => {
       if (event.code === 'Escape' || event.code === 'KeyP') { event.preventDefault(); pauseRef.current?.(); return; }
+      // Space or E: the hero's special.
+      if ((event.code === 'Space' || event.code === 'KeyE') && !event.target?.closest?.('button, input, textarea')) {
+        event.preventDefault();
+        if (!event.repeat && !pausedRef.current) castRef.current = true;
+        return;
+      }
       if (!KEYS[event.code] || event.target?.closest?.('input, textarea')) return;
       event.preventDefault();
       keysRef.current.add(event.code);
@@ -224,9 +257,22 @@ export default function ArenaScreen({ run, paused, onPause, onDone, firstTime })
           <span><em>{def.boss ? 'BOSS' : def.elite ? 'ELITE' : 'NEW'}</em><b lang="en">{def.en}</b> {def.zh}<small>{def.tip}</small></span>
         </li>;
       })}</ul>}
+      {twist && <p className="db-intro-twist"><span aria-hidden="true">{twist.icon}</span><span><em>EVENT</em><b lang="en">{twist.en}</b> {twist.zh}<small>{twist.text}</small></span></p>}
     </div>}
     {hud.phase === 'outro' && <div className="db-banner is-clear" aria-live="polite"><b lang="en">{hud.outcome === 'victory' ? 'You Win!' : 'Wave Clear!'}</b><span>{hud.outcome === 'victory' ? '筆記本得救了！' : '星星收集中…'}</span></div>}
     {hud.phase === 'dead' && <div className="db-banner is-dead" aria-live="polite"><b lang="en">Oh no!</b><span>被墨水淹沒了…</span></div>}
-    {hint && !intro && <div className="db-hint">{coarse ? '按住畫面任何地方拖曳來移動' : '用 WASD 或方向鍵移動（也可以按住滑鼠拖曳）'}<small>武器會自動瞄準最近的墨水怪</small></div>}
+    {hud.spell && <div className="db-spell" role="status" aria-label={`拼字能量：${hud.spell.w}，${hud.spell.m}，已拼 ${hud.spell.got} 個字母`}>
+      <small>拼字能量</small>
+      <span className="db-spell-word" lang="en" aria-hidden="true">{hud.spell.w.split('').map((ch, i) => <i key={i} className={i < hud.spell.got ? 'is-got' : i === hud.spell.got ? 'is-next' : ''}>{ch}</i>)}</span>
+      {hud.spell.m && <b>{hud.spell.m}</b>}
+    </div>}
+    <button ref={specialRef} type="button" className={`db-special ${hud.ready ? 'is-ready' : ''}`} style={{ '--charge': Math.min(1, hud.special) }}
+      disabled={!hud.ready || hud.phase !== 'fight'} onClick={cast}
+      aria-label={`必殺技：${hero.special.zh}${hud.ready ? '，可以使用' : `，充能 ${Math.floor(hud.special * 100)}%`}`}>
+      <span className="db-special-ring" aria-hidden="true"><Art src={heroArt(run.hero)} label={hero.en} size={50}/></span>
+      <b>{hud.ready ? '必殺技！' : hero.special.zh}</b>
+      {!coarse && <kbd>Space</kbd>}
+    </button>
+    {hint && !intro && <div className="db-hint">{coarse ? '按住畫面任何地方拖曳來移動' : '用 WASD 或方向鍵移動（也可以按住滑鼠拖曳）'}<small>武器會自動瞄準最近的墨水怪；能量滿了，按右下角放必殺技{coarse ? '' : '（空白鍵）'}</small></div>}
   </div>;
 }

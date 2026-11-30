@@ -129,6 +129,8 @@ export function runReducer(run, action) {
         crates: run.crates + (result.crates || 0),
         stars: run.stars + (result.stars || 0),
         waveLog: [...run.waveLog, { wave: run.wave, outcome: result.outcome, kills: result.kills || 0 }],
+        // Words spelled with the arena's letters join the run's word list.
+        words: result.spelled?.length ? [...run.words, ...result.spelled.map(word => ({ w: word.w, m: word.m, ok: true, wave: run.wave, spell: true }))] : run.words,
       };
       if (result.outcome === 'dead') return { ...base, phase: 'defeat', endedAt: action.at || 0 };
       if (result.outcome === 'victory' || run.wave >= WAVE_COUNT) return { ...base, phase: 'victory', endedAt: action.at || 0 };

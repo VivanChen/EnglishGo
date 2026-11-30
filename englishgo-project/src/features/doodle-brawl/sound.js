@@ -5,7 +5,7 @@ let context = null;
 let enabled = true;
 let haptics = true;
 const lastPlayed = new Map();
-const GAP = { hit: 45, pop: 38, star: 32, shoot: 60, staple: 70, swing: 70, spit: 120, whoosh: 120, glob: 90, beam: 90, splash: 120, boom: 80, heal: 120, dodge: 150 };
+const GAP = { letter: 60, hit: 45, pop: 38, star: 32, shoot: 60, staple: 70, swing: 70, spit: 120, whoosh: 120, glob: 90, beam: 90, splash: 120, boom: 80, heal: 120, dodge: 150 };
 
 export function setSoundEnabled(value) { enabled = Boolean(value); }
 export function setHapticsEnabled(value) { haptics = Boolean(value); }
@@ -103,6 +103,12 @@ const SOUNDS = {
   wrong: () => tone(440, { dur: 0.3, gain: 0.04, to: 300, type: 'sine' }),
   go: () => [392, 523, 784].forEach((f, i) => tone(f, { at: i * 0.08, dur: 0.2, gain: 0.05, type: 'triangle' })),
   tick: () => tone(1320, { dur: 0.07, gain: 0.035, type: 'square' }),
+  special: () => { noise({ dur: 0.35, gain: 0.12, freq: 500, q: 0.6 }); [392, 523, 659, 784].forEach((f, i) => tone(f, { at: i * 0.04, dur: 0.3, gain: 0.05, type: 'sawtooth' })); buzz(50); },
+  ready: () => [784, 1175].forEach((f, i) => tone(f, { at: i * 0.09, dur: 0.16, gain: 0.04, type: 'triangle' })),
+  letter: () => tone(988, { dur: 0.1, gain: 0.04, to: 1480, type: 'triangle' }),
+  word: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, { at: i * 0.07, dur: 0.25, gain: 0.05, type: 'triangle' })),
+  thief: () => [1319, 1175, 1319, 1568].forEach((f, i) => tone(f, { at: i * 0.07, dur: 0.1, gain: 0.03, type: 'square' })),
+  escape: () => tone(700, { dur: 0.35, gain: 0.04, to: 260, type: 'triangle' }),
 };
 
 export function play(name) {

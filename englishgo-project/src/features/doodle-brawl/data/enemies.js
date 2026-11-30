@@ -20,6 +20,8 @@ export const ENEMIES = {
     en: 'Quill Knight', zh: '羽毛筆騎士', tip: '會連續衝刺三次，看準紅線再躲！', r: 34, size: 104, hp: [400, 180], dmg: [3, 0.9], speed: 72, stars: 24, ai: 'chain', elite: true, ink: '#178a8a',
     charge: { range: 560, windup: 0.55, speed: 560, time: 0.5, rest: 0.35, chain: 3, longRest: 2.2 },
   },
+  // Only in Star Thief waves: runs away with a sack of stars and hurts no one.
+  thief: { en: 'Star Thief', zh: '偷星賊', tip: '扛著星星袋逃跑，追上去打倒牠！', r: 18, size: 50, sprite: 'scribble', hp: [14, 6], dmg: [0, 0], speed: 150, stars: 0, ai: 'flee', ink: '#e8a400', thief: true },
   king: {
     en: 'The Ink King', zh: '墨水大王', tip: '血越少越生氣，招式也越多。', r: 62, size: 156, hp: [20000, 0], dmg: [6, 0], speed: 52, stars: 0, ai: 'boss', boss: true, ink: '#1d2f6f',
     shot: { speed: 210, dmg: [4, 0] },
@@ -61,7 +63,7 @@ export function spawnRate(wave, progress, difficulty) {
 export const maxAlive = wave => Math.min(90, 45 + wave * 4);
 
 // Builds grow fast, so later waves get tougher faster than a straight line.
-export const hpScale = wave => 1 + 0.015 * (wave - 1) ** 2;
+export const hpScale = wave => 1 + 0.018 * (wave - 1) ** 2;
 
 export function enemyHp(type, wave, difficulty) {
   const def = ENEMIES[type];

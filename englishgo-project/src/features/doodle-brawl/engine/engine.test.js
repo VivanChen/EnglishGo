@@ -7,7 +7,8 @@ import { WEAPONS, WEAPON_IDS } from '../data/weapons.js';
 import { armorFactor, computeStats, rerollCost, tierOdds, xpForLevel } from './build.js';
 import { botBetweenWaves, playRun, playWave } from './bot.js';
 import { addWeapon, combinePartner, newRun, runReducer } from './run.js';
-import { ARENA, SPLAT_LIFE, STEP, createWorld, stepWorld } from './sim.js';
+import { ARENA, SPLAT_LIFE, STEP, castSpecial, createWorld, stepWorld } from './sim.js';
+import { TWIST_IDS, hasTwist, twistPlan } from '../data/twists.js';
 import { camera } from '../render/draw.js';
 
 const start = (options = {}) => newRun({ seed: 1234, hero: 'sketch', difficulty: 'normal', ...options });
@@ -185,6 +186,10 @@ describe('the arena', () => {
     const wide = camera(world, { width: 1280, height: 720, inset });
     expect(wide.toScreen(world.player.x, world.player.y - 40).y).toBeGreaterThan(inset);
     expect(wide.toScreen(ARENA.w / 2, ARENA.h / 2).x).toBeCloseTo(640, -2);
+    // At the bottom edge the hero stays above the buttons along the bottom.
+    world.player.y = ARENA.h - world.player.r;
+    const low = camera(world, { width: 390, height: 760, inset, insetBottom: 110 });
+    expect(low.toScreen(world.player.x, world.player.y + 20).y).toBeLessThan(760 - 110);
   });
 
   it('ends the final wave when the Ink King falls', () => {
@@ -199,6 +204,181 @@ describe('the arena', () => {
     }
     expect(boss?.type).toBe('king');
     expect(world.result.outcome).toBe('victory');
+  });
+});
+
+// A plain monster for hand-built scenes.
+const monster = (world, extra = {}) => ({
+  id: world.nextId++, type: 'scribble', x: world.player.x + 100, y: world.player.y, r: 17, hp: 500, maxHp: 500, speed: 0, dmg: 2, state: 'walk', t: 0, cd: 5,
+  dirX: 0, dirY: 0, chain: 0, kx: 0, ky: 0, flash: 0, slowT: 0, slowK: 0, face: 1, wob: 0, born: 1, kiteCd: 0, phase: 1, spin: 0, volley: 0, stunT: 0, boostCd: 0, scale: 1, ...extra,
+});
+// A wave with nothing spawning on its own, for testing one thing at a time.
+const quiet = (run, options = {}) => {
+  const world = createWorld(run, { twist: null, ...options });
+  world.spawnAcc = -1e9;
+  world.weapons = [];
+  world.duration = 999;
+  return world;
+};
+
+describe('wave twists', () => {
+  it('plans a twist for most waves from the run seed, without back-to-back repeats', () => {
+    const plan = twistPlan(4242);
+    expect(twistPlan(4242)).toBe(plan);
+    const waves = Object.keys(plan).map(Number);
+    expect(waves).toEqual([3, 4, 5, 7, 8, 10, 11]);
+    waves.forEach(wave => expect(hasTwist(wave)).toBe(true));
+    expect(new Set(waves.slice(0, TWIST_IDS.length).map(wave => plan[wave])).size).toBe(TWIST_IDS.length);
+    waves.slice(1).forEach((wave, i) => expect(plan[wave]).not.toBe(plan[waves[i]]));
+    expect(createWorld({ ...start(), seed: 4242, wave: 4 }).twist).toBe(plan[4]);
+    expect(createWorld({ ...start(), seed: 4242, wave: 6 }).twist).toBeNull();
+  });
+
+  it('Star Shower drops stars from the sky', () => {
+    const world = quiet({ ...start(), wave: 4 }, { twist: 'stars' });
+    for (let i = 0; i < 60 * 7; i++) stepWorld(world, {}, STEP);
+    expect(world.pickups.filter(pk => pk.kind === 'star').length + world.stars).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Big Blots makes monsters tougher and bigger, Ink Rush makes them faster', () => {
+    const plain = createWorld({ ...start(), wave: 5 }, { twist: null });
+    const giants = createWorld({ ...start(), wave: 5 }, { twist: 'giants' });
+    const rush = createWorld({ ...start(), wave: 5 }, { twist: 'rush' });
+    [plain, giants, rush].forEach(world => { world.rng = 99; });
+    const make = world => { stepWorld(world, {}, STEP); world.telegraphs.push({ type: 'blot', x: 300, y: 300, t: 9, dur: 0 }); stepWorld(world, {}, STEP); return world.enemies.find(e => e.type === 'blot'); };
+    const [a, b, c] = [make(plain), make(giants), make(rush)];
+    expect(b.maxHp).toBeGreaterThan(a.maxHp * 1.7);
+    expect(b.r).toBeGreaterThan(a.r);
+    expect(c.speed).toBeGreaterThan(a.speed * 1.1);
+  });
+
+  it('a Star Thief runs off unless it is caught, and drops a mystery box when it is', () => {
+    const world = quiet({ ...start(), wave: 4 });
+    const thief = monster(world, { type: 'thief', hp: 30, maxHp: 30, speed: 150, x: world.player.x + 200 });
+    world.enemies.push(thief);
+    stepWorld(world, {}, STEP);
+    expect(Math.hypot(thief.x - world.player.x, thief.y - world.player.y)).toBeGreaterThan(200);
+    expect(world.player.hp).toBe(world.player.maxHp);
+    for (let i = 0; i < 60 * 11 && world.enemies.length; i++) stepWorld(world, {}, STEP);
+    expect(world.enemies).toHaveLength(0);
+    expect(world.pickups.some(pk => pk.kind === 'crate')).toBe(false);
+
+    const caught = quiet({ ...start(), wave: 4 });
+    caught.enemies.push(monster(caught, { type: 'thief', hp: 1, maxHp: 30, x: caught.player.x + 60 }));
+    caught.weapons = createWorld(start()).weapons;
+    for (let i = 0; i < 60 && caught.enemies.length; i++) stepWorld(caught, {}, STEP);
+    expect(caught.enemies).toHaveLength(0);
+    expect(caught.pickups.some(pk => pk.kind === 'crate')).toBe(true);
+  });
+
+  it('an ink bottle bursts when the hero bumps it, blasting monsters but not the hero', () => {
+    const world = quiet({ ...start(), wave: 5 });
+    const p = world.player;
+    world.props.push({ id: 900, kind: 'bottle', x: p.x + 30, y: p.y, r: 20, t: 0 });
+    const near = monster(world, { x: p.x + 120, y: p.y });
+    world.enemies.push(near);
+    stepWorld(world, {}, STEP);
+    expect(world.props).toHaveLength(0);
+    expect(near.hp).toBeLessThan(500);
+    expect(p.hp).toBe(p.maxHp);
+    expect(world.itemDamage.bottle).toBeGreaterThan(0);
+  });
+});
+
+describe('hero specials', () => {
+  const charged = (hero, extra = {}) => {
+    const world = quiet({ ...start({ hero }), wave: 5, ...extra });
+    world.special = 1;
+    return world;
+  };
+
+  it('needs a full charge, which builds up over time and from kills', () => {
+    const world = quiet({ ...start(), wave: 3 });
+    expect(castSpecial(world)).toBe(false);
+    for (let i = 0; i < 60 * 10; i++) stepWorld(world, {}, STEP);
+    expect(world.special).toBeGreaterThan(0.25);
+    expect(world.special).toBeLessThan(1);
+    for (let i = 0; i < 60 * 30; i++) stepWorld(world, {}, STEP);
+    expect(world.special).toBe(1);
+    stepWorld(world, { special: true }, STEP);
+    expect(world.special).toBeLessThan(0.01);
+    expect(world.casts).toBe(1);
+  });
+
+  it('Eraser Wave wipes the ink balls and hits monsters around Sketch', () => {
+    const world = charged('sketch');
+    world.foeShots.push({ x: 10, y: 10, vx: 0, vy: 0, r: 7, dmg: 3, life: 5 });
+    const near = monster(world), far = monster(world, { x: world.player.x + 500 });
+    world.enemies.push(near, far);
+    stepWorld(world, { special: true }, STEP);
+    expect(world.foeShots).toHaveLength(0);
+    expect(near.hp).toBeLessThan(500);
+    expect(far.hp).toBe(500);
+  });
+
+  it('Ground Pound stuns the monsters around Brick', () => {
+    const world = charged('brick');
+    const near = monster(world, { dmg: 5, x: world.player.x + 40 });
+    world.enemies.push(near);
+    stepWorld(world, { special: true }, STEP);
+    expect(near.stunT).toBeGreaterThan(1);
+    // Stunned monsters don't hurt, even when touching.
+    near.x = world.player.x; near.y = world.player.y;
+    world.player.shield = 0;
+    stepWorld(world, {}, STEP);
+    expect(world.player.hp).toBe(world.player.maxHp);
+  });
+
+  it('Turbo Dash speeds Zip up and shields it', () => {
+    const world = charged('zip');
+    const before = createWorld(start({ hero: 'zip' }));
+    stepWorld(world, { special: true, x: 1 }, STEP);
+    for (let i = 0; i < 30; i++) { stepWorld(world, { x: 1 }, STEP); stepWorld(before, { x: 1 }, STEP); }
+    expect(world.player.x - ARENA.w / 2).toBeGreaterThan((before.player.x - ARENA.w / 2) * 1.4);
+    expect(world.player.shield).toBeGreaterThan(2);
+  });
+
+  it('Lucky Stars pulls in the stars and doubles them for a while', () => {
+    const world = charged('lucky');
+    world.pickups.push({ kind: 'star', x: 50, y: 50, value: 1, vx: 0, vy: 0, t: 0, magnet: false, speed: 0 });
+    world.enemies.push(monster(world));
+    stepWorld(world, { special: true }, STEP);
+    expect(world.golden).toBeGreaterThan(5);
+    expect(world.pickups.every(pk => pk.magnet || pk.kind !== 'star')).toBe(true);
+    expect(world.enemies[0].hp).toBeLessThan(500);
+  });
+});
+
+describe('spelling', () => {
+  const words = [{ w: 'cat', m: '貓' }, { w: 'dog', m: '狗' }];
+
+  it('drops the next letter from defeated monsters and fills the special on the last one', () => {
+    const world = quiet({ ...start(), wave: 3 }, { words: [...words, { w: 'x-ray', m: 'X 光' }] });
+    expect(world.spell.words.map(word => word.w)).toEqual(['cat', 'dog']);
+    world.weapons = createWorld(start()).weapons;
+    world.player.shield = 999;
+    const letters = [];
+    for (let round = 0; round < 40 && world.spelled.length < 1; round++) {
+      world.spell.cd = 0;
+      world.enemies.push(monster(world, { hp: 1, maxHp: 1, x: world.player.x + 30 }));
+      for (let i = 0; i < 60; i++) {
+        stepWorld(world, {}, STEP);
+        world.pickups.filter(pk => pk.kind === 'letter').forEach(pk => { if (!letters.includes(pk)) letters.push(pk); pk.x = world.player.x; pk.y = world.player.y; });
+      }
+    }
+    // Letters come in order (a last one can be picked up the moment it drops).
+    expect(letters.length).toBeGreaterThanOrEqual(2);
+    expect('cat'.startsWith(letters.map(pk => pk.value).join(''))).toBe(true);
+    expect(world.spelled).toEqual([{ w: 'cat', m: '貓' }]);
+    expect(world.notices).toContainEqual({ type: 'word', w: 'cat', m: '貓' });
+    expect(world.special).toBe(1);
+    expect(world.spell).toMatchObject({ index: 1, got: 0 });
+  });
+
+  it('spells nothing without words, and lists spelled words in the run', () => {
+    expect(createWorld(start()).spell).toBeNull();
+    const run = runReducer(start(), { type: 'WAVE_DONE', result: { outcome: 'cleared', stars: 1, kills: 1, xp: 0, level: 0, levelsGained: 0, crates: 0, damage: 5, spelled: words } });
+    expect(run.words).toEqual(words.map(word => ({ ...word, ok: true, wave: 1, spell: true })));
   });
 });
 

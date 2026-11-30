@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import DoodleBrawl from './DoodleBrawl.jsx';
+import DoodleBrawl, { pickSpellWords } from './DoodleBrawl.jsx';
+import { TWISTS, twistFor } from './data/twists.js';
 import { newRun, runReducer } from './engine/run.js';
 import { SummaryScreen } from './screens/Menus.jsx';
 
@@ -32,11 +33,16 @@ describe('Doodle Brawl', () => {
     const heroes = screen.getByRole('radiogroup', { name: '英雄' });
     expect(within(heroes).getAllByRole('radio')).toHaveLength(4);
     expect(within(heroes).getByRole('radio', { name: /Zip/ })).toBeDisabled();
+    expect(within(heroes).getByRole('radio', { name: /Brick/ })).toHaveTextContent('必殺技：地震重擊');
     fireEvent.click(within(heroes).getByRole('radio', { name: /Brick/ }));
     fireEvent.click(screen.getByRole('radio', { name: /Normal/ }));
     fireEvent.click(screen.getByRole('button', { name: '出發！' }));
     expect(await screen.findByText('WAVE 1 / 12')).toBeInTheDocument();
     expect(screen.getByRole('meter', { name: '生命' })).toHaveAttribute('aria-valuenow', '23');
+    // The special waits for its charge; a word from the level is ready to spell.
+    expect(screen.getByRole('button', { name: /必殺技：地震重擊，充能/ })).toBeDisabled();
+    const spell = screen.getByRole('status', { name: /拼字能量/ });
+    expect(words.some(word => spell.getAttribute('aria-label').includes(`${word.w}，${word.m}`))).toBe(true);
     const saved = JSON.parse(localStorage.getItem(RUN_KEY));
     expect(saved).toMatchObject({ hero: 'brick', difficulty: 'normal', wave: 1, phase: 'wave' });
     expect(saved.weapons).toEqual([{ id: 'ruler', tier: 0 }]);
@@ -67,6 +73,23 @@ describe('Doodle Brawl', () => {
     // Wave 2 brings a new monster, introduced by name.
     expect(screen.getByText('Blot')).toBeInTheDocument();
     expect(screen.getByText('又大又硬，但走得很慢。')).toBeInTheDocument();
+  });
+
+  it('announces the next wave’s twist in the shop', () => {
+    let run = { ...newRun({ seed: 42, hero: 'sketch', difficulty: 'easy' }), wave: 2 };
+    run = runReducer(run, { type: 'WAVE_DONE', result: { outcome: 'cleared', stars: 20, kills: 20, xp: 3, level: 0, levelsGained: 0, crates: 0, damage: 100 } });
+    save(run);
+    view();
+    fireEvent.click(screen.getByRole('button', { name: /繼續/ }));
+    const twist = TWISTS[twistFor(42, 3)];
+    expect(screen.getByText(/下一波事件/)).toHaveTextContent(`${twist.en} ${twist.zh} — ${twist.text}`);
+  });
+
+  it('picks short, plain words to spell, avoiding ones already met', () => {
+    const pool = [{ w: 'cat', m: '貓' }, { w: 'ice cream', m: '冰淇淋' }, { w: 'dog', m: '狗；犬' }, { w: 'elephant', m: '大象' }, { w: 'hippopotamus', m: '河馬' }, { w: 'sun', m: '' }];
+    expect(pickSpellWords(pool, ['cat'], 2, () => 0)).toEqual([{ w: 'dog', m: '狗' }, { w: 'elephant', m: '大象' }]);
+    // Too few new words: ones already met come back rather than spelling nothing.
+    expect(pickSpellWords(pool, ['cat'], 4, () => 0).map(word => word.w)).toEqual(['cat', 'dog', 'elephant']);
   });
 
   it('shows what each weapon and item dealt last wave', () => {

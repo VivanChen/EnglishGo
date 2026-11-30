@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { makeChant } from '../../echo-archive/chant.js';
 import { ELITE_WAVES, ENEMIES, WAVE_COUNT } from '../data/enemies.js';
+import { TWISTS, twistFor } from '../data/twists.js';
 import { ITEMS } from '../data/items.js';
 import { STATS, formatStat } from '../data/stats.js';
 import { MAX_WEAPONS, TIERS, WEAPONS } from '../data/weapons.js';
@@ -151,6 +152,7 @@ export function ShopScreen({ run, dispatch, onNext }) {
   const cost = rerollCost(run.wave, run.shop.rerolls);
   const nextWave = run.wave + 1;
   const elite = ELITE_WAVES[nextWave];
+  const twist = TWISTS[twistFor(run.seed, nextWave)];
   const weapon = picked !== null ? run.weapons[picked] : null;
   const partner = picked !== null ? combinePartner(run.weapons, picked) : -1;
   const itemList = Object.entries(run.items).filter(([, count]) => count > 0);
@@ -187,6 +189,7 @@ export function ShopScreen({ run, dispatch, onNext }) {
       </aside>
     </div>
     <div className="db-shop-go">
+      {twist && <p className="db-twist-note"><span aria-hidden="true">{twist.icon}</span><span>下一波事件：<b lang="en">{twist.en}</b> {twist.zh} — {twist.text}</span></p>}
       {(elite || nextWave >= WAVE_COUNT) && <p className="db-warning">⚠ {nextWave >= WAVE_COUNT ? '最後一波：墨水大王！' : `下一波會出現精英怪 ${ENEMIES[elite].en}（${ENEMIES[elite].zh}）`}</p>}
       <button type="button" className="db-btn is-primary is-big" onClick={() => { play('go'); onNext(); }}>{nextWave >= WAVE_COUNT ? '挑戰墨水大王 →' : `開始第 ${nextWave} 波 →`}</button>
     </div>

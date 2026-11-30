@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { shortMeaning } from '../../data/arcade.js';
 import { buildRunePool } from '../echo-archive/chant.js';
 import { HERO_IDS, heroUnlocked } from './data/heroes.js';
 import { SAVE_VERSION, runReducer } from './engine/run.js';
@@ -13,7 +14,7 @@ import './doodle-brawl.css';
 const RUN_KEY = 'eg_doodle_brawl_run';
 const META_KEY = 'eg_doodle_brawl_meta';
 const ENDED = ['victory', 'defeat'];
-const DEFAULT_META = { runs: 0, wins: 0, bestWave: 0, played: false, lastHero: 'sketch', lastDifficulty: 'easy', settings: { sfx: true, voice: true, words: true, haptics: true } };
+const DEFAULT_META = { runs: 0, wins: 0, bestWave: 0, played: false, lastHero: 'sketch', lastDifficulty: 'easy', settings: { sfx: true, voice: true, words: true, spell: true, haptics: true } };
 
 function readJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
 function writeJSON(key, value) {
@@ -23,6 +24,18 @@ function loadRun() {
   const saved = readJSON(RUN_KEY);
   return saved && saved.version === SAVE_VERSION && saved.hero && Array.isArray(saved.weapons) && !ENDED.includes(saved.phase) ? saved : null;
 }
+// Words for the spelling letters in a wave: short, letters only, with a
+// meaning to show, and not already met in this run.
+export function pickSpellWords(pool, recent = [], count = 4, random = Math.random) {
+  const usable = (pool || []).filter(word => /^[a-z]{3,8}$/i.test(word?.w || '') && shortMeaning(word.m));
+  const seen = new Set(recent);
+  const fresh = usable.filter(word => !seen.has(word.w));
+  const source = [...(fresh.length >= count ? fresh : usable)];
+  const out = [];
+  while (out.length < count && source.length) out.push(source.splice(Math.floor(random() * source.length), 1)[0]);
+  return out.map(word => ({ w: word.w, m: shortMeaning(word.m) }));
+}
+
 function loadMeta() {
   const saved = readJSON(META_KEY) || {};
   return { ...DEFAULT_META, ...saved, settings: { ...DEFAULT_META.settings, ...(saved.settings || {}) } };
@@ -66,6 +79,13 @@ export default function DoodleBrawl({ lv = 'elementary', onBack, onXp, trackWeak
     trackWeak?.(word, ok ? -1 : 1);
     if (ok) onXp?.(1);
   }, [trackWeak, onXp]);
+  // A word spelled in the arena is said out loud.
+  const wordSpelled = useCallback(notice => { say(notice.w); onXp?.(1); }, [say, onXp]);
+  const waveWords = useMemo(
+    () => (settings.spell && run?.phase === 'wave' ? pickSpellWords(pool, (run.words || []).map(word => word.w)) : []),
+    // Chosen once per wave; a vocabulary list that finishes loading later waits for the next wave.
+    [run?.seed, run?.wave, run?.phase, settings.spell],
+  );
 
   const inWave = view === 'run' && run?.phase === 'wave';
   // Keep the game framed under the app's navigation bar.
@@ -129,7 +149,7 @@ export default function DoodleBrawl({ lv = 'elementary', onBack, onXp, trackWeak
   }
 
   let screen = null;
-  if (run.phase === 'wave') screen = <ArenaScreen key={`${run.seed}-${run.wave}`} run={run} paused={menu} onPause={() => setMenu(true)} onDone={waveDone} firstTime={!meta.played && run.wave === 1}/>;
+  if (run.phase === 'wave') screen = <ArenaScreen key={`${run.seed}-${run.wave}`} run={run} paused={menu} onPause={() => setMenu(true)} onDone={waveDone} firstTime={!meta.played && run.wave === 1} words={waveWords} onWord={wordSpelled}/>;
   else if (run.phase === 'levelup') screen = <LevelUpScreen run={run} dispatch={dispatch}/>;
   else if (run.phase === 'crate') screen = <CrateScreen key={`${run.wave}-${run.crates}`} run={run} dispatch={dispatch} pool={pool} wordsOn={settings.words} speak={say} onWord={recordWord}/>;
   else if (run.phase === 'shop') screen = <ShopScreen run={run} dispatch={dispatch} onNext={() => dispatch({ type: 'NEXT_WAVE' })}/>;
@@ -141,6 +161,7 @@ export default function DoodleBrawl({ lv = 'elementary', onBack, onXp, trackWeak
       <div className="db-settings">
         <Toggle label="音效" hint="射擊、撿星星和升級的聲音" checked={settings.sfx} onChange={value => setSetting('sfx', value)}/>
         <Toggle label="寶箱密語" hint="開寶箱前的英文單字題" checked={settings.words} onChange={value => setSetting('words', value)}/>
+        <Toggle label="拼字能量" hint="戰鬥中撿字母拼單字，拼完充滿必殺技（下一波生效）" checked={settings.spell} onChange={value => setSetting('spell', value)}/>
         <Toggle label="單字發音" hint="寶箱密語出現時唸出英文" checked={settings.voice} onChange={value => setSetting('voice', value)}/>
         {hasHaptics() && <Toggle label="震動" hint="受傷時手機會輕輕震動" checked={settings.haptics} onChange={value => setSetting('haptics', value)}/>}
       </div>

@@ -22,15 +22,18 @@ export function viewScale(width, height) {
 
 // Where the page sits on screen. `inset` is the strip at the top that the HUD
 // covers: the camera frames the play area below it, so the hero (and monsters
-// spawning along the top edge) never hide under the health bar.
-export function camera(world, { width, height, inset = 0 }) {
+// spawning along the top edge) never hide under the health bar. `insetBottom`
+// is the height of the buttons along the bottom: near the bottom edge the
+// camera scrolls a little further so the hero stays clear of them.
+export function camera(world, { width, height, inset = 0, insetBottom = 0 }) {
   const top = Math.max(0, Math.min(inset, height * 0.3));
   const playH = height - top;
   const scale = viewScale(width, playH);
   const p = world.player;
   const halfW = width / scale / 2, halfH = playH / scale / 2;
   const camX = halfW * 2 >= ARENA.w + 80 ? ARENA.w / 2 : Math.max(halfW - 40, Math.min(ARENA.w - halfW + 40, p.x));
-  const camY = halfH * 2 >= ARENA.h + 80 ? ARENA.h / 2 : Math.max(halfH - 40, Math.min(ARENA.h - halfH + 40, p.y));
+  const below = Math.max(0, Math.min(insetBottom, playH * 0.3)) / scale;
+  const camY = halfH * 2 >= ARENA.h + 80 + below ? ARENA.h / 2 : Math.max(halfH - 40, Math.min(ARENA.h - halfH + 40 + below, p.y));
   const originX = width / 2, originY = top + playH / 2;
   return {
     scale, camX, camY, originX, originY, top,
@@ -100,6 +103,49 @@ function star(ctx, x, y, r, rot) {
     if (i === 0) ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
   }
   ctx.closePath();
+}
+
+// A little ink bottle: a squat glass jar of blue ink with a cork.
+function inkBottle(ctx, x, y, t) {
+  const wobble = Math.sin(t * 3) * 0.05;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(wobble);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = '#d8ecff';
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(-17, -14, 34, 30, 9); else ctx.rect(-17, -14, 34, 30);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2747a8';
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(-14, -2, 28, 15, 6); else ctx.rect(-14, -2, 28, 15);
+  ctx.fill();
+  ctx.fillStyle = '#c8873a';
+  ctx.fillRect(-7, -25, 14, 12);
+  ctx.strokeRect(-7, -25, 14, 12);
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  ctx.fillRect(-12, -10, 4, 8);
+  ctx.restore();
+}
+
+// A letter to spell, in a glowing bubble.
+function letterBubble(ctx, x, y, value, t, fade = 1) {
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = 'rgba(177, 151, 252, .35)';
+  ctx.beginPath(); ctx.arc(x, y, 24 + Math.sin(t * 6) * 3, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#7c5cff';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.arc(x, y, 18, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#4b2bbf';
+  ctx.font = FONT.replace('{size}', '24');
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(value, x, y + 1);
+  ctx.textBaseline = 'alphabetic';
+  ctx.restore();
 }
 
 function shadow(ctx, x, y, r) {
@@ -227,10 +273,16 @@ export function createRenderer() {
     // Pickups
     for (const pk of world.pickups) {
       const bob = Math.sin(pk.t * 5) * 3;
-      if (pk.kind === 'star') {
+      if (pk.kind === 'letter') {
+        shadow(ctx, pk.x, pk.y + 20, 14);
+        const fade = pk.t > 11 ? 0.45 + 0.55 * Math.abs(Math.sin(pk.t * 8)) : 1;
+        letterBubble(ctx, pk.x, pk.y + bob - 6, pk.value, pk.t, fade);
+      } else if (pk.kind === 'star') {
         const r = pk.value > 1 ? 10 : 8;
-        shadow(ctx, pk.x, pk.y + 9, r * 0.8);
-        star(ctx, pk.x, pk.y + bob, r, Math.sin(pk.t * 3) * 0.3);
+        // Star Shower: a star falls in from above, its shadow growing first.
+        const fall = (pk.drop || 0) * 420;
+        shadow(ctx, pk.x, pk.y + 9, r * 0.8 * (1 - Math.min(0.7, (pk.drop || 0))));
+        star(ctx, pk.x, pk.y + bob - fall, r, Math.sin(pk.t * 3) * 0.3);
         ctx.fillStyle = '#ffd23f';
         ctx.fill();
         ctx.lineWidth = 2.2;
@@ -249,6 +301,12 @@ export function createRenderer() {
       }
     }
 
+    // Ink bottles (Ink Bottles twist)
+    for (const prop of world.props) {
+      shadow(ctx, prop.x, prop.y + 18, 18);
+      inkBottle(ctx, prop.x, prop.y, prop.t);
+    }
+
     // Turrets
     for (const t of world.turrets) {
       shadow(ctx, t.x, t.y + 18, 16);
@@ -263,10 +321,19 @@ export function createRenderer() {
       if (a === p) { drawHero(ctx, world, time); continue; }
       const def = ENEMIES[a.type];
       const grow = Math.min(1, a.born / 0.3);
-      const size = def.size * grow;
+      const scale = a.scale || 1;
+      const size = def.size * grow * scale;
       const winding = a.state === 'windup';
       const jx = winding ? (Math.random() - 0.5) * 4 : 0;
-      shadow(ctx, a.x, a.y + def.r * 0.85, def.r * 0.9);
+      shadow(ctx, a.x, a.y + a.r * 0.85, a.r * 0.9);
+      if (def.thief) {
+        // A sack of stars slung over its shoulder.
+        const sx = a.x - a.face * 16, sy = a.y - size * 0.42;
+        ctx.fillStyle = '#c8873a'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(sx, sy, 17, 0, TAU); ctx.fill(); ctx.stroke();
+        star(ctx, sx, sy - 2, 12, Math.sin(a.t * 4) * 0.3);
+        ctx.fillStyle = '#ffd23f'; ctx.fill(); ctx.strokeStyle = '#c47f00'; ctx.lineWidth = 2; ctx.stroke();
+      }
       if (winding && (def.ai === 'charge' || def.ai === 'chain' || a.next === 'charge')) {
         ctx.strokeStyle = '#ef4444';
         ctx.globalAlpha = 0.35;
@@ -278,7 +345,15 @@ export function createRenderer() {
       }
       if (a.slowT > 0) { ctx.fillStyle = 'rgba(155, 227, 107, .45)'; ctx.beginPath(); ctx.ellipse(a.x, a.y + def.r * 0.8, def.r * 1.1, def.r * 0.4, 0, 0, TAU); ctx.fill(); }
       const squash = 1 + Math.sin(a.t * 9 + a.wob) * 0.05 + (winding ? 0.08 : 0);
-      sprite(ctx, enemyArt(def.sprite || a.type), a.x + jx, a.y - def.size * 0.12, size, { rot: Math.sin(a.t * 5 + a.wob) * 0.06, flipX: a.face > 0 && !def.boss, squash, flash: a.flash, fallback: def.ink });
+      sprite(ctx, enemyArt(def.sprite || a.type), a.x + jx, a.y - def.size * scale * 0.12, size, { rot: a.stunT > 0 ? Math.sin(a.t * 14) * 0.12 : Math.sin(a.t * 5 + a.wob) * 0.06, flipX: a.face > 0 && !def.boss, squash, flash: a.flash, fallback: def.ink });
+      if (a.stunT > 0) {
+        // Dizzy stars circling its head.
+        for (let i = 0; i < 3; i++) {
+          const angle = a.t * 6 + (i / 3) * TAU;
+          star(ctx, a.x + Math.cos(angle) * size * 0.32, a.y - size * 0.62 + Math.sin(angle) * 6, 6, angle);
+          ctx.fillStyle = '#ffd23f'; ctx.fill();
+        }
+      }
       if (winding) {
         ctx.font = FONT.replace('{size}', '26');
         ctx.textAlign = 'center';
@@ -350,6 +425,40 @@ export function createRenderer() {
       } else if (st.kind === 'smash') {
         ctx.strokeStyle = '#ff8fab'; ctx.lineWidth = 6;
         ctx.beginPath(); ctx.arc(st.x, st.y, st.r * (1.2 - k * 0.4), 0, TAU); ctx.stroke();
+      } else if (st.kind === 'wave') {
+        const grow = 1 - k;
+        ctx.globalAlpha = 0.25 * k;
+        ctx.fillStyle = '#ffc2d4';
+        ctx.beginPath(); ctx.arc(st.x, st.y, st.r * grow, 0, TAU); ctx.fill();
+        ctx.globalAlpha = k;
+        ctx.strokeStyle = '#ff8fab'; ctx.lineWidth = 10 * k + 3;
+        ctx.beginPath(); ctx.arc(st.x, st.y, st.r * grow, 0, TAU); ctx.stroke();
+      } else if (st.kind === 'stomp') {
+        const grow = 1 - k * k;
+        ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 8 * k + 2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(st.x, st.y, st.r * grow, 0, TAU); ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * TAU + 0.3;
+          ctx.beginPath();
+          ctx.moveTo(st.x + Math.cos(a) * 24, st.y + Math.sin(a) * 24);
+          ctx.lineTo(st.x + Math.cos(a + 0.12) * st.r * 0.45 * grow, st.y + Math.sin(a + 0.12) * st.r * 0.45 * grow);
+          ctx.lineTo(st.x + Math.cos(a - 0.05) * st.r * 0.8 * grow, st.y + Math.sin(a - 0.05) * st.r * 0.8 * grow);
+          ctx.stroke();
+        }
+      } else if (st.kind === 'meteor') {
+        // A shooting star drops onto its target, then flashes.
+        const fall = Math.max(0, (k - 0.35) / 0.65);
+        const mx = st.x + 140 * fall, my = st.y - 320 * fall;
+        if (fall > 0) {
+          ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + 60, my - 120); ctx.stroke();
+          star(ctx, mx, my, 16, k * 6);
+          ctx.fillStyle = '#ffd23f'; ctx.fill();
+        } else {
+          ctx.globalAlpha = k / 0.35;
+          star(ctx, st.x, st.y, st.r * (1.6 - k), k);
+          ctx.fillStyle = '#fff1a8'; ctx.fill();
+        }
       } else if (st.kind === 'boom') {
         ctx.fillStyle = '#ffa94d';
         ctx.globalAlpha = 0.5 * k;
@@ -387,14 +496,14 @@ export function createRenderer() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const e of world.enemies) {
       const def = ENEMIES[e.type];
-      if (!def.elite && !def.boss) continue;
+      if (!def.elite && !def.boss && !def.thief) continue;
       const { x: ex, y: ey } = cam.toScreen(e.x, e.y);
       if (ex > 0 && ex < width && ey > cam.top && ey < height) continue;
       const angle = Math.atan2(ey - originY, ex - originX);
       const px = Math.max(26, Math.min(width - 26, ex)), py = Math.max(cam.top + 26, Math.min(height - 26, ey));
       ctx.save();
       ctx.translate(px, py); ctx.rotate(angle);
-      ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+      ctx.fillStyle = def.thief ? '#ffb02e' : '#ef4444'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -11); ctx.lineTo(-8, 11); ctx.closePath(); ctx.stroke(); ctx.fill();
       ctx.restore();
     }
@@ -405,6 +514,10 @@ export function createRenderer() {
       g.addColorStop(0, 'rgba(239,68,68,0)');
       g.addColorStop(1, `rgba(239,68,68,${pulse})`);
       ctx.fillStyle = g;
+      ctx.fillRect(0, 0, width, height);
+    }
+    if (world.fx.flash > 0 && !calm) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.55, world.fx.flash * 1.8)})`;
       ctx.fillRect(0, 0, width, height);
     }
     if (p.inv > 0.3 && world.phase === 'fight') {
@@ -419,6 +532,21 @@ export function createRenderer() {
     const bob = p.moving ? Math.abs(Math.sin(p.walk)) * 5 : Math.sin(time * 2.4) * 1.5;
     const blink = p.inv > 0 && Math.floor(time * 14) % 2 === 0;
     shadow(ctx, p.x, p.y + 20, 20);
+    if (p.boost > 0) {
+      // Speed lines behind the dashing hero.
+      const speed = Math.hypot(p.vx, p.vy) || 1;
+      ctx.strokeStyle = '#8fd3ff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      for (let i = -1; i <= 1; i++) {
+        const ox = (-p.vy / speed) * i * 12, oy = (p.vx / speed) * i * 12;
+        ctx.globalAlpha = 0.6;
+        ctx.beginPath(); ctx.moveTo(p.x + ox, p.y + oy); ctx.lineTo(p.x + ox - (p.vx / speed) * 46, p.y + oy - (p.vy / speed) * 46); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (world.golden > 0) {
+      ctx.fillStyle = 'rgba(255, 210, 63, .22)';
+      ctx.beginPath(); ctx.arc(p.x, p.y - 6, 44 + Math.sin(time * 8) * 4, 0, TAU); ctx.fill();
+    }
     // Weapons behind the hero when aiming up
     const weapons = world.weapons.map(w => ({ w, behind: Math.sin(w.angle) < -0.3 && w.y < p.y }));
     weapons.filter(item => item.behind).forEach(item => drawWeapon(ctx, item.w));
@@ -426,6 +554,15 @@ export function createRenderer() {
       flipX: p.face < 0, squash: p.moving ? 1 - Math.abs(Math.sin(p.walk)) * 0.05 : 1, alpha: blink ? 0.45 : 1, fallback: hero.color,
     });
     weapons.filter(item => !item.behind).forEach(item => drawWeapon(ctx, item.w));
+    if (p.shield > 0) {
+      // A bubble that blinks as it wears off.
+      const blink = p.shield < 0.6 && Math.floor(time * 12) % 2 === 0;
+      ctx.globalAlpha = blink ? 0.25 : 0.5;
+      ctx.strokeStyle = '#4dabf7'; ctx.lineWidth = 4;
+      ctx.fillStyle = 'rgba(143, 211, 255, .18)';
+      ctx.beginPath(); ctx.arc(p.x, p.y - 8, 40, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
   }
 
   function drawWeapon(ctx, w) {
