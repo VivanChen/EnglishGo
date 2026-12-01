@@ -24,6 +24,8 @@ describe('storybook "find it" challenges', () => {
       quests.forEach((word, page) => {
         expect(scenes.pops[scenes.pages[page].s].filter(pop => pop.tag === word), `${id} page ${page + 1}`).toHaveLength(1);
         expect(words.has(word), `${word} has word audio`).toBe(true);
+        // The ending lists these words with their picture and meaning, so each needs a word card.
+        expect(scenes.vocab[word], `${id}: ${word} has a word card`).toBeDefined();
       });
     });
   });

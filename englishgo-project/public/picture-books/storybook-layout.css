@@ -12,6 +12,8 @@
  .storybook-layout .mode{white-space:nowrap;flex-shrink:0}
  .storybook-layout .stars{left:67%}
  .storybook-layout #quest{left:67%;top:66px}
+ /* Notices appear under the "find it" chip, where the reader is already looking. */
+ .storybook-layout #toast{left:67%;right:auto;bottom:auto;top:118px;transform:translateX(-50%);width:max-content;max-width:380px;padding:9px 16px;font-size:15px;text-align:center;border-radius:12px}
  .storybook-layout .lamp{display:none}
  .storybook-layout .brand{left:24px;font-size:25px}
 }

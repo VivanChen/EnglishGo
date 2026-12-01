@@ -6,6 +6,8 @@
 .tag{border:1px solid #b9a075;font-size:16px;box-shadow:0 3px 4px #261e1444}
 #card{background:linear-gradient(110deg,#f2e5ca,#fff9ea);outline:1px solid #c8b58e;outline-offset:-8px;box-shadow:0 14px 24px #20181266}
 .w:focus-visible,.pop:focus-visible{outline:3px solid #f6c445;outline-offset:3px}
+/* Inline words keep a comma or full stop on the same line as the word before it. */
+#text .w{display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #vocab.show{pointer-events:auto}#vocab{user-select:text}
 #audioStatus{position:absolute;bottom:10px;left:18px;z-index:45;font:12px sans-serif;color:#fff1d5;background:#392a20de;padding:7px 10px;border-radius:8px;max-width:260px;text-align:left}
 #audioStatus.ready{color:#dff0cf}
@@ -14,8 +16,125 @@
 /* ---------- reading speed: 🐢 slow · 1× normal · 🐇 fast ---------- */
 #btnSlow.speed-normal{font:800 16px/1 var(--h);color:#5a3f1e}
 
-/* ---------- stars: dim until found, the current page sits larger ---------- */
-.stars i.now:not(.on){opacity:.85}
+/* ---------- stars: an outlined slot until found, the current page sits larger ---------- */
+.stars i{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23f6c44524' stroke='%23f3dfb2' stroke-width='1.5' stroke-linejoin='round' d='M12 2.6l2.8 6 6.5.8-4.8 4.5 1.2 6.5L12 17.2l-5.7 3.2 1.2-6.5-4.8-4.5 6.5-.8z'/></svg>");opacity:.62}
+.stars i.now:not(.on){opacity:1;filter:drop-shadow(0 0 4px rgba(255,229,138,.75))}
+
+/* ---------- a page that is done: the next arrow glows ---------- */
+#next.nudge{animation:nextNudge 1.5s ease-in-out infinite}
+@keyframes nextNudge{
+ 0%,100%{transform:translateX(0);box-shadow:0 5px 0 #a67d44,0 8px 14px rgba(0,0,0,.4),0 0 0 0 rgba(246,196,69,.55)}
+ 50%{transform:translateX(5px);box-shadow:0 5px 0 #a67d44,0 8px 14px rgba(0,0,0,.4),0 0 0 11px rgba(246,196,69,0)}
+}
+
+/* ---------- a living scene: paper figures sway on their stands ---------- */
+.pop-art{transform-origin:50% 100%}
+.pop-art.idle-breathe{animation:popBreathe 3.4s ease-in-out infinite}
+.pop-art.idle-sway{animation:popSway 4.6s ease-in-out infinite}
+.pop-art.idle-rock{animation:popRock 3.8s ease-in-out infinite}
+.pop-art.idle-drift{animation:popDrift 3.6s ease-in-out infinite}
+.pop.down .pop-art{animation-play-state:paused}
+@keyframes popBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(.988,1.022)}}
+@keyframes popSway{0%,100%{transform:rotate(-1.4deg)}50%{transform:rotate(1.4deg)}}
+@keyframes popRock{0%,100%{transform:translateY(0) rotate(-1.6deg)}50%{transform:translateY(-3px) rotate(1.6deg)}}
+@keyframes popDrift{0%,100%{transform:translate(-5px,0)}50%{transform:translate(5px,-3px)}}
+@media (prefers-reduced-motion:reduce){
+ .pop-art{animation:none!important}
+ #next.nudge{animation:none!important;box-shadow:0 5px 0 #a67d44,0 8px 14px rgba(0,0,0,.4),0 0 0 6px rgba(246,196,69,.6)}
+}
+
+/* Notices never take a tap meant for the scene. */
+#toast{pointer-events:none}
+
+/* ---------- story missions: the chip takes the find-it chip's place ---------- */
+body.mission-on #quest{display:none}
+#mission{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:22;display:flex;align-items:center;gap:9px;min-height:42px;max-width:min(560px,calc(100% - 24px));padding:5px 16px;border-radius:21px;background:linear-gradient(180deg,#fff7fb,#f6dcef);border:2px solid #c7779f;box-shadow:0 4px 0 #9c4f77,0 10px 18px rgba(0,0,0,.35);font:800 17px/1.2 var(--h);color:#5a2f45;text-align:left}
+#mission[hidden],body:not(.reading) #mission{display:none}
+#mission .m-icon{font-size:21px;line-height:1}
+#mission .m-text{display:flex;flex-direction:column}
+#mission .m-text small{font:500 12px/1.3 'Noto Sans TC',sans-serif;color:#8c5a74}
+#mission .m-progress{display:flex;align-items:center;gap:5px;margin-left:2px;padding:3px 9px;border-radius:12px;background:rgba(156,79,119,.13);font:800 15px/1 var(--h);color:#9c4f77;white-space:nowrap}
+#mission .m-progress i{display:block;height:9px;border-radius:5px;background:rgba(156,79,119,.25)}
+#mission .m-progress i.long{width:28px}#mission .m-progress i.short{width:9px}
+#mission .m-progress i.on{background:#d1508f;box-shadow:0 0 6px rgba(209,80,143,.6)}
+#mission.mission-idle{animation:questNudge 2.6s ease-in-out infinite}
+#mission.mission-active{background:linear-gradient(180deg,#fffefb,#ffe3f2);border-color:#d1508f;box-shadow:0 4px 0 #a33a6e,0 0 0 5px rgba(209,80,143,.25),0 10px 18px rgba(0,0,0,.35)}
+#mission.mission-done{background:linear-gradient(180deg,#f4fbe9,#dcebc6);border-color:#86a86a;color:#35502e;box-shadow:0 4px 0 #5f7f4a,0 10px 18px rgba(0,0,0,.3)}
+#mission .q-ok{color:#3d7a3f}
+#mission:active{transform:translateX(-50%) translateY(2px)}
+@media(min-width:601px){.storybook-layout #mission{left:67%;top:66px}.storybook-layout #toast{top:128px}}
+.mission-hand{position:absolute;z-index:37;width:40px;height:40px;margin:-4px 0 0 -14px;font-size:38px;line-height:1;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))}
+.mission-hand[hidden]{display:none}
+.pop.mission-what{cursor:grab;touch-action:none}
+.pop.dragging{cursor:grabbing}
+.pop.dragging svg{filter:drop-shadow(1px 1px 0 #f9f0d8) drop-shadow(-1px -1px 0 #f9f0d8) drop-shadow(8px 22px 10px #1d191d66)}
+.pop.drop-ready svg{filter:drop-shadow(1px 1px 0 #f9f0d8) drop-shadow(-1px -1px 0 #f9f0d8) drop-shadow(0 0 14px #8fe07a) drop-shadow(0 0 26px rgba(120,220,100,.6))}
+.end .end-missions{margin:4px 0 0;font:700 17px var(--b);color:#ffd9ee}
+.end .end-missions:empty{display:none}
+
+/* ---------- story acts: object states that last for the page ---------- */
+.pop-move{position:relative;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.34,1.25,.64,1),opacity .9s}
+.pop svg{transition:filter .8s}
+.pop.st-off svg{filter:drop-shadow(1px 1px 0 #f9f0d8) drop-shadow(-1px -1px 0 #f9f0d8) drop-shadow(2px 6px 4px #1d191d55) brightness(.48) saturate(.5)}
+.pop.st-lit svg{filter:drop-shadow(1px 1px 0 #f9f0d8) drop-shadow(-1px -1px 0 #f9f0d8) drop-shadow(0 0 12px #ffd76b) drop-shadow(0 0 28px rgba(255,190,70,.7)) brightness(1.1)}
+.pop.st-low .pop-move{transform:translateY(48px) scale(.8);opacity:.3}
+.pop.st-gone .pop-move{transform:translateY(-280px) scale(.25) rotate(200deg);opacity:0;transition-duration:1.7s}
+.pop.st-gone{pointer-events:none}
+.pop.st-sleep .pop-art{animation:popSleep 3.8s ease-in-out infinite!important}
+@keyframes popSleep{0%,100%{transform:rotate(7deg) scale(1,.96)}50%{transform:rotate(7deg) scale(1.015,.99)}}
+/* An object with something new to say twinkles beside its label until it has been tapped. */
+.pop.has-act:not(.played) .tag::before{content:'✨';display:inline-block;margin-right:4px;font-size:13px;animation:hintTwinkle 1.8s ease-in-out infinite}
+@keyframes hintTwinkle{0%,100%{transform:scale(.8) rotate(0);opacity:.6}50%{transform:scale(1.2) rotate(20deg);opacity:1}}
+
+/* ---------- story acts: page atmosphere over the backdrop and the floor ---------- */
+#skyFx,#floorFx{position:absolute;pointer-events:none;overflow:hidden}
+#skyFx{inset:14px 14px 0 14px;border-radius:6px 6px 0 0}
+#floorFx{inset:0;border-radius:0 0 10px 10px}
+#skyFx>i,#floorFx>i{position:absolute;inset:0;opacity:0;transition:opacity 1.3s ease}
+.fx-dusk{background:linear-gradient(180deg,rgba(54,40,112,.42),rgba(240,120,90,.2))}
+#floorFx .fx-dusk{background:rgba(36,36,92,.3)}
+.fx-dark{background:rgba(6,10,30,.62)}
+#floorFx .fx-dark{background:rgba(6,10,30,.45)}
+.fx-sun{background:radial-gradient(circle at 82% 8%,rgba(255,244,200,.75),transparent 50%),linear-gradient(180deg,rgba(255,236,196,.28),transparent 70%)}
+#floorFx .fx-sun{background:linear-gradient(180deg,rgba(255,240,205,.3),transparent)}
+.fx-glow{background:radial-gradient(ellipse 62% 80% at 50% 100%,rgba(255,214,120,.75),rgba(255,190,90,.25) 45%,transparent 72%)}
+#floorFx .fx-glow{background:radial-gradient(ellipse 70% 90% at 50% 25%,rgba(255,218,130,.7),rgba(255,190,90,.2) 50%,transparent 75%)}
+.fx-stars b{position:absolute;width:4px;height:4px;border-radius:50%;background:#fffbe6;box-shadow:0 0 6px 2px rgba(255,246,200,.8);animation:twinkle 3s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1.3)}}
+#skyFx .fx-mist{inset:-10% -30%;background:radial-gradient(ellipse 34% 40% at 25% 62%,rgba(232,240,236,.85),transparent 72%),radial-gradient(ellipse 30% 36% at 62% 48%,rgba(232,240,236,.8),transparent 72%),radial-gradient(ellipse 40% 30% at 90% 70%,rgba(232,240,236,.75),transparent 72%);animation:mistDrift 11s ease-in-out infinite alternate}
+#floorFx .fx-mist{background:linear-gradient(180deg,rgba(232,240,236,.7),rgba(232,240,236,.15) 60%,transparent)}
+@keyframes mistDrift{from{transform:translateX(-8%)}to{transform:translateX(8%)}}
+#skyFx .fx-rain{background:repeating-linear-gradient(104deg,transparent 0 13px,rgba(214,230,255,.55) 13px 14px,transparent 14px 29px);background-size:58px 58px;animation:rainFall .45s linear infinite}
+#floorFx .fx-rain{background:rgba(40,58,90,.2)}
+@keyframes rainFall{to{background-position:-14px 58px}}
+#skyFx .fx-beam{inset:-60% -40%;transform-origin:72% 60%;background:conic-gradient(from 238deg at 72% 60%,transparent 0deg,rgba(255,247,205,.62) 10deg,rgba(255,247,205,.18) 20deg,transparent 26deg);animation:beamSweep 4.5s ease-in-out infinite alternate}
+@keyframes beamSweep{from{transform:rotate(-14deg)}to{transform:rotate(16deg)}}
+#skyFx .fx-flash{background:#fff}
+#floorFx .fx-shine{background:linear-gradient(100deg,transparent 30%,rgba(236,242,255,.6) 45%,transparent 60%);background-size:260% 100%;animation:waterShine 3.4s linear infinite}
+@keyframes waterShine{from{background-position:120% 0}to{background-position:-120% 0}}
+#book.scene-dusk .fx-dusk,#book.scene-dark .fx-dark,#book.scene-sun .fx-sun,#book.scene-glow .fx-glow,#book.scene-stars .fx-stars,
+#book.scene-mist .fx-mist,#book.scene-rain .fx-rain,#book.scene-beam #skyFx .fx-beam,#book.scene-shine .fx-shine{opacity:1}
+#book.scene-beam #floorFx .fx-glow{opacity:.6}
+/* Lamplight lifts some of the darkness rather than painting over it. */
+#book.scene-glow.scene-dark .fx-dark,#book.scene-glow.scene-dusk .fx-dusk{opacity:.4}
+
+/* ---------- story acts: speech bubbles and particles ---------- */
+.story-bubble{position:absolute;z-index:36;display:flex;flex-direction:column;gap:3px;max-width:250px;padding:9px 15px 10px;border-radius:16px;background:#fffdf5;border:2px solid #e6cf98;box-shadow:0 8px 20px rgba(30,18,6,.38);color:#4b3a2a;text-align:left;cursor:pointer;transform-origin:var(--tail,50%) 100%;animation:bubbleIn .38s cubic-bezier(.34,1.56,.64,1) both}
+.story-bubble::after{content:'';position:absolute;left:var(--tail,50%);bottom:-9px;width:15px;height:15px;margin-left:-8px;background:#fffdf5;border-right:2px solid #e6cf98;border-bottom:2px solid #e6cf98;transform:rotate(45deg)}
+.story-bubble .en{font:700 18px/1.3 var(--b)}
+.story-bubble .zh{font:500 13px/1.4 'Noto Sans TC',sans-serif;color:#8b7150}
+.story-bubble:active{transform:scale(.97)}
+@keyframes bubbleIn{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.fx-p{position:absolute;z-index:35;pointer-events:none;font-size:26px;line-height:1;width:26px;height:26px;margin:-13px 0 0 -13px;text-align:center;will-change:transform,opacity}
+.fx-p.small{font-size:16px;width:16px;height:16px;margin:-8px 0 0 -8px}
+.fx-p.fx-bubble{width:13px;height:13px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid rgba(255,255,255,.95);background:rgba(190,230,255,.35)}
+.fx-p.fx-ring{width:44px;height:16px;margin:-8px 0 0 -22px;border-radius:50%;border:2px solid rgba(255,255,255,.9)}
+.fx-p.fx-echo{width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:3px solid rgba(255,250,225,.85);box-shadow:0 0 12px rgba(255,250,225,.6)}
+.fx-p.fx-glowball{width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;background:radial-gradient(circle,rgba(255,240,170,.95),rgba(255,200,90,.4) 45%,transparent 70%)}
+@media (prefers-reduced-motion:reduce){
+ #skyFx *,#floorFx *,.pop.has-act .tag::before,.pop.st-sleep .pop-art,#mission,#quest{animation:none!important}
+ .story-bubble{animation:none}
+}
 
 /* ---------- "find it" challenge ---------- */
 #quest{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:22;display:flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:21px;background:linear-gradient(180deg,#fffaf0,#f3dfb2);border:2px solid #c99a4f;box-shadow:0 4px 0 #9c6f33,0 10px 18px rgba(0,0,0,.35);font:800 18px/1 var(--h);color:#5a3f1e;white-space:nowrap}
@@ -55,6 +174,14 @@ body.immersive .brand{display:none}
 .end .end-reward{min-height:26px;margin:6px 0 18px;font:800 20px var(--h);color:var(--gold)}
 .end-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center}
 .end-actions .open{position:static!important;transform:none!important}
+.end-words{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:560px;margin:0 auto 22px}
+.end-words:empty{display:none}
+.end-word{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px 0 10px;border-radius:19px;background:rgba(255,248,232,.1);border:1.5px dashed rgba(243,223,178,.5);color:#e9e0c8;font:700 17px var(--b);transition:transform .15s,background .15s}
+.end-word span{font-size:20px;line-height:1;filter:grayscale(.6);opacity:.75}
+.end-word.found{background:linear-gradient(180deg,#fff6dc,#f3dfb2);border:1.5px solid #e3b04a;color:#5a3f1e;box-shadow:0 3px 0 #b5801f}
+.end-word.found span{filter:none;opacity:1}
+.end-word:hover{transform:translateY(-2px)}
+.end-word:active{transform:translateY(1px)}
 .end-btn{height:48px;padding:0 20px;border-radius:24px;background:#f3e6c9;color:#5a3f1e;font:800 17px var(--h);box-shadow:0 4px 0 #a67d44;white-space:nowrap}
 .end-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #a67d44}
 
@@ -102,6 +229,9 @@ body.immersive .brand{display:none}
  body.immersive #controls{margin:10px 10px 0}
  body.immersive #audioStatus{display:none}
  body.immersive #quest{top:58px}
+ .story-bubble{max-width:220px;padding:7px 12px 8px}.story-bubble .en{font-size:16px}
+ #mission{top:112px;font-size:15px;padding:4px 12px;gap:7px}
+ body.immersive #mission{top:54px}
  /* Notices sit at the foot of the scene, clear of the quest chip and the page controls. */
  /* The play button already shows loading, so only voice errors surface here. */
  body.immersive #eg-tts-loading-toast{display:none}
@@ -111,6 +241,19 @@ body.immersive .brand{display:none}
  body.immersive .end{padding:20px 14px}
  body.immersive .end .big{font-size:60px;margin-bottom:0}
  body.immersive .end h2{font-size:46px}
+ /* A short phone scrolls the ending instead of pushing its buttons off screen. */
+ body.immersive #endOv{overflow-y:auto;overscroll-behavior:contain;align-items:start}
+ body.immersive #endOv .end{margin:auto 0}
+}
+@media(max-width:600px) and (max-height:740px){
+ body.immersive .end{padding:14px 12px}
+ body.immersive .end .big{font-size:44px}
+ body.immersive .end h2{font-size:36px}
+ body.immersive .end p{font-size:16px;margin:6px 0 10px}
+ body.immersive .end-stars i{width:24px;height:24px}
+ body.immersive .end .end-reward{margin:4px 0 10px}
+ body.immersive .end-words{gap:6px;margin-bottom:14px}
+ body.immersive .end-word{height:34px;font-size:15px}
 }
 @media(max-width:360px){#book{transform:scale(.44) rotateX(58deg)}.brand{font-size:14px}.topbtns{gap:3px}.round{width:32px;height:32px}#stage{height:320px}body.immersive .round{width:31px;height:31px}}
 /* A landscape phone keeps the scaled canvas; enlarge its close button to a comfortable target. */

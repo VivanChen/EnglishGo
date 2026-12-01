@@ -173,7 +173,7 @@ describe('storybook progress, stars and rewards',()=>{
   expect(screen.getByRole('button',{name:'米洛王子的小風暴，國小中年級，新故事，星星 0 / 8'})).toHaveAttribute('aria-pressed','false');
   book({type:'pip:ready'});
   expect(send).toHaveBeenCalledWith({type:'pip:immersive',active:false},origin);
-  expect(send).toHaveBeenCalledWith({type:'pip:init',page:3,stars:[0,2],completed:false,autoOpen:false},origin);
+  expect(send).toHaveBeenCalledWith({type:'pip:init',page:3,stars:[0,2],missions:[],completed:false,autoOpen:false},origin);
  });
 
  it('awards each found star once on an opened page and sends missed targets to weak-word review',()=>{
@@ -195,6 +195,18 @@ describe('storybook progress, stars and rewards',()=>{
   expect(screen.getByRole('button',{name:'皮皮與迷路的小星星，國小低年級，讀到第 2 頁，星星 2 / 8'})).toBeInTheDocument();
   book({type:'pip:review',word:'owl'});book({type:'pip:review',word:'dinosaur'});
   expect(trackWeak).toHaveBeenCalledTimes(3);expect(trackWeak).toHaveBeenLastCalledWith('owl',1);
+ });
+
+ it('saves each story mission once, only on an opened page that has one',()=>{
+  const {book,onXp,send}=open();
+  book({type:'pip:mission',page:0});
+  expect(onXp).not.toHaveBeenCalled();
+  book({type:'pip:page',page:0});
+  book({type:'pip:mission',page:0});book({type:'pip:mission',page:0});book({type:'pip:mission',page:'0'});
+  expect(onXp).toHaveBeenCalledTimes(1);expect(onXp).toHaveBeenCalledWith(2);
+  expect(saved()).toMatchObject({missions:[0]});
+  book({type:'pip:ready'});
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({type:'pip:init',missions:[0]}),origin);
  });
 
  it('rewards finishing once, only after every page was opened, and saves before the event',()=>{

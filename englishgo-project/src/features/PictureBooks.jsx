@@ -6,8 +6,9 @@ import { OTTO_PAGES, OTTO_VOCAB, OTTO_QUESTIONS, OTTO_PATTERNS } from '../data/o
 import { NOVA_PAGES, NOVA_VOCAB, NOVA_QUESTIONS, NOVA_PATTERNS } from '../data/novaBook.js';
 import { bookWords } from '../data/storybookAudio.js';
 import { STORYBOOK_QUESTS } from '../data/storybookQuests.js';
+import { missionPages } from '../data/storybookActs.js';
 import BookReadingGuide from './BookReadingGuide.jsx';
-import { BOOK_FINISH_XP, STAR_XP, readPictureBookProgress, recordFinish, recordPage, recordStar, writePictureBookProgress } from './pictureBookProgress.js';
+import { BOOK_FINISH_XP, MISSION_XP, STAR_XP, readPictureBookProgress, recordFinish, recordMission, recordPage, recordStar, writePictureBookProgress } from './pictureBookProgress.js';
 import './pip-book-host.css';
 export const BOOK_READING_GUIDES = {
  'pip-and-the-lost-star': {
@@ -32,7 +33,7 @@ const BOOKS = [
  {id:'milo-and-the-little-storm',title:'Prince Milo and the Little Storm',zh:'米洛王子的小風暴',pages:MILO_PAGES,vocab:MILO_VOCAB,icon:'👑',level:'國小中年級',stage:'elementary',...BOOK_READING_GUIDES['milo-and-the-little-storm']},
  {id:'dori-and-the-echo-in-the-mist',title:'Dori and the Echo in the Mist',zh:'小恐龍朵里尋找媽媽',pages:DORI_PAGES,vocab:DORI_VOCAB,icon:'🦕',level:'國小五～六年級',stage:'elementary',questions:DORI_QUESTIONS,patterns:DORI_PATTERNS},
  {id:'nova-and-the-silent-lighthouse',title:'Nova and the Silent Lighthouse',zh:'諾娃與沉默的燈塔',pages:NOVA_PAGES,vocab:NOVA_VOCAB,icon:'🔦',level:'國中',stage:'junior',questions:NOVA_QUESTIONS,patterns:NOVA_PATTERNS}
-].map(book=>({...book,pageCount:book.pages.length,quests:STORYBOOK_QUESTS[book.id],words:new Set(bookWords(book))}));
+].map(book=>({...book,pageCount:book.pages.length,quests:STORYBOOK_QUESTS[book.id],missions:missionPages(book.id),words:new Set(bookWords(book))}));
 // Junior and senior learners see the longer book first; younger readers keep the gentle order.
 export function shelfForStage(lv){
   if(lv!=='junior'&&lv!=='senior')return BOOKS;
@@ -97,7 +98,7 @@ export default function PictureBooks({ lv, onBack, stopSpeech, onLearningEvent, 
         clearTimeout(openTimer.current);
         const entry = live.current[id];
         send({ type: 'pip:immersive', active: immersiveNow.current });
-        send({ type: 'pip:init', page: entry.page, stars: entry.stars, completed: entry.completed, autoOpen: autoOpen.current });
+        send({ type: 'pip:init', page: entry.page, stars: entry.stars, missions: entry.missions, completed: entry.completed, autoOpen: autoOpen.current });
         autoOpen.current = false; break;
       }
       case 'pip:reading': setReading(data.open === true); break;
@@ -107,6 +108,12 @@ export default function PictureBooks({ lv, onBack, stopSpeech, onLearningEvent, 
         let added = false;
         update(id, entry => { const result = recordStar(entry, data.page, book.pageCount); added = result.added; return result.entry; });
         if (added) { onXp?.(STAR_XP); if (data.firstTry === true) trackWeak?.(data.word, -1); }
+        break;
+      }
+      case 'pip:mission': {
+        let added = false;
+        update(id, entry => { const result = recordMission(entry, data.page, book.missions); added = result.added; return result.entry; });
+        if (added) onXp?.(MISSION_XP);
         break;
       }
       case 'pip:miss': if (validQuest(data)) trackWeak?.(data.word, 1); break;
@@ -176,7 +183,7 @@ export default function PictureBooks({ lv, onBack, stopSpeech, onLearningEvent, 
     <div className="pip-book-frame">
       <iframe key={book.id} ref={frame} src={`/picture-books/${book.id}.html`} title={`${book.title} 互動立體童書`} style={{ height }} allow="autoplay"/>
     </div>
-    <p className="pip-book-note">點任何英文單字都能聽發音，有底線的重點單字會跳出中英單字卡。每頁聽完故事後玩「找找看」，在圖中找到單字就能收集星星；讀完整本書可以領取 XP。</p>
+    <p className="pip-book-note">點圖中的角色和物品，它們會依照故事說話、動作，連點還有不同反應；點標籤可以看單字卡。點任何英文單字都能聽發音。每頁聽完故事後玩「找找看」收集星星，再完成「故事任務」：把角色拖到正確的地方、按住深呼吸、照著節奏發出呼喚，就能拿到獎章；讀完整本書可以領取 XP。</p>
     {book.questions && <div ref={guideBox}><BookReadingGuide key={`guide-${book.id}`} storageKey={`eg_pictureBookGuide:${book.id}:v1`} questions={book.questions} patterns={book.patterns} onComplete={completeGuide}/></div>}
     <details className="pip-vocabulary"><summary>故事單字表 · {Object.keys(book.vocab).length} 個重點單字</summary><div>{Object.entries(book.vocab).map(([key,[icon,zh]]) => <button key={key} onClick={() => word(key)} aria-label={`朗讀 ${key} ${zh}`}><span aria-hidden="true">{icon}</span><strong lang="en">{key}</strong><span>{zh}</span></button>)}</div></details>
   </section>;

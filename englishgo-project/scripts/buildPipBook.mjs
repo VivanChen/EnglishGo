@@ -7,8 +7,9 @@ import {OTTO_PAGES,OTTO_VOCAB} from '../src/data/ottoBook.js';
 import {NOVA_PAGES,NOVA_VOCAB} from '../src/data/novaBook.js';
 import {makeNovelAudioItem} from '../src/data/novelAudio.js';
 import {STORYBOOK_QUESTS} from '../src/data/storybookQuests.js';
-// Each book receives its page-by-page "find it" targets next to its scenes.
-const quests=id=>'const QUESTS = '+JSON.stringify(STORYBOOK_QUESTS[id])+';\n';
+import {STORYBOOK_ACTS} from '../src/data/storybookActs.js';
+// Each book receives its page-by-page "find it" targets and story acts next to its scenes.
+const quests=id=>'const QUESTS = '+JSON.stringify(STORYBOOK_QUESTS[id])+';\nconst ACTS = '+JSON.stringify(STORYBOOK_ACTS[id])+';\n';
 const root = new URL('../', import.meta.url);
 let html=await readFile(new URL('src/content/pip-and-the-lost-star.html',root),'utf8');
 html=html.replace('width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no','width=device-width, initial-scale=1');

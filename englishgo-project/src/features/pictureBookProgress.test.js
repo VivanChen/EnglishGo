@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PICTURE_BOOK_PROGRESS_KEY, cleanBookProgress, emptyBookProgress, readPictureBookProgress, recordFinish, recordPage, recordStar } from './pictureBookProgress.js';
+import { PICTURE_BOOK_PROGRESS_KEY, cleanBookProgress, emptyBookProgress, readPictureBookProgress, recordFinish, recordMission, recordPage, recordStar } from './pictureBookProgress.js';
 
 const books = [{ id: 'a', pageCount: 8 }, { id: 'b', pageCount: 8 }];
 
@@ -10,7 +10,7 @@ describe('picture book progress', () => {
       ghost: { page: 2 },
     }));
     expect(readPictureBookProgress(books)).toEqual({
-      a: { page: 0, seen: [0, 1], stars: [1, 3], completed: false, reads: 0 },
+      a: { page: 0, seen: [0, 1], stars: [1, 3], missions: [], completed: false, reads: 0 },
       b: emptyBookProgress(),
     });
     localStorage.setItem(PICTURE_BOOK_PROGRESS_KEY, '{broken');
@@ -27,6 +27,17 @@ describe('picture book progress', () => {
     entry = first.entry;
     expect(recordStar(entry, 2, 8).added).toBe(false);
     expect(recordPage(entry, 8, 8)).toBe(entry);
+  });
+
+  it('keeps a story mission once, only on an opened page that offers one', () => {
+    expect(cleanBookProgress({ missions: [2, 2, 9, 'x', 4] }, 8).missions).toEqual([2, 4]);
+    let entry = recordPage(emptyBookProgress(), 2, 8);
+    expect(recordMission(entry, 3, [2, 3]).added).toBe(false); // not opened yet
+    expect(recordMission(entry, 2, [3]).added).toBe(false); // no mission on that page
+    const first = recordMission(entry, 2, [2, 3]);
+    expect(first).toMatchObject({ added: true, entry: { missions: [2] } });
+    entry = first.entry;
+    expect(recordMission(entry, 2, [2, 3]).added).toBe(false);
   });
 
   it('finishes a book only after every page has been opened', () => {
