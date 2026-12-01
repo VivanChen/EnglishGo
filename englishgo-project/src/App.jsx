@@ -19,7 +19,7 @@ import { JUNIOR_SONGS } from "./data/juniorSongs.js";
 import { SENIOR_SONGS } from "./data/seniorSongs.js";
 import { getWeakVocabularyForLevel, mergeUniqueWordCards, parseVocabularyTopics, updateWeakVocabulary } from "./data/vocabularyTopics.js";
 import { fetchAllCloudVocabularyRows } from "./data/cloudVocabulary.js";
-import { loadWordIllustrations } from "./data/wordIllustrations.js";
+import { loadWordIllustrationBatch, loadWordIllustrations } from "./data/wordIllustrations.js";
 import { findVocabularyWord } from "./data/vocabularyLookup.js";
 import { isPlaceholderExample, normalizeCardExample, parseVocabularyCSV as parseCSV } from './data/vocabularyCardText.js';
 import { getCuratedVocabularyExample } from './data/curatedVocabularyExamples.js';
@@ -184,6 +184,7 @@ function hashText(text){
 async function fetchWordIllustrations(level, word) {
   return loadWordIllustrations(await getSb(), level, word);
 }
+fetchWordIllustrations.batch = async (level, words) => loadWordIllustrationBatch(await getSb(), level, words);
 
 async function fetchCloudVocab(level, count = 20) {
   const sb = await getSb();
@@ -1977,31 +1978,16 @@ const VERB_ICONS={
   laugh:"😂",cry:"😭",smile:"😊",think:"🤔",listen:"👂",look:"👀",see:"👀",watch:"👀",
 };
 
-// Words where photos look great and are unambiguous
-const PHOTO_FRIENDLY_WORDS=new Set([
-  "mountain","ocean","beach","forest","desert","sunset","sunrise","river","lake","waterfall","sky","cloud","star","city","street","castle","temple","church","bridge","building","skyscraper","village","farm","pizza","sushi","ramen","steak","cake","fruit","vegetable","cheese","bread","train","airplane","ship","yacht","motorcycle","helicopter","soccer","basketball","baseball","football","tennis","golf","skiing","surfing","tiger","elephant","panda","dolphin","whale","butterfly","peacock"
-]);
-
-// Image cache (URL or {type, value} per word, or null for no image)
+// Image cache ({type, value} per word, or null for no image)
 const _imgCache={};
 
+// Offline fallback only: every word has hand-drawn art in the cloud, so no random web photos.
 function getWordImg(word){
   if(!word)return null;
   const k=word.toLowerCase().trim();
   if(_imgCache[k]!==undefined)return _imgCache[k];
-
-  // Priority 1: emoji icon if available (most reliable)
   if(WORD_ICONS[k]){_imgCache[k]={type:"emoji",value:WORD_ICONS[k]};return _imgCache[k]}
   if(VERB_ICONS[k]){_imgCache[k]={type:"emoji",value:VERB_ICONS[k]};return _imgCache[k]}
-
-  // Priority 2: high-quality photo for known concrete words
-  if(PHOTO_FRIENDLY_WORDS.has(k)){
-    const url=`https://loremflickr.com/400/220/${encodeURIComponent(k)}?lock=${k.charCodeAt(0)*100+k.length}`;
-    _imgCache[k]={type:"photo",value:url};
-    try{const img=new Image();img.src=url}catch{}
-    return _imgCache[k];
-  }
-
   // Otherwise: no image (better than wrong image)
   _imgCache[k]=null;
   return null;
@@ -2425,7 +2411,7 @@ export default function App(){
     if(taskKey)incrTask(taskKey);
   };
   const trackWeak=(word,amount=1)=>setWeakWords(words=>updateWeakVocabulary(words,word,amount,50,lv));
-  const onTownLearningEvent=event=>{const coinDelta=event.source==="srs"&&["good","easy"].includes(event.rating)?1:0;recordTownLearning({...event,coinDelta},petAccount,coins+coinDelta)};
+  const onTownLearningEvent=event=>{const coinDelta=event.source==="srs"&&["good","easy"].includes(event.rating)&&event.reward!==false?1:0;recordTownLearning({...event,coinDelta},petAccount,coins+coinDelta)};
 
   useEffect(()=>{
     const r=document.documentElement.style;

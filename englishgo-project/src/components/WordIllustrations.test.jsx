@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import WordIllustrations, { WordIllustrationGallery } from './WordIllustrations.jsx';
-import { getLocalWordIllustrations, loadWordIllustrations, normalizeWordIllustrations } from '../data/wordIllustrations.js';
+import WordIllustrations, { WordIllustrationGallery, primeWordIllustrations, useWordIllustrationState } from './WordIllustrations.jsx';
+import { getLocalWordIllustrations, loadWordIllustrationBatch, loadWordIllustrations, normalizeWordIllustrations } from '../data/wordIllustrations.js';
+import { renderHook } from '@testing-library/react';
 
 describe('vocabulary illustrations', () => {
   it('plays three cycles after load, restores the poster, and does not autoplay again before refresh', () => {
@@ -137,6 +138,39 @@ describe('vocabulary illustrations', () => {
     fireEvent.error(screen.getByRole('img'));
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('一顆帶有綠葉的紅蘋果。');
+  });
+  it('shows a prefetched round picture on the first render and reports a running lookup as pending', async () => {
+    const cloud = word => ({ id: `elementary-${word}-cloud`, level: 'elementary', word, sort_order: 1, image_url: `https://example.com/${word}.webp`, local_path: '', alt_zh: `${word} 插圖`, example: `I see the ${word}.`, example_zh: `我看到${word}。` });
+    let finish;
+    const fetchIllustrations = vi.fn(() => new Promise(resolve => { finish = resolve; }));
+    fetchIllustrations.batch = vi.fn(async (level, words) => Object.fromEntries(words.map(word => [word, word === 'nothing' ? [] : [cloud(word)]])));
+    await primeWordIllustrations('elementary', ['Fruit', 'beach', 'nothing'], fetchIllustrations);
+    expect(fetchIllustrations.batch).toHaveBeenCalledWith('elementary', ['fruit', 'beach', 'nothing']);
+    const primed = renderHook(() => useWordIllustrationState('elementary', 'fruit', fetchIllustrations));
+    expect(primed.result.current).toEqual({ items: [expect.objectContaining({ image_url: 'https://example.com/fruit.webp' })], pending: false });
+    expect(renderHook(() => useWordIllustrationState('elementary', 'nothing', fetchIllustrations)).result.current).toEqual({ items: [], pending: false });
+    await primeWordIllustrations('elementary', ['fruit'], fetchIllustrations);
+    expect(fetchIllustrations.batch).toHaveBeenCalledTimes(1);
+    expect(fetchIllustrations).not.toHaveBeenCalled();
+    const lookup = renderHook(() => useWordIllustrationState('elementary', 'river', fetchIllustrations));
+    expect(lookup.result.current.pending).toBe(true);
+    await waitFor(() => expect(fetchIllustrations).toHaveBeenCalledWith('elementary', 'river'));
+    await act(async () => finish([cloud('river')]));
+    expect(lookup.result.current).toEqual({ items: [expect.objectContaining({ image_url: 'https://example.com/river.webp' })], pending: false });
+    const offlineFetch = async () => { throw Error('offline'); };
+    const offline = renderHook(() => useWordIllustrationState('elementary', 'apple', offlineFetch));
+    await waitFor(() => expect(offline.result.current.pending).toBe(false));
+    expect(offline.result.current.items).toEqual(getLocalWordIllustrations('elementary', 'apple'));
+  });
+  it('looks up a round of cloud pictures in one request and keeps bundled art when the cloud has none', async () => {
+    const calls = [];
+    const query = { select: () => query, eq: (...args) => { calls.push(['eq', ...args]); return query; }, in: (...args) => { calls.push(['in', ...args]); return query; },
+      order: async () => ({ data: [{ id: 'fruit-cloud', level: 'elementary', word: 'fruit', sort_order: 1, image_url: 'https://example.com/fruit.webp', alt_zh: '水果', example: 'Eat more fruit.', example_zh: '多吃水果。' }], error: null }) };
+    const rows = await loadWordIllustrationBatch({ from: () => query }, 'elementary', ['Fruit', 'apple', 'fruit']);
+    expect(calls).toEqual([['eq', 'level', 'elementary'], ['in', 'word', ['fruit', 'apple']]]);
+    expect(rows.fruit[0].image_url).toBe('https://example.com/fruit.webp');
+    expect(rows.apple).toEqual(getLocalWordIllustrations('elementary', 'apple'));
+    expect(await loadWordIllustrationBatch(null, 'elementary', ['apple'])).toEqual({ apple: getLocalWordIllustrations('elementary', 'apple') });
   });
   it('does not use elementary meanings for junior cards or invent pictures for uncovered words', () => {
     const { container } = render(<WordIllustrations level="junior" word="apple"/>);

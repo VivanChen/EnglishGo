@@ -3,6 +3,7 @@ import { EXTRA_WORDS } from "./extraWords.js";
 import {
   countWeakVocabularyCards,
   filterCardsByTopic,
+  getCardTopic,
   getWeakVocabularyForLevel,
   getVocabularyTopicCatalog,
   mergeUniqueWordCards,
@@ -128,5 +129,16 @@ describe("vocabulary topic coverage", () => {
     expect(words).toContain("train");
     expect(words).toContain("station");
     expect(words).not.toContain("candle");
+  });
+});
+
+describe("card topic lookup", () => {
+  it("prefers the topic the learner picked and falls back to the word's own topic", () => {
+    expect(getCardTopic({ w: "chicken" }, "nature")?.id).toBe("nature");
+    expect(getCardTopic({ w: "chicken" }, "transport")?.id).toBe("food");
+    expect(getCardTopic({ w: "Pizza" })?.icon).toBe("🍎");
+    expect(getCardTopic({ w: "zebra-crossing", topics: ["transport"] })?.id).toBe("transport");
+    expect(getCardTopic({ w: "qwerty" })).toBeNull();
+    expect(getCardTopic({ w: "" })).toBeNull();
   });
 });

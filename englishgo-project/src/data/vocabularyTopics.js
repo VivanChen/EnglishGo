@@ -235,6 +235,17 @@ export function filterCardsByTopic(cards, topicId) {
   ));
 }
 
+// The topic a single card belongs to, preferring the one the learner picked.
+export function getCardTopic(card, preferredTopicId = "") {
+  const key = normalizeWord(card?.w);
+  if (!key) return null;
+  const matches = id => (Array.isArray(card?.topics) && card.topics.includes(id)) || TOPIC_SETS[id]?.has(key);
+  const id = VALID_TOPIC_IDS.has(preferredTopicId) && matches(preferredTopicId)
+    ? preferredTopicId
+    : [...VALID_TOPIC_IDS].find(matches);
+  return id ? VOCABULARY_TOPICS.find(topic => topic.id === id) : null;
+}
+
 export function getVocabularyTopicCatalog(cards) {
   return VOCABULARY_TOPICS.map(topic => {
     const count = filterCardsByTopic(cards, topic.id).length;

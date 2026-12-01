@@ -28,6 +28,25 @@ export function normalizeWordIllustrations(rows, level, word) {
     .sort((a, b) => a.sort_order - b.sort_order);
 }
 
+// One request per 100 words for a whole study round; returns { word: rows } (missing words map to []).
+export async function loadWordIllustrationBatch(supabase, level, words) {
+  const keys = [...new Set((words || []).map(normalizeIllustrationWord).filter(Boolean))];
+  const result = Object.fromEntries(keys.map(key => [key, getLocalWordIllustrations(level, key)]));
+  if (!supabase || !keys.length) return result;
+  for (let start = 0; start < keys.length; start += 100) {
+    const chunk = keys.slice(start, start + 100);
+    const { data, error } = await supabase.from('word_illustrations')
+      .select('id,level,word,sense,image_url,local_path,alt_zh,example,example_zh,sort_order,style,version')
+      .eq('level', level).in('word', chunk).order('sort_order');
+    if (error) throw error;
+    chunk.forEach(key => {
+      const cloud = normalizeWordIllustrations(data, level, key);
+      if (cloud.length) result[key] = cloud;
+    });
+  }
+  return result;
+}
+
 export async function loadWordIllustrations(supabase, level, word) {
   const local = getLocalWordIllustrations(level, word);
   if (!supabase) return local;

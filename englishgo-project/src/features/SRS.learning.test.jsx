@@ -1,10 +1,10 @@
 import { StrictMode } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SRS from './SRS.jsx';
 
-const art = vi.hoisted(() => ({ items: [] }));
-vi.mock('../components/WordIllustrations.jsx', async importOriginal => ({ ...await importOriginal(), useWordIllustrations: () => art.items }));
+const art = vi.hoisted(() => ({ items: [], pending: false }));
+vi.mock('../components/WordIllustrations.jsx', async importOriginal => ({ ...await importOriginal(), useWordIllustrationState: () => ({ items: art.items, pending: art.pending }) }));
 const cards = [{ w: 'apple', m: '蘋果', p: 'n.', ex: 'The apple is in my bag.', ez: '蘋果在我的袋子裡。' }];
 const buildDeck = items => ({ queue: items.map((_, i) => i), rm: [], stats: { again: 0, hard: 0, good: 0, easy: 0 }, total: items.length, lapses: {} });
 const rateDeck = (deck, rating) => {
@@ -28,7 +28,7 @@ async function revealAndRate(rating) {
   act(() => vi.setSystemTime(new Date(Date.now() + 250)));
   fireEvent.click(screen.getByRole('button', { name: labels[rating] }));
 }
-afterEach(() => { vi.useRealTimers(); art.items = []; });
+afterEach(() => { vi.useRealTimers(); art.items = []; art.pending = false; });
 
 describe('SRS participation events', () => {
   it('keeps a searched culture scope through resume and the next round', async () => {
@@ -207,5 +207,92 @@ describe('illustration example priority', () => {
     render(<SRS {...props}/>);
     fireEvent.click(await screen.findByRole('button', { name: '點卡片看答案' }));
     expect(document.querySelector('.srs-example-en')).toHaveTextContent(cards[0].ex);
+  });
+});
+
+describe('round review helpers', () => {
+  const pair = [cards[0], { w: 'banana', m: '香蕉', p: 'n.', ex: 'I eat a banana.', ez: '我吃一根香蕉。' }];
+  const countLapses = (deck, rating) => {
+    const next = rateDeck(deck, rating), index = deck.queue[0], lapses = { ...(deck.lapses || {}) };
+    if (['again', 'hard'].includes(rating)) lapses[index] = (lapses[index] || 0) + 1;
+    return { ...next, lapses };
+  };
+
+  it('brings a mistaken card back face up without paying XP or coins twice', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-30T05:00:00Z'));
+    const props = setup({ customCards: pair }); render(<SRS {...props}/>);
+    await revealAndRate('good');
+    expect(props.onXp).toHaveBeenCalledTimes(1);
+    await screen.findByRole('button', { name: '播放單字 banana' });
+    fireEvent.click(screen.getByRole('button', { name: '回到上一張 apple，重新評分' }));
+    expect(screen.getByRole('button', { name: labels.again })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('回到「apple」');
+    expect(screen.queryByRole('button', { name: '播放單字 banana' })).not.toBeInTheDocument();
+    act(() => vi.setSystemTime(new Date(Date.now() + 250)));
+    fireEvent.click(screen.getByRole('button', { name: labels.good }));
+    expect(props.onXp).toHaveBeenCalledTimes(1);
+    const [first, second] = props.onLearningEvent.mock.calls.map(([event]) => event);
+    expect(first).not.toHaveProperty('reward');
+    expect(second).toMatchObject({ contentId: 'apple', rating: 'good', reward: false });
+    expect(second.id).toBe(`srs:${first.sessionId}:2`);
+    await revealAndRate('easy');
+    expect(props.onXp).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole('button', { name: '回到最後一張 banana，重新評分' })).toBeInTheDocument();
+  });
+
+  it('puts back the weak-word count a mistaken rating changed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-30T05:00:00Z'));
+    const props = setup({ customCards: pair, weakWords: [] }); const view = render(<SRS {...props}/>);
+    await revealAndRate('again');
+    expect(props.trackWeak).toHaveBeenLastCalledWith('apple', 1);
+    view.rerender(<SRS {...props} weakWords={[{ w: 'apple', n: 1, level: 'elementary' }]}/>);
+    fireEvent.click(await screen.findByRole('button', { name: '回到上一張 apple，重新評分' }));
+    expect(props.trackWeak).toHaveBeenLastCalledWith('apple', -1);
+  });
+
+  it('lists the words that needed another look and starts a round with only those', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-30T05:00:00Z'));
+    const props = setup({ customCards: pair }); props.deps = { ...props.deps, rateDeck: countLapses };
+    render(<SRS {...props}/>);
+    await revealAndRate('again');
+    await revealAndRate('good');
+    await revealAndRate('good');
+    const review = await screen.findByRole('region', { name: '🌱 要再加油的 1 個單字' });
+    expect(review.querySelector('.srs-done-words')).toHaveTextContent('apple蘋果');
+    expect(review.querySelector('.srs-done-words')).not.toHaveTextContent('banana');
+    fireEvent.click(within(review).getAllByRole('button', { name: '播放 apple' })[0]);
+    expect(props.deps.speak).toHaveBeenLastCalledWith('apple');
+    fireEvent.click(screen.getByRole('button', { name: '🎯 只練這 1 個' }));
+    await screen.findByRole('button', { name: '點卡片看答案' });
+    await waitFor(() => expect(props.onSessionChange.mock.calls.at(-1)[0].cards.map(card => card.w)).toEqual(['apple']));
+    expect(props.onSessionChange.mock.calls.at(-1)[0].deck.queue).toEqual([0]);
+  });
+
+  it('shows the card topic instead of a placeholder when a word has no picture', async () => {
+    const props = setup(); props.deps = { ...props.deps, getWordImg: () => null };
+    render(<SRS {...props}/>);
+    const media = await screen.findByTestId('srs-front-media');
+    expect(media.querySelector('strong')).toHaveTextContent('Aa');
+    expect(media).toHaveTextContent('🍎 食物飲料 · 名詞');
+    expect(media).not.toHaveTextContent(/備用圖示|內建圖示/);
+    fireEvent.click(screen.getByRole('button', { name: '點卡片看答案' }));
+    expect(screen.queryByTestId('srs-back-media')).not.toBeInTheDocument();
+  });
+});
+
+describe('hand-drawn art lookup', () => {
+  it('waits for the hand-drawn picture instead of flashing the offline emoji', async () => {
+    art.pending = true;
+    const props = setup();
+    const view = render(<SRS {...props}/>);
+    const media = await screen.findByTestId('srs-front-media');
+    expect(screen.getByTestId('srs-media-loading')).toHaveAccessibleName('手繪插畫載入中');
+    expect(media).not.toHaveTextContent('🍎');
+    art.pending = false;
+    art.items = [{ id: 'apple-art', image_url: '/images/vocabulary/elementary/apple.webp', alt_zh: '蘋果', example: 'This is a red apple.', example_zh: '這是一顆紅蘋果。' }];
+    view.rerender(<SRS {...props}/>);
+    expect(screen.queryByTestId('srs-media-loading')).not.toBeInTheDocument();
+    expect(media.querySelector('img')).toHaveAttribute('src', '/images/vocabulary/elementary/apple.webp');
+    expect(media).toHaveTextContent('手繪插畫');
   });
 });

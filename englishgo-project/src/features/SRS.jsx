@@ -4,7 +4,7 @@ import HereWeGoBrowser from '../components/HereWeGoBrowser.jsx';
 import { HOORAY_DECKS, HOORAY_SOURCE, getHoorayCards } from '../data/hanlinHoorayWords.js';
 import { readSrsSession } from '../data/cardSpeaking.js';
 import { normalizeCardExample } from '../data/vocabularyCardText.js';
-import { useWordIllustrations, WordIllustrationGallery } from '../components/WordIllustrations.jsx';
+import { preloadWordIllustrationImages, primeWordIllustrations, useWordIllustrationState, WordIllustrationGallery } from '../components/WordIllustrations.jsx';
 import { serviceFetch, assertServiceResponse, serviceErrorMessage } from '../lib/serviceErrors.js';
 import { getGeminiModels } from '../lib/geminiModels.js';
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
@@ -13,6 +13,7 @@ import {
   VOCABULARY_TOPICS,
   countWeakVocabularyCards,
   filterCardsByTopic,
+  getCardTopic,
   getVocabularyTopicCatalog,
   mergeUniqueWordCards,
   selectVocabularyTopicRound,
@@ -149,22 +150,8 @@ JSON 格式:
   throw lastError || new Error("Gemini dictionary generation failed");
 }
 
-// ═══ ANIMATED EMOJI FOR CARDS ══════════════════════════════════════
-const ANIM_MAP={
-  // POS-based fallback emojis with animation types
-  "n.":["🏠","🎁","📦","🌍","💎","🎨","🧸","🪐","🌈","🎪"],
-  "v.":["🏃","✨","🚀","⚡","🎯","🔥","💫","🌊","🎮","🦋"],
-  "adj.":["🌟","🎭","🌺","🦄","🌙","❄️","🍀","💜","🌸","🎀"],
-  "adv.":["💨","⏱","🎵","🔔","🌀","⭐","🎶","✈️","🌠","🎯"],
-  "prep.":["📍","🔗","➡️","🔄","↔️","📌","🧭","🗺️","🎯","📐"],
-  "conj.":["🔗","🤝","🔀","🔃","🧩","🔧","⚙️","🎯","🔌","📎"],
-};
-const ANIM_STYLES=["emojiBounce","emojiFloat","emojiSpin","emojiWiggle","emojiPulse","emojiSwing"];
-
-function getWordEmoji(word){
-  if(word.img)return{emoji:word.img,anim:ANIM_STYLES[word.w.length%ANIM_STYLES.length]};
-  return{emoji:"📘",anim:"emojiFloat"};
-}
+const RATING_STATS=[["again","🌱","再看看","#E24B4A"],["hard","🤔","有點難","#BA7517"],["good","😊","記住了","#1D9E75"],["easy","🌟","很熟悉","#185FA5"]];
+const weakCountFor=(weakWords,word)=>{const key=String(word||"").trim().toLowerCase();return Math.max(0,...(Array.isArray(weakWords)?weakWords:[]).filter(item=>String(item?.w||"").trim().toLowerCase()===key).map(item=>Number(item?.n)||0))};
 
 // Floating sparkles on card background
 function CardSparkles({color}){
@@ -288,7 +275,8 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
   const[selectedTopic,setSelectedTopic]=useState(null);
   const[combo,setCombo]=useState(0);const[maxCombo,setMaxCombo]=useState(0);const[comboAnim,setComboAnim]=useState(false);const[showConfetti,setShowConfetti]=useState(false);const[flipAnim,setFlipAnim]=useState(false);const[mascotMood,setMascotMood]=useState("idle");
   const[exampleError,setExampleError]=useState("");const[exampleRetry,setExampleRetry]=useState(0);const[dictRetry,setDictRetry]=useState(0);
-  const[imgUrl,setImgUrl]=useState(null);
+  const[undoStack,setUndoStack]=useState([]);
+  const rewardedRef=useRef({sessionId:"",cards:new Set()}),undoRef=useRef(null);
   const[mediaError,setMediaError]=useState("");
   const[failedIllustrations,setFailedIllustrations]=useState([]);
   const[dictOpen,setDictOpen]=useState(false);
@@ -325,14 +313,20 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
   const startHanlin=(id,previousWords=[])=>{if(lv!=="elementary")return;const meta=getHanlinDeck(id);if(!meta)return;const matches=getHanlinCards(id).map(card=>enrichVocabularyCard(card,lv));if(!matches.length)return;const next=sortCardsForStudy(selectVocabularyTopicRound(matches,{weakWords,previousWords}),weakWords,sharedWord);completedRef.current=false;setCards(next);setDeck(createDeck(next));setSelectedTopic(id);setSrc(`翰林 ${meta.series} · ${meta.label}（${matches.length} 字中抽 ${next.length} 張）`);setFlip(false);setFlipAnim(false);setInfo(false);setCombo(0);setMaxCombo(0);setShowConfetti(false)};
   const leaveStudy=()=>{if(selectedTopicMeta||selectedKangHsuanGrade){setSelectedTopic(null);setCards([]);setDeck(createDeck([]));setFlip(false);setFlipAnim(false);setShowConfetti(false);completedRef.current=false;return}onBack()};
   const cur=deck.queue[0]!==undefined?cards[deck.queue[0]]:null;const left=deck.queue.length;const done=left===0;
+  // Resolve the picture with the card itself so the next card never shows the previous one's image.
+  const imgUrl=useMemo(()=>studyActive&&cur?.w?getWordImg(cur.w):null,[studyActive,cur?.w]);
+  const undoEntry=undoStack.at(-1)?.sessionId===deck.learningSessionId?undoStack.at(-1):null;
   const exampleKey=JSON.stringify([lv,cur?.w,cur?.m,cur?.p,cur?.ex,cur?.ez]);
   const aiExample=aiExampleResult?.key===exampleKey?aiExampleResult:null;
   useEffect(()=>{if(!loading&&studyActive&&cur&&typeof window!=="undefined"&&!/jsdom/i.test(window.navigator?.userAgent||""))window.scrollTo({top:0,left:0,behavior:"auto"})},[exampleKey,loading,studyActive]);
   useEffect(()=>{setDictOpen(false);setDictData(null);setDictError("")},[cur?.w]);
   const closeDictionary=()=>{setDictOpen(false);dictionaryActionRef.current?.focus()};
   useEffect(()=>{if(dictOpen&&flip)dictionaryPanelRef.current?.focus()},[dictOpen,flip]);
-  const wordIllustrations=useWordIllustrations(lv,studyActive?cur?.w:null,deps.fetchWordIllustrations);
-  const illustrations=cur?.illustration?[cur.illustration]:wordIllustrations;
+  const wordIllustrationState=useWordIllustrationState(lv,studyActive&&!cur?.illustration?cur?.w:null,deps.fetchWordIllustrations);
+  const illustrations=cur?.illustration?[cur.illustration]:wordIllustrationState.items;
+  const illustrationPending=!cur?.illustration&&wordIllustrationState.pending;
+  // Look up the whole round's hand-drawn art at once so each card opens with its picture.
+  useEffect(()=>{if(!studyActive||!cards.length)return;const words=cards.filter(card=>card&&!card.illustration).map(card=>card.w);primeWordIllustrations(lv,words,deps.fetchWordIllustrations,{preload:3})},[studyActive,lv,cards,deps.fetchWordIllustrations]);
   const [selectedIllustration,setSelectedIllustration]=useState(null);
   const selectIllustration=useCallback(item=>setSelectedIllustration(item?`${item.id}:${item.image_url}`:null),[]);
   const pictureExample=illustrations.find(item=>`${item.id}:${item.image_url}`===selectedIllustration&&item.example?.trim())||illustrations.find(item=>item.example?.trim());
@@ -343,7 +337,7 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
   useEffect(()=>{setMediaError("");setFailedIllustrations([])},[lv,cur?.w]);
   useEffect(()=>{let active=true;if(!studyActive||!dictOpen||!cur){setDictLoading(false);return()=>{active=false}}if(!apiKey?.trim()){setDictLoading(false);setDictData(null);setDictError("");return()=>{active=false}}setDictLoading(true);setDictError("");generateKidDictionary(cur.w,cur.m,cur.p,lv,apiKey).then(data=>{if(!active)return;setDictData(data);setDictLoading(false)}).catch(error=>{if(!active)return;setDictData(null);setDictError(serviceErrorMessage(error,"AI 字典目前產生失敗，請稍後再試，或使用 Yahoo 查詢。"));setDictLoading(false)});return()=>{active=false}},[studyActive,dictOpen,cur?.w,apiKey,lv,dictRetry]);
   // Use the illustration catalog, built-in images, or a small fallback icon.
-  useEffect(()=>{if(studyActive&&cur){setImgUrl(getWordImg(cur.w));const upcoming=deck.queue.slice(0,4).map(i=>cards[i]).filter(Boolean);preloadImgs(upcoming,0,upcoming.length)}else setImgUrl(null)},[studyActive,cur?.w,left,cards]);
+  useEffect(()=>{if(studyActive&&cur){const upcoming=deck.queue.slice(0,4).map(i=>cards[i]).filter(Boolean);preloadImgs(upcoming,0,upcoming.length);preloadWordIllustrationImages(lv,upcoming.filter(card=>!card.illustration).map(card=>card.w),deps.fetchWordIllustrations)}},[studyActive,cur?.w,left,cards]);
   // Auto-detect bad examples and replace with AI-generated ones (when API key set)
   useEffect(()=>{
     let active=true;
@@ -352,7 +346,7 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
     setAiExample(null);
     setExampleError("");
     setExampleLoading(false);
-    if(pictureExample||!isPlaceholderExample(cur.ex,cur.w)){return}// Prefer the visible illustration's example.
+    if(pictureExample||illustrationPending||!isPlaceholderExample(cur.ex,cur.w)){return}// Prefer the visible illustration's example.
     // Check if we have a cached AI example
     const k=cur.w.toLowerCase();
     const memory=normalizeCardExample(_exampleCache[k],cur.w);
@@ -368,7 +362,7 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
       }).catch(error=>{if(active)setExampleError(serviceErrorMessage(error)+" 仍可繼續練習單字。");}).finally(()=>{if(active)setExampleLoading(false)});
     }
     return()=>{active=false};
-  },[studyActive,exampleKey,apiKey,exampleRetry,pictureExample?.example]);
+  },[studyActive,exampleKey,apiKey,exampleRetry,pictureExample?.example,illustrationPending]);
   useEffect(()=>{
     if(!studyActive||!cur||loading)return;
     const upcoming=deck.queue.slice(0,5).map(i=>cards[i]?.w).filter(Boolean);
@@ -387,14 +381,19 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
   const rate=useCallback(a=>{
     if(!flip||dictOpen||!cur||!["again","hard","good","easy"].includes(a)||Date.now()-rateGuardRef.current<180)return;
     rateGuardRef.current=Date.now();setActionNotice("");
-    const currentDeck=withSrsLearningCursor(deck),nextCursor=currentDeck.learningCursor+1;
-    const nextDeck={...rateDeck(currentDeck,a),learningSessionId:currentDeck.learningSessionId,learningCursor:nextCursor};
+    const currentDeck=withSrsLearningCursor(deck),nextCursor=currentDeck.learningCursor+1,sessionId=currentDeck.learningSessionId,cardIndex=currentDeck.queue[0];
+    const nextDeck={...rateDeck(currentDeck,a),learningSessionId:sessionId,learningCursor:nextCursor};
+    // A card earns XP and coins once per round, even if the learner undoes and rates it again.
+    if(rewardedRef.current.sessionId!==sessionId)rewardedRef.current={sessionId,cards:new Set()};
+    const positive=a==="good"||a==="easy",rewardable=positive&&!rewardedRef.current.cards.has(cardIndex);
+    if(rewardable)rewardedRef.current.cards.add(cardIndex);
+    setUndoStack(stack=>[...stack.filter(entry=>entry.sessionId===sessionId).slice(-4),{sessionId,deck:currentDeck,combo,maxCombo,word:cur.w,weakBefore:weakCountFor(weakWords,cur.w)}]);
     setDeck(nextDeck);setFlip(false);setFlipAnim(false);
-    onLearningEvent?.({id:`srs:${currentDeck.learningSessionId}:${nextCursor}`,sessionId:currentDeck.learningSessionId,source:'srs',level:lv,contentId:cur.w,kind:'practice',outcome:'participated',rating:a,occurredAt:new Date().toISOString()});
+    onLearningEvent?.({id:`srs:${sessionId}:${nextCursor}`,sessionId,source:'srs',level:lv,contentId:cur.w,kind:'practice',outcome:'participated',rating:a,...(positive&&!rewardable?{reward:false}:{}),occurredAt:new Date().toISOString()});
     if(a==="again"||a==="hard")trackWeak(cur.w,1);
     else trackWeak(cur.w,a==="easy"?-2:-1);
     if(a==="easy"||a==="good"){
-      onXp();setMascotMood(a==="easy"?"great":"happy");
+      if(rewardable)onXp();setMascotMood(a==="easy"?"great":"happy");
       const nextCombo=combo+1;
       setCombo(nextCombo);setMaxCombo(previous=>Math.max(previous,nextCombo));
       if(nextCombo>=3){
@@ -408,30 +407,73 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
       setCombo(0);setMascotMood("think");playSound("flip");
     }else{setMascotMood("think");playSound("flip")}
     scheduleReaction("mascot",()=>setMascotMood("idle"),1500);
-  },[onXp,onLearningEvent,lv,deck,cur,trackWeak,flip,combo,dictOpen]);
-  useEffect(()=>{const h=e=>{if(dictOpen){if(e.key==="Escape"){e.preventDefault();closeDictionary()}return}if(!studyActive||done||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target?.closest?.("input,textarea,select,button,a,summary,[contenteditable=true],[role=dialog]"))return;if(e.code==="Space"){e.preventDefault();if(!flip){setFlip(true);setFlipAnim(true);playSound("flip");if(spokenExample)speechTimer(()=>{if(spokenExampleRef.current)speak(spokenExampleRef.current)},350)}else{setFlip(false);setFlipAnim(false)}}if(flip){if(e.key==="1")rate("again");if(e.key==="2")rate("hard");if(e.key==="3")rate("good");if(e.key==="4")rate("easy")}if(e.key==="Enter"){e.preventDefault();if(cur)speak(flip?(spokenExample||cur.w):cur.w)}};window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h)},[studyActive,flip,done,cur,rate,spokenExample,dictOpen]);
+  },[onXp,onLearningEvent,lv,deck,cur,trackWeak,flip,combo,maxCombo,dictOpen,weakWords]);
+  // A mistaken tap is easy on a phone: bring the last card back face up to rate it again.
+  const undoLast=()=>{
+    if(!undoEntry)return;
+    const latest=withSrsLearningCursor(deck),weakNow=weakCountFor(weakWords,undoEntry.word);
+    setUndoStack(stack=>stack.slice(0,-1));
+    setDeck({...undoEntry.deck,learningSessionId:latest.learningSessionId,learningCursor:latest.learningCursor});
+    setCombo(undoEntry.combo);setMaxCombo(undoEntry.maxCombo);
+    setFlip(true);setFlipAnim(false);setDictOpen(false);setShowConfetti(false);
+    if(undoEntry.weakBefore!==weakNow)trackWeak(undoEntry.word,undoEntry.weakBefore-weakNow);
+    rateGuardRef.current=Date.now();setMascotMood("think");playSound("flip");scheduleReaction("mascot",()=>setMascotMood("idle"),1500);
+    setActionNotice(`↩ 回到「${undoEntry.word}」，重新選一次就好。`);
+  };
+  undoRef.current=undoLast;
+  useEffect(()=>{const h=e=>{if(dictOpen){if(e.key==="Escape"){e.preventDefault();closeDictionary()}return}if(!studyActive||done||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target?.closest?.("input,textarea,select,button,a,summary,[contenteditable=true],[role=dialog]"))return;if(e.code==="Space"){e.preventDefault();if(!flip){setFlip(true);setFlipAnim(true);playSound("flip");if(spokenExample)speechTimer(()=>{if(spokenExampleRef.current)speak(spokenExampleRef.current)},350)}else{setFlip(false);setFlipAnim(false)}}if(flip){if(e.key==="1")rate("again");if(e.key==="2")rate("hard");if(e.key==="3")rate("good");if(e.key==="4")rate("easy")}if(e.key==="Backspace"){e.preventDefault();undoRef.current?.()}if(e.key==="Enter"){e.preventDefault();if(cur)speak(flip?(spokenExample||cur.w):cur.w)}};window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h)},[studyActive,flip,done,cur,rate,spokenExample,dictOpen]);
   const handleCardTap=()=>{if(!flip){setFlip(true);setFlipAnim(true);playSound("flip");if(spokenExample)speechTimer(()=>{if(spokenExampleRef.current)speak(spokenExampleRef.current)},350)}};
   const handleCSV=e=>{const input=e.target,f=input.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{const p=parseCSV(ev.target.result);input.value="";if(!p.length){setActionNotice("沒有找到可匯入的單字，請確認 CSV 包含單字和中文意思。");return}completedRef.current=false;rateGuardRef.current=0;setCards(p);setDeck(createDeck(p));setSelectedTopic("imported");setSrc(`CSV 匯入（${p.length} 字）`);setFlip(false);setFlipAnim(false);setCombo(0);setMaxCombo(0);setDictOpen(false);setActionNotice(`已匯入 ${p.length} 個單字。`)};r.onerror=()=>{input.value="";setActionNotice("檔案讀取失敗，請重新選擇 CSV 檔案。")};r.readAsText(f,"utf-8")};
   const shareText=()=>{const url=`https://englishgo-vevan.netlify.app/?word=${encodeURIComponent(cur.w)}&lv=${lv}`;return{url,text:`📘 ${cur.w}${cur.ph?` ${cur.ph}`:""} — ${cur.m}${spokenExample?`\n📖 ${spokenExample}`:""}${spokenExampleZh?`\n   ${spokenExampleZh}`:""}\n${url}`}};
   const copyCard=async()=>{try{if(!navigator.clipboard?.writeText)throw Error("clipboard unavailable");await navigator.clipboard.writeText(shareText().text);setActionNotice("✅ 已複製單字與例句！")}catch{setActionNotice("目前無法複製，請允許剪貼簿權限後重試。")}};
   useEffect(()=>{if(studyActive&&done&&!loading&&!completedRef.current){completedRef.current=true;onDone();playSound("done");setShowConfetti(true);scheduleReaction("confetti",()=>setShowConfetti(false),3500)}},[studyActive,done,loading]);
+  const startFocusRound=list=>{const next=list.filter(Boolean);if(!next.length)return;completedRef.current=false;rateGuardRef.current=0;setCards(next);setDeck(createDeck(next));setSrc(`🎯 加強練習（${next.length} 字）`);setFlip(false);setFlipAnim(false);setInfo(false);setDictOpen(false);setCombo(0);setMaxCombo(0);setShowConfetti(false);setActionNotice(`🎯 專心練這 ${next.length} 個單字，記住了就換下一張。`)};
   const restartRound=async()=>{setLoading(true);completedRef.current=false;setShowConfetti(false);setCombo(0);setMaxCombo(0);if(selectedHanlinDeck){startHanlin(selectedHanlinDeck.id,cards);setLoading(false);return}if(selectedKangHsuanGrade){const matches=getKangHsuanCardsForGrade(levelPools.elementary||[],selectedKangHsuanGrade.grade);const picked=selectVocabularyTopicRound(matches,{weakWords,previousWords:cards});const next=sortCardsForStudy(picked,weakWords,sharedWord);setCards(next);setDeck(createDeck(next));setFlip(false);setSrc(`康軒 · ${selectedKangHsuanGrade.label}（${matches.length} 字中抽 ${next.length} 張）`);setLoading(false);return}if(selectedTopicMeta){const matches=filterCardsByTopic(levelPools[lv]||[],selectedTopicMeta.id);const picked=selectVocabularyTopicRound(matches,{weakWords,previousWords:cards});const next=sortCardsForStudy(picked,weakWords,sharedWord);setCards(next);setDeck(createDeck(next));setFlip(false);setLoading(false);return}if(selectedTopic==="imported"){setDeck(createDeck(cards));setFlip(false);setLoading(false);return}if(Array.isArray(customCards)&&customCards.length){const next=sortCardsForStudy(customCards.map(card=>enrichVocabularyCard(card,lv)),weakWords,sharedWord);setCards(next);setDeck(createDeck(next));setFlip(false);setSrc(customSource||`考試範圍 (${next.length}字)`);setLoading(false);return}const cloud=await fetchCloudVocab(lv,20);const next=sortCardsForStudy(cloud?.length?cloud:cards,weakWords,sharedWord);setCards(next);setDeck(createDeck(next));setFlip(false);setLoading(false)};
   if(loading)return(<div><Hdr t="🃏 單字小花園" onBack={onBack} cl={c.cl}/><div style={{textAlign:"center",padding:"48px 16px",color:S.t3,fontSize:14}}><div style={{fontSize:40,animation:"emojiBounce 1s infinite"}}>📚</div><div style={{marginTop:8}}>正在準備{c.l}主題字庫...</div><div style={{width:120,height:4,background:S.bg2,borderRadius:2,margin:"12px auto",overflow:"hidden"}}><div style={{width:"60%",height:"100%",background:`linear-gradient(90deg,${c.cl},${c.ac})`,borderRadius:2,animation:"pulse 1s infinite"}}/></div></div></div>);
   if(!studyActive)return <VocabularyTopicPicker lv={lv} levelPools={levelPools} poolSources={poolSources} weakWords={weakWords} onBack={onBack} onStart={startTopic} onStartKangHsuan={startKangHsuanGrade} onStartHanlin={startHanlin} LV={LV} S={S} Hdr={Hdr}/>;
-  if(done){const{stats,total}=deck;const attempts=stats.again+stats.hard+stats.good+stats.easy;const goodPct=attempts?Math.round(((stats.good+stats.easy)/attempts)*100):0;return(<div>{showConfetti&&<Confetti/>}<Hdr t="🃏 單字小花園" onBack={leaveStudy} cl={c.cl}/><div style={{textAlign:"center",padding:"32px 16px"}}><div style={{fontSize:56,animation:"bounceIn .5s ease-out"}}>{goodPct>=80?"🏆":goodPct>=60?"🎉":"💪"}</div><h2 style={{fontSize:22,fontWeight:700,color:S.t1,marginTop:8}}>練習完成！共 {total} 張</h2>{selectedTopicMeta&&<div style={{fontSize:13,color:c.cl,fontWeight:800,marginTop:4}}>{selectedTopicMeta.icon} {selectedTopicMeta.label} · {LV[lv].l}</div>}{maxCombo>=3&&<div style={{fontSize:13,color:"#EF9F27",fontWeight:600,marginTop:4}}>🔥 最高 {maxCombo} 連擊！</div>}<div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,maxWidth:400,margin:"16px auto"}}>{[["🌱 再看看",stats.again,"#927044"],["🤔 有點難",stats.hard,"#A37D40"],["😊 記住了",stats.good,"#437650"],["🌟 很熟悉",stats.easy,"#547E9D"]].map(([l,v,cl])=>(<div key={l} style={{...S.card,padding:"12px 6px",textAlign:"center",borderTop:`3px solid ${cl}`}}><div style={{fontSize:26,fontWeight:700,color:cl}}>{v}</div><div style={{fontSize:11,color:S.t3,marginTop:2}}>{l}</div></div>))}</div><div style={{textAlign:"center",fontSize:13,color:S.t2,margin:"8px 0"}}>本輪記住率 {goodPct}% · 答題 {attempts} 次</div><div style={{fontSize:14,color:S.t2,marginBottom:14}}>{goodPct>=80?"太厲害了！🌟":goodPct>=60?"表現不錯！繼續加油 💪":"多練習幾次會更好！📖"}</div>{doneAction&&<button onClick={doneAction.onClick} style={{...S.btn,background:c.cl,color:"#fff",marginRight:8,fontSize:14}}>{doneAction.label}</button>}<button onClick={restartRound} style={{...S.btn,...(doneAction?{background:S.bg2,color:c.cl}:{background:c.cl,color:"#fff"}),marginRight:8,fontSize:14}}>{doneAction?"🔄 同一批再練一次":"🔄 新一輪"}</button>{selectedTopicMeta&&<button onClick={leaveStudy} style={{...S.btn,background:S.bg2,color:c.cl,marginRight:8,fontSize:14}}>🧭 換分類</button>}{!doneAction&&<button onClick={onBack} style={{...S.btn,background:S.bg2,color:S.t1,fontSize:14}}>休息一下，回首頁</button>}</div></div>)}
+  if(done){const{stats,total}=deck;const attempts=stats.again+stats.hard+stats.good+stats.easy;const goodPct=attempts?Math.round(((stats.good+stats.easy)/attempts)*100):0;
+    const reviewCards=Object.entries(deck.lapses||{}).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).map(([index])=>cards[Number(index)]).filter(Boolean);
+    const wordRow=(card,index)=><li key={`${index}:${card.w}`}><button type="button" onClick={()=>speak(card.w)} aria-label={`播放 ${card.w}`}>🔊</button><b>{card.w}</b><span>{card.m}</span></li>;
+    return(<div className="srs-done-page" style={{"--srs-accent":c.cl,"--srs-soft":c.bg,"--srs-card":S.bg1,"--srs-surface":S.bg2,"--srs-border":S.bd,"--srs-text":S.t1,"--srs-muted":S.t2,"--srs-faint":S.t3}}>{showConfetti&&<Confetti/>}<Hdr t="🃏 單字小花園" onBack={leaveStudy} cl={c.cl}/><div style={{textAlign:"center",padding:"32px 16px"}}><div style={{fontSize:56,animation:"bounceIn .5s ease-out"}}>{goodPct>=80?"🏆":goodPct>=60?"🎉":"💪"}</div><h2 style={{fontSize:22,fontWeight:700,color:S.t1,marginTop:8}}>練習完成！共 {total} 張</h2>{selectedTopicMeta&&<div style={{fontSize:13,color:c.cl,fontWeight:800,marginTop:4}}>{selectedTopicMeta.icon} {selectedTopicMeta.label} · {LV[lv].l}</div>}{maxCombo>=3&&<div style={{fontSize:13,color:"#EF9F27",fontWeight:600,marginTop:4}}>🔥 最高 {maxCombo} 連擊！</div>}<div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,maxWidth:400,margin:"16px auto"}}>{[["🌱 再看看",stats.again,"#927044"],["🤔 有點難",stats.hard,"#A37D40"],["😊 記住了",stats.good,"#437650"],["🌟 很熟悉",stats.easy,"#547E9D"]].map(([l,v,cl])=>(<div key={l} style={{...S.card,padding:"12px 6px",textAlign:"center",borderTop:`3px solid ${cl}`}}><div style={{fontSize:26,fontWeight:700,color:cl}}>{v}</div><div style={{fontSize:11,color:S.t3,marginTop:2}}>{l}</div></div>))}</div><div style={{textAlign:"center",fontSize:13,color:S.t2,margin:"8px 0"}}>本輪記住率 {goodPct}% · 答題 {attempts} 次</div><div style={{fontSize:14,color:S.t2,marginBottom:14}}>{goodPct>=80?"太厲害了！🌟":goodPct>=60?"表現不錯！繼續加油 💪":"多練習幾次會更好！📖"}</div>
+    <section className="srs-done-review" aria-labelledby="srs-done-review-title">
+      <div className="srs-done-review-head"><h3 id="srs-done-review-title">{reviewCards.length?`🌱 要再加油的 ${reviewCards.length} 個單字`:"🌟 每個單字都記住了！"}</h3>{reviewCards.length>0&&<button type="button" className="srs-done-focus" onClick={()=>startFocusRound(reviewCards)}>🎯 只練這 {reviewCards.length} 個</button>}</div>
+      {reviewCards.length>0?<ul className="srs-done-words">{reviewCards.map(wordRow)}</ul>:<p className="srs-done-review-note">這輪沒有按「再看看」或「有點難」的單字。</p>}
+      <details className="srs-done-all"><summary>看看這輪的 {cards.length} 個單字</summary><ul className="srs-done-words is-compact">{cards.map(wordRow)}</ul></details>
+    </section>
+    {doneAction&&<button onClick={doneAction.onClick} style={{...S.btn,background:c.cl,color:"#fff",marginRight:8,fontSize:14}}>{doneAction.label}</button>}<button onClick={restartRound} style={{...S.btn,...(doneAction?{background:S.bg2,color:c.cl}:{background:c.cl,color:"#fff"}),marginRight:8,fontSize:14}}>{doneAction?"🔄 同一批再練一次":"🔄 新一輪"}</button>{selectedTopicMeta&&<button onClick={leaveStudy} style={{...S.btn,background:S.bg2,color:c.cl,marginRight:8,fontSize:14}}>🧭 換分類</button>}{!doneAction&&<button onClick={onBack} style={{...S.btn,background:S.bg2,color:S.t1,fontSize:14}}>休息一下，回首頁</button>}
+    {undoEntry&&<div><button type="button" className="srs-done-undo" onClick={undoLast} aria-label={`回到最後一張 ${undoEntry.word}，重新評分`}>↩ 最後一張按錯了？改回來</button></div>}
+    <style>{`
+      .srs-done-review{max-width:440px;margin:4px auto 18px;padding:14px;border:1px solid color-mix(in srgb,var(--srs-accent) 24%,var(--srs-border));border-radius:18px;background:linear-gradient(145deg,color-mix(in srgb,var(--srs-accent) 12%,var(--srs-card)),var(--srs-card));text-align:left}
+      .srs-done-review-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+      .srs-done-review h3{margin:0;font-size:16px;color:var(--srs-text)}
+      .srs-done-focus{min-height:40px;padding:8px 13px;border:0;border-radius:12px;background:var(--srs-accent);color:#fff;font:inherit;font-size:13px;font-weight:900;cursor:pointer}
+      .srs-done-review-note{margin:8px 0 0;font-size:12px;color:var(--srs-muted)}
+      .srs-done-words{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+      .srs-done-words li{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px;padding:6px 10px 6px 6px;border-radius:12px;background:var(--srs-card);border:1px solid var(--srs-border);font-size:14px;color:var(--srs-text)}
+      .srs-done-words li button{width:34px;height:34px;border-radius:999px;border:1px solid var(--srs-border);background:var(--srs-surface);cursor:pointer;font-size:14px}
+      .srs-done-words li b{font-size:16px}
+      .srs-done-words li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--srs-muted)}
+      .srs-done-words.is-compact li{padding:3px 10px 3px 4px;font-size:13px}
+      .srs-done-words.is-compact li button{width:30px;height:30px;font-size:12px}
+      .srs-done-all{margin-top:10px;font-size:12px;color:var(--srs-muted)}
+      .srs-done-all summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-weight:800}
+      .srs-done-undo{margin-top:14px;min-height:40px;padding:6px 12px;border:0;background:transparent;color:var(--srs-muted);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+    `}</style></div></div>)}
   const pct=Math.round(((deck.total-left)/deck.total)*100);
   const speakDict=speakWebSpeech||speak;
   const rateTooltip=deck.total-left===0?"第一張卡片！加油 💪":"";const comboLabel=combo>=10?"🔥🔥🔥 UNSTOPPABLE!":combo>=7?"🔥🔥 ON FIRE!":combo>=5?"🔥 COMBO x"+combo:combo>=3?"✨ "+combo+" 連擊！":"";
   const speakTiny=(text,label="播放英文發音")=>{const clean=String(text||"").trim();return clean?<button type="button" onClick={()=>speakDict(clean)} title={label} aria-label={label} style={{border:`1px solid ${S.bd}`,background:S.bg1,color:c.cl,borderRadius:999,width:24,height:24,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:12,cursor:"pointer",fontFamily:"inherit",verticalAlign:"middle",padding:0,flex:"0 0 auto"}}>🔊</button>:null};
   const practiceExample=(en,zh,label="練這句聽說 →")=>onPracticeSpeaking&&String(en||'').trim()?<button type="button" className="srs-speaking-link" onClick={event=>{event.stopPropagation();onPracticeSpeaking({word:cur.w,meaning:cur.m||'',en,zh:zh||'',type:'sentence'});}}>🎧 {label}</button>:null;
-  const fallbackVisual=getWordEmoji(cur);
   const illustrationUrl=illustrations.flatMap(item=>[item.image_url,item.local_path]).find(url=>url&&!failedIllustrations.includes(url));
-  const showImg=Boolean(imgUrl?.type!=="emoji"&&imgUrl?.value&&mediaError!=="image");
+  const showImg=Boolean(imgUrl?.type!=="emoji"&&imgUrl?.value&&mediaError!==cur.w);
   const showEmoji=Boolean(imgUrl?.type==="emoji");
-  const mediaLabel=illustrationUrl?"手繪插畫":showImg?"內建圖片":showEmoji?"內建圖示":"備用圖示";
+  const hasPicture=Boolean(illustrationUrl||showImg||showEmoji);
+  // Without a picture, show a letter tile; a topic emoji there would read as a (wrong) picture of the word.
+  const cardTopic=hasPicture?null:getCardTopic(cur,selectedTopicMeta?.id);
+  const firstLetter=String(cur.w||"").trim().charAt(0),letterTile=/[a-z]/i.test(firstLetter)?`${firstLetter.toUpperCase()}${firstLetter.toLowerCase()}`:firstLetter||"?";
   return(<div className={`srs-page ${dictOpen&&flip?"has-dict":""}`} style={{"--srs-accent":c.cl,"--srs-accent-2":c.ac,"--srs-soft":c.bg,"--srs-card":S.bg1,"--srs-surface":S.bg2,"--srs-border":S.bd,"--srs-text":S.t1,"--srs-muted":S.t2,"--srs-faint":S.t3}}><Hdr t="🃏 單字小花園" onBack={leaveStudy} cl={c.cl} extra={<div style={{display:"flex",gap:4}}><button type="button" onClick={()=>setInfo(!info)} aria-label={info?"關閉操作說明":"開啟操作說明"} title="操作說明" style={{background:"none",border:`1px solid ${S.bd}`,borderRadius:8,padding:"2px 6px",fontSize:12,cursor:"pointer",color:S.t2,minWidth:44,minHeight:44}}>ⓘ</button><label aria-label="匯入 CSV 單字卡" title="匯入 CSV 單字卡" style={{background:"none",border:`1px solid ${S.bd}`,borderRadius:8,padding:"2px 6px",fontSize:12,cursor:"pointer",color:S.t2,minWidth:44,minHeight:44,display:"inline-flex",alignItems:"center",justifyContent:"center"}}>📥<input ref={fr} aria-label="選擇 CSV 單字卡檔案" type="file" accept=".csv" onChange={handleCSV} style={{display:"none"}}/></label></div>}/>
     {selectedTopicMeta&&<div style={{marginBottom:10,padding:"9px 12px",border:`1px solid ${c.cl}33`,background:c.bg,borderRadius:12,color:S.t2,fontSize:12,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><b style={{color:c.cl}}>{selectedTopicMeta.icon} {LV[lv].l} · {selectedTopicMeta.label}</b><button type="button" onClick={leaveStudy} style={{border:"none",background:"transparent",color:c.cl,font: "inherit",fontSize:12,fontWeight:900,cursor:"pointer",minHeight:32,padding:"4px 7px"}}>換分類</button></div>}
-    {info&&<div style={{...S.card,padding:"12px 16px",marginBottom:10,fontSize:13,color:S.t2,lineHeight:1.7}}>💻 <b>Space</b> 翻牌/翻回 · <b>Enter</b> 朗讀 · <b>1</b>Again <b>2</b>Hard <b>3</b>Good <b>4</b>Easy<br/>📱 <b>點擊</b>翻牌 · 點 <b>🔙翻回</b> · <b>按鈕</b>評分<br/>🔎 <b>查字典</b>：翻到背面後點 <b>查字典</b>，可在右側查看小朋友版解釋、例句與常見搭配<div style={{marginTop:4,fontSize:11,color:S.t3}}>來源：{src}</div></div>}
+    {info&&<div style={{...S.card,padding:"12px 16px",marginBottom:10,fontSize:13,color:S.t2,lineHeight:1.7}}>💻 <b>Space</b> 翻牌/翻回 · <b>Enter</b> 朗讀 · <b>1</b>Again <b>2</b>Hard <b>3</b>Good <b>4</b>Easy · <b>Backspace</b> 回上一張<br/>📱 <b>點擊</b>翻牌 · 點 <b>🔙翻回</b> · <b>按鈕</b>評分 · 按錯了點 <b>↩ 上一張</b><br/>🔎 <b>查字典</b>：翻到背面後點 <b>查字典</b>，可在右側查看小朋友版解釋、例句與常見搭配<div style={{marginTop:4,fontSize:11,color:S.t3}}>來源：{src}</div></div>}
     {actionNotice&&<div role="status" aria-live="polite" style={{padding:"10px 12px",marginBottom:10,color:S.t2,fontSize:13}}>{actionNotice}</div>}
     {comboLabel&&<div style={{textAlign:"center",fontSize:combo>=7?16:13,fontWeight:700,color:"#EF9F27",marginBottom:4,animation:comboAnim?"comboFlash .5s ease-out":"none"}}>{comboLabel}</div>}
     {Array.isArray(customCards)&&customCards.length>0&&<div style={{marginBottom:10,padding:"8px 11px",border:`1px solid ${c.cl}33`,background:c.bg,borderRadius:12,color:S.t2,fontSize:12,display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><b style={{color:c.cl}}>{customSource==="每日小任務"?"🌱 每日小任務":"考試範圍模式"}</b><span>{customCards.length} 個單字</span><span style={{color:S.t3}}>{customSource==="每日小任務"?"聽一聽、想一想，再翻開答案。":"系統自動排序，輸入順序不會決定出題順序"}</span></div>}
@@ -440,7 +482,12 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
       .srs-progress-row{display:flex;align-items:center;gap:7px;margin-bottom:10px;font-size:12px}
       .srs-progress-track{flex:1;height:7px;background:var(--srs-surface);border-radius:999px;overflow:hidden;box-shadow:inset 0 1px 4px rgba(0,0,0,.06)}
       .srs-progress-fill{height:100%;background:linear-gradient(90deg,var(--srs-accent),var(--srs-accent-2));border-radius:999px;transition:width .3s ease}
-      .srs-stat-dot{font-weight:900;font-size:11px}
+      .srs-stat-list{display:inline-flex;gap:6px}
+      .srs-stat-dot{display:inline-flex;align-items:center;gap:1px;font-weight:900;font-size:11px}
+      .srs-stat-dot>span{font-size:12px}
+      .srs-page{--srs-ink:color-mix(in srgb,var(--srs-accent) 55%,var(--srs-text))}
+      .srs-undo-btn{flex:0 0 auto;min-height:34px;padding:4px 11px;border:1px solid color-mix(in srgb,var(--srs-accent) 40%,var(--srs-border));border-radius:999px;background:var(--srs-card);color:var(--srs-ink);font:inherit;font-size:12px;font-weight:900;cursor:pointer;animation:dictFadeIn .16s ease-out}
+      .srs-undo-btn:focus-visible{outline:3px solid color-mix(in srgb,var(--srs-accent) 45%,transparent);outline-offset:2px}
       .srs-study-grid{display:grid;grid-template-columns:1fr;gap:14px;align-items:stretch}
       .srs-study-grid.is-dict-open{grid-template-columns:minmax(0,1fr) minmax(320px,430px)}
       .srs-card-shell{cursor:pointer;border-radius:22px;padding:30px 22px;text-align:center;min-height:350px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(145deg,var(--srs-card),color-mix(in srgb,var(--srs-soft) 34%,var(--srs-card)));border:1px solid color-mix(in srgb,var(--srs-accent) 18%,var(--srs-border));transition:box-shadow .2s ease,border-color .2s ease,background .2s ease;user-select:none;WebkitUserSelect:none;animation:none;position:relative;overflow:hidden;box-shadow:0 18px 42px rgba(20,66,52,.10)}
@@ -451,8 +498,14 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
       .srs-front-media img{width:100%;height:100%;object-fit:cover}
       .srs-front-emoji{font-size:110px;line-height:1;filter:drop-shadow(0 6px 16px rgba(0,0,0,.16))}
       .srs-media-badge{position:absolute;left:10px;top:10px;background:rgba(255,255,255,.82);border:1px solid color-mix(in srgb,var(--srs-accent) 22%,var(--srs-border));border-radius:999px;padding:4px 8px;color:var(--srs-accent);font-size:11px;font-weight:950;backdrop-filter:blur(10px)}
-      .srs-media-fallback{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--srs-muted);font-size:12px;font-weight:800}
-      .srs-media-fallback strong{font-size:52px;line-height:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.14))}
+      .srs-media-loading{width:100%;height:100%;background:linear-gradient(110deg,transparent 30%,color-mix(in srgb,var(--srs-card) 70%,transparent) 50%,transparent 70%) 0 0/220% 100%,color-mix(in srgb,var(--srs-accent) 8%,var(--srs-card));animation:srsArtShimmer 1.3s ease-in-out infinite}
+      @keyframes srsArtShimmer{from{background-position:120% 0,0 0}to{background-position:-120% 0,0 0}}
+      .srs-front-media.is-wordmark{height:164px;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--srs-accent) 10%,transparent),transparent 62%),linear-gradient(135deg,color-mix(in srgb,var(--srs-accent) 12%,var(--srs-card)),var(--srs-card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--srs-accent) 14%,transparent)}
+      .srs-media-fallback{display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--srs-muted);font-size:12px;font-weight:800}
+      .srs-media-fallback strong{display:grid;place-items:center;min-width:78px;height:64px;padding:0 12px;border-radius:18px;background:var(--srs-card);border:2px solid color-mix(in srgb,var(--srs-accent) 26%,var(--srs-border));color:var(--srs-ink);font-size:38px;font-weight:950;line-height:1;letter-spacing:1px;box-shadow:0 8px 18px rgba(20,66,52,.10);animation:srsTileFloat 3s ease-in-out infinite}
+      @keyframes srsTileFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+      .srs-media-fallback span{padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--srs-accent) 14%,var(--srs-card));color:var(--srs-ink);font-weight:900}
+      .srs-media-fallback small{font-size:11px;color:var(--srs-faint);font-weight:750}
       .srs-front-word{position:relative;z-index:1;font-size:42px;font-weight:950;color:var(--srs-text);letter-spacing:0;line-height:1.1;display:inline-flex;align-items:center;justify-content:center;gap:6px}
       .srs-sound-btn{background:rgba(255,255,255,.64);border:1px solid var(--srs-border);border-radius:999px;color:var(--srs-accent);cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;padding:4px;font-size:20px}
       .srs-regenerate-btn{min-width:42px;padding:4px 6px;font-size:12px;font-weight:900}
@@ -541,6 +594,9 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
         .srs-dict-backdrop{display:block;position:fixed;inset:0;background:rgba(15,23,42,.22);z-index:68;border:0}
         .srs-dict-panel{position:fixed!important;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:min(78vh,620px)!important;z-index:70;border-radius:22px!important;animation:dictFadeIn .16s ease-out}
       }
+      @media (max-width:420px){.srs-stat-list{display:none}.srs-front-media.is-wordmark{height:150px}.srs-media-fallback strong{height:56px;min-width:70px;font-size:32px}}
+      @media (hover:none){.srs-front-sub{display:none}}
+      @media (prefers-reduced-motion:reduce){.srs-media-fallback strong,.srs-undo-btn,.srs-media-loading{animation:none}}
       .srs-card-shell.is-back{padding-top:48px}
       .srs-front-word{max-width:100%;flex-wrap:wrap}
       .srs-headword{min-width:0;max-width:100%;overflow-wrap:anywhere}
@@ -550,19 +606,21 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
     <div className="srs-progress-row">
       <div className="srs-progress-track"><div className="srs-progress-fill" style={{width:`${pct}%`}}/></div>
       <span style={{color:S.t3}}>完成 {deck.total-left}/{deck.total}</span>
-      {[["#E24B4A",deck.stats.again],["#EF9F27",deck.stats.hard],["#1D9E75",deck.stats.good],["#185FA5",deck.stats.easy]].map(([cl,v],i)=><span className="srs-stat-dot" key={i} style={{color:cl}}>{v}</span>)}
+      <span className="srs-stat-list">{RATING_STATS.map(([key,emoji,label,cl])=><span className="srs-stat-dot" key={key} style={{color:cl}} title={label} aria-label={`${label} ${deck.stats[key]} 次`}><span aria-hidden="true">{emoji}</span>{deck.stats[key]}</span>)}</span>
+      {undoEntry&&<button type="button" className="srs-undo-btn" onClick={undoLast} aria-label={`回到上一張 ${undoEntry.word}，重新評分`} title="按錯了？回到上一張重新選（Backspace）">↩ 上一張</button>}
     </div>
     <div className={`srs-study-grid ${dictOpen&&flip?"is-dict-open":""}`}>
       <section data-testid="srs-card" className={`srs-card-shell ${flip?"is-back":"is-front"} ${dictOpen?"is-dict-open":""}`} onClick={handleCardTap}>
         {!flip&&<CardSparkles color={c.cl}/>}
         <Mascot mood={mascotMood}/>
         {!flip?(<>
-          <div className={`srs-front-media ${illustrationUrl?"is-illustration":""}`} data-testid="srs-front-media">
-            <div className="srs-media-badge">{mediaLabel}</div>
+          <div className={`srs-front-media ${illustrationUrl||illustrationPending?"is-illustration":hasPicture?"":"is-wordmark"}`} data-testid="srs-front-media">
+            {illustrationUrl&&<div className="srs-media-badge">手繪插畫</div>}
             {illustrationUrl?<img key={illustrationUrl} src={illustrationUrl} alt={cur.w} style={{objectFit:"contain"}} onError={()=>setFailedIllustrations(urls=>[...urls,illustrationUrl])}/>
+            :illustrationPending?<div className="srs-media-loading" role="img" aria-label="手繪插畫載入中" data-testid="srs-media-loading"/>
             :showEmoji?<div className="srs-front-emoji">{imgUrl.value}</div>
-            :showImg?<img src={imgUrl.value} alt={cur.w} onError={()=>setMediaError("image")}/>
-            :<div className="srs-media-fallback" data-testid="srs-media-fallback"><strong>{fallbackVisual.emoji}</strong><span>使用備用圖示</span></div>}
+            :showImg?<img key={imgUrl.value} src={imgUrl.value} alt={cur.w} onError={()=>setMediaError(cur.w)}/>
+            :<div className="srs-media-fallback" data-testid="srs-media-fallback"><strong aria-hidden="true">{letterTile}</strong><span>{[cardTopic&&`${cardTopic.icon} ${cardTopic.label}`,partOfSpeechToZh(cur.p)].filter(Boolean).join(" · ")}</span><small>聽一聽，想想它的中文</small></div>}
           </div>
           <div className="srs-front-word"><span className={`srs-headword ${cur.w.length>12?"is-long":""}`}>{cur.w}</span><button className="srs-sound-btn" onClick={e=>{e.stopPropagation();speak(cur.w)}} aria-label={`播放單字 ${cur.w}`}>🔊</button></div>
           {cur.ph&&<div className="srs-front-ph">{cur.ph}</div>}
@@ -580,8 +638,8 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
                 {onPracticeSpeaking&&<button type="button" className="srs-pill-btn" onClick={event=>{event.stopPropagation();onPracticeSpeaking({word:cur.w,meaning:cur.m||'',en:cur.w,zh:cur.m||'',type:'word'});}}>🎤 練單字發音</button>}
               </div>
             </div>
-            {!illustrations.length&&!dictOpen&&<div className={`srs-back-thumb ${showEmoji||!showImg?"is-emoji":""}`} data-testid="srs-back-media">
-              {showEmoji?imgUrl.value:showImg?<img src={imgUrl.value} alt={cur.w} onError={()=>setMediaError("image")}/>:fallbackVisual.emoji}
+            {!illustrations.length&&!illustrationPending&&!dictOpen&&(showEmoji||showImg)&&<div className={`srs-back-thumb ${showEmoji?"is-emoji":""}`} data-testid="srs-back-media">
+              {showEmoji?imgUrl.value:<img src={imgUrl.value} alt={cur.w} onError={()=>setMediaError(cur.w)}/>}
             </div>}
           </div>
           <WordIllustrationGallery key={`${lv}:${cur.w}`} word={cur.w} items={illustrations} speak={speak} onActiveChange={selectIllustration} onPracticeExample={onPracticeSpeaking?(en,zh)=>onPracticeSpeaking({word:cur.w,meaning:cur.m||'',en,zh:zh||'',type:'sentence'}):undefined}/>

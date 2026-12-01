@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getLocalWordIllustrations, normalizeWordIllustrations } from '../data/wordIllustrations.js';
+import { getLocalWordIllustrations, normalizeIllustrationWord, normalizeWordIllustrations } from '../data/wordIllustrations.js';
 import './word-illustrations.css';
 
 const ANIMATION_PLAY_COUNT = 3;
@@ -42,21 +42,73 @@ function IllustrationImage({ item }) {
     {animationFailed && <div className="word-art-motion-fallback" role="status">目前顯示原圖</div>}</>;
 }
 
-export function useWordIllustrations(level, word, fetchIllustrations) {
+// Looked-up pictures per fetcher, so a card that was prefetched shows its art on the first frame.
+const lookupCaches = new WeakMap();
+const cacheFor = fetcher => {
+  if (!lookupCaches.has(fetcher)) lookupCaches.set(fetcher, new Map());
+  return lookupCaches.get(fetcher);
+};
+const illustrationKey = (level, word) => `${level}:${normalizeIllustrationWord(word)}`;
+const resolvedItems = (rows, level, word) => {
+  const valid = normalizeWordIllustrations(rows, level, word);
+  return valid.length ? valid : getLocalWordIllustrations(level, word);
+};
+const preloadImage = item => {
+  if (!item?.image_url || typeof Image === 'undefined' || /jsdom/i.test(globalThis.navigator?.userAgent || '')) return;
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = item.image_url;
+};
+
+// Look up a whole round in one request (fetcher.batch) and warm the first pictures.
+export async function primeWordIllustrations(level, words, fetchIllustrations, { preload = 0 } = {}) {
+  if (typeof fetchIllustrations !== 'function') return;
+  const cache = cacheFor(fetchIllustrations);
+  const pending = [...new Set((words || []).map(normalizeIllustrationWord).filter(Boolean))]
+    .filter(word => !cache.has(illustrationKey(level, word)));
+  if (pending.length && typeof fetchIllustrations.batch === 'function') {
+    try {
+      const rows = await fetchIllustrations.batch(level, pending);
+      pending.forEach(word => cache.set(illustrationKey(level, word), resolvedItems(rows?.[word], level, word)));
+    } catch { /* Each card still looks itself up when it is shown. */ }
+  }
+  (words || []).slice(0, preload).forEach(word => preloadImage(cache.get(illustrationKey(level, word))?.[0]));
+}
+
+export function preloadWordIllustrationImages(level, words, fetchIllustrations) {
+  if (typeof fetchIllustrations !== 'function') return;
+  const cache = cacheFor(fetchIllustrations);
+  (words || []).forEach(word => preloadImage(cache.get(illustrationKey(level, word))?.[0]));
+}
+
+// items: the pictures to show now; pending: a lookup is still running and may bring hand-drawn art.
+export function useWordIllustrationState(level, word, fetchIllustrations) {
   const [result, setResult] = useState(null);
-  const key = `${level}:${word}`;
+  const key = illustrationKey(level, word);
+  const canFetch = Boolean(word) && typeof fetchIllustrations === 'function';
+  const cached = canFetch ? cacheFor(fetchIllustrations).get(key) : undefined;
   useEffect(() => {
     let current = true;
     setResult(null);
-    if (word && typeof fetchIllustrations === 'function') {
+    if (canFetch && !cacheFor(fetchIllustrations).has(key)) {
       Promise.resolve().then(() => fetchIllustrations(level, word)).then(rows => {
-        const valid = normalizeWordIllustrations(rows, level, word);
-        if (current && valid.length) setResult({ key, items: valid });
-      }).catch(() => { /* The bundled illustrations remain available offline. */ });
+        const items = resolvedItems(rows, level, word);
+        cacheFor(fetchIllustrations).set(key, items);
+        if (current) setResult({ key, items });
+      }).catch(() => {
+        // The bundled illustrations remain available offline.
+        if (current) setResult({ key, items: getLocalWordIllustrations(level, word) });
+      });
     }
     return () => { current = false; };
-  }, [level, word, key, fetchIllustrations]);
-  return result?.key === key ? result.items : getLocalWordIllustrations(level, word);
+  }, [level, word, key, canFetch, fetchIllustrations]);
+  if (cached) return { items: cached, pending: false };
+  if (result?.key === key) return { items: result.items, pending: false };
+  return { items: getLocalWordIllustrations(level, word), pending: canFetch };
+}
+
+export function useWordIllustrations(level, word, fetchIllustrations) {
+  return useWordIllustrationState(level, word, fetchIllustrations).items;
 }
 
 export default function WordIllustrations({ level, word, fetchIllustrations, speak }) {
