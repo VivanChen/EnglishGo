@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { archiveStudyDay, dailyProgress, learningStreak, localDay, studyWeek, achievementProgress } from './studyProgress.js';
-import { parseExamDraft, readExamReview, examSignature, resolveExamCards } from './examPlanner.js';
+import { EXAM_PROGRESS_LIMIT, examDaysLeft, examWordStatus, parseExamDraft, pickExamRound, readExamProgress, readExamReview, readExamWorkspace, examSignature, recordExamRating, resolveExamCards, summarizeExamProgress } from './examPlanner.js';
 afterEach(() => vi.useRealTimers());
 describe('study planning data', () => {
   it('includes live progress today, deduplicates history, and crosses month boundaries', () => {
@@ -35,6 +35,40 @@ describe('study planning data', () => {
     const result = await resolveExamCards(['apple', 'book', 'unknown'], { lookupCloud: async word => word === 'apple' ? { m: '蘋果（雲端）' } : null,
       lookupLocal: async word => word === 'book' ? { m: '書', ex: 'Read a book.', ez: '讀一本書。' } : word === 'apple' ? { m: '蘋果' } : null });
     expect(result[0].m).toBe('蘋果（雲端）'); expect(result[1].ez).toBe('讀一本書。'); expect(result[2]).toMatchObject({ m: '', ex: '', ez: '', customMissing: true });
+  });
+  it('keeps an in-round miss shaky and needs two later successes to master a word', () => {
+    let progress = recordExamRating(null, 'Apple', 'again', { session: 's1', now: 1 });
+    progress = recordExamRating(progress, 'apple', 'good', { session: 's1', now: 2 });
+    expect(examWordStatus(progress.apple)).toBe('again');
+    progress = recordExamRating(progress, 'apple', 'good', { session: 's2', now: 3 });
+    expect(examWordStatus(progress.apple)).toBe('learning');
+    progress = recordExamRating(progress, 'apple', 'good', { session: 's3', now: 4 });
+    expect(progress.apple).toMatchObject({ n: 4, ok: 2, miss: false }); expect(examWordStatus(progress.apple)).toBe('mastered');
+    expect(examWordStatus(recordExamRating(null, 'book', 'easy', { session: 's1' }).book)).toBe('mastered');
+    expect(Object.keys(recordExamRating(null, '123', 'good'))).toEqual([]); expect(Object.keys(recordExamRating(null, 'cat', 'maybe'))).toEqual([]);
+    expect(examWordStatus(readExamProgress(null).constructor)).toBe('new');
+    expect(Object.keys(readExamProgress({ constructor: { n: 1, ok: 9, at: 5 }, 'Bad Word': { n: 1 }, unseen: { n: 0 } }))).toEqual(['constructor']);
+    expect(summarizeExamProgress(progress, ['apple', 'dog'])).toMatchObject({ total: 2, mastered: 1, new: 1, practiced: 1 });
+  });
+  it('drops the oldest words once the progress store is full', () => {
+    let progress = null;
+    for (let i = 0; i <= EXAM_PROGRESS_LIMIT; i++) progress = recordExamRating(progress, `word${String.fromCharCode(97 + Math.floor(i / 26 / 26) % 26)}${String.fromCharCode(97 + Math.floor(i / 26) % 26)}${String.fromCharCode(97 + i % 26)}`, 'good', { now: i });
+    expect(Object.keys(progress)).toHaveLength(EXAM_PROGRESS_LIMIT); expect(progress.wordaaa).toBeUndefined(); expect(progress.wordaab).toBeDefined();
+  });
+  it('picks shaky words, then new ones, then the least recently practised, so short rounds cover the whole range', () => {
+    const cards = ['apple', 'book', 'cat', 'dog', 'egg', 'fish'].map(w => ({ w, m: w }));
+    const seeded = [['apple', 'good', 10], ['book', 'again', 11], ['cat', 'easy', 5], ['dog', 'good', 3]].reduce((all, [w, rating, now]) => recordExamRating(all, w, rating, { session: w, now }), null);
+    expect(pickExamRound(cards, seeded, 3).map(card => card.w)).toEqual(['book', 'egg', 'fish']);
+    expect(pickExamRound(cards, seeded, 5).map(card => card.w)).toEqual(['book', 'egg', 'fish', 'dog', 'apple']);
+    let progress = null; const seen = new Set();
+    for (let round = 0; round < 3; round++) pickExamRound(cards, progress, 2, list => list.reverse()).forEach(card => { seen.add(card.w); progress = recordExamRating(progress, card.w, 'good', { session: `r${round}`, now: round }); });
+    expect(seen.size).toBe(6);
+  });
+  it('counts down whole local days to a valid exam date and keeps it with saved ranges', () => {
+    const now = new Date(2026, 11, 1, 22);
+    expect(examDaysLeft('2026-12-04', now)).toBe(3); expect(examDaysLeft('2026-12-01', now)).toBe(0); expect(examDaysLeft('2026-11-30', now)).toBe(-1);
+    expect(examDaysLeft('2026-02-30', now)).toBeNull(); expect(examDaysLeft('', now)).toBeNull();
+    expect(readExamWorkspace({ examDate: 'soon', lists: [{ id: 'a', name: 'A', text: 'apple', examDate: '2026-12-04' }] })).toMatchObject({ examDate: '', lists: [{ examDate: '2026-12-04' }] });
   });
   it('bounds waiting on unavailable sources and stops progress events after cancellation', async () => {
     vi.useFakeTimers(); const pending = new Promise(() => {}), progress = vi.fn();

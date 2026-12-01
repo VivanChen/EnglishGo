@@ -25,6 +25,7 @@ import { isPlaceholderExample, normalizeCardExample, parseVocabularyCSV as parse
 import { getCuratedVocabularyExample } from './data/curatedVocabularyExamples.js';
 import { generateStoryPayload } from "./features/storyGeneration.js";
 import { lookupExamMeanings } from './features/examMeaningService.js';
+import { examProgressKey, recordExamRating } from './data/examPlanner.js';
 import { pairSpeakItems } from './data/learningWorkshops.js';
 
 const PictureBooks=lazy(()=>import("./features/PictureBooks.jsx"));
@@ -1862,6 +1863,20 @@ function parseExamWords(text){
 function orderExamCards(cards,lv){
   return[...cards].sort((a,b)=>hashText(`${lv}:exam:${String(a?.w||"").toLowerCase()}`)-hashText(`${lv}:exam:${String(b?.w||"").toLowerCase()}`)||String(a?.w||"").localeCompare(String(b?.w||"")));
 }
+// Word themes for exam ranges: the level's offline pool, plus the cloud catalog when it answers within a few seconds.
+async function loadExamWordPool(level){
+  const extra=await loadExtraWords();
+  const local=mergeUniqueWordCards((V[level]||[]).map(card=>enrichVocabularyCard(card,level)),extra[level]||[]);
+  let timer;
+  const cloud=await Promise.race([Promise.resolve(fetchCloudVocabularyCatalog(level)).catch(()=>null),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),5000)})]);
+  clearTimeout(timer);
+  return mergeUniqueWordCards(local,cloud||[]);
+}
+// Exam rounds feed each card rating back into the range's progress so the next round can pick unpractised and shaky words.
+function recordExamPractice(level,event){
+  if(event?.source!=="srs"||!event.contentId)return;
+  try{const key=examProgressKey(level);let raw=null;try{raw=JSON.parse(localStorage.getItem(key))}catch{}localStorage.setItem(key,JSON.stringify(recordExamRating(raw,event.contentId,event.rating,{session:event.sessionId})))}catch{}
+}
 function countExamRawItems(text){
   return String(text||"").split(/[^A-Za-z'-]+/).map(w=>w.trim()).filter(Boolean).length;
 }
@@ -2553,7 +2568,7 @@ export default function App(){
         {!mod?<MenuV2 lv={lv} onSelect={openModule} activeGroup={menuGroup} onGroupChange={changeMenuGroup} daily={daily} c={c} xp={xp} coins={coins} streak={learningStreak(streak,daily)} achUnlocked={achUnlocked} weakWords={levelWeakWords} pets={townPets} eggs={[]} onQuickStart={startMiniMission} lastActivity={lastActivity} loginGift={loginBonusModal} claimGift={claimLoginBonus}/>:
          mod==="wordsearch"?<WordSearchM lv={lv} onBack={back} onReviewCards={cards=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:{cards,source:"我的單字收藏"}})} onOpenCard={(word,level)=>navigateEnglishGo({lv:level||lv,mod:"srs",menuGroup:"learn",sharedWord:word,customDeck:null})}/>:
          mod==="exam"?<ExamReviewM lv={lv} onBack={back} c={c} apiKey={gemKey} onOpenSettings={()=>openModule("settings","tools")} onStart={deck=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:deck})}/>:
-         mod==="srs"?<SRS lv={lv} onBack={back} onLevelChange={nextLv=>navigateEnglishGo({lv:nextLv,sharedWord:null,customDeck:null},{replace:true})} onXp={n=>addXpWithTask(n,"srsToday")} onLearningEvent={onTownLearningEvent} onDone={()=>setStats(s=>({...s,srsRounds:s.srsRounds+1}))} trackWeak={trackWeak} sharedWord={sharedWord} apiKey={gemKey} weakWords={levelWeakWords} customCards={customDeck?.cards||null} customSource={customDeck?.source||""} resumeSession={srsSession} onSessionChange={rememberSrsSession} onPracticeSpeaking={practice=>navigateEnglishGo({lv,mod:"speak",menuGroup:"learn",sharedWord:null,customDeck:null,cardPractice:practice})} onOpenSettings={()=>openModule("settings","tools")}/>:
+         mod==="srs"?<SRS lv={lv} onBack={back} onLevelChange={nextLv=>navigateEnglishGo({lv:nextLv,sharedWord:null,customDeck:null},{replace:true})} onXp={n=>addXpWithTask(n,"srsToday")} onLearningEvent={customDeck?.origin==="exam"?event=>{onTownLearningEvent(event);recordExamPractice(lv,event)}:onTownLearningEvent} doneAction={customDeck?.origin==="exam"?{label:"📝 回考試範圍，練下一批",onClick:()=>backEnglishGo({lv,mod:"exam",menuGroup:"learn",sharedWord:null,customDeck:null})}:null} onDone={()=>setStats(s=>({...s,srsRounds:s.srsRounds+1}))} trackWeak={trackWeak} sharedWord={sharedWord} apiKey={gemKey} weakWords={levelWeakWords} customCards={customDeck?.cards||null} customSource={customDeck?.source||""} resumeSession={srsSession} onSessionChange={rememberSrsSession} onPracticeSpeaking={practice=>navigateEnglishGo({lv,mod:"speak",menuGroup:"learn",sharedWord:null,customDeck:null,cardPractice:practice})} onOpenSettings={()=>openModule("settings","tools")}/>:
          mod==="quiz"?<QuizM lv={lv} weakWords={levelWeakWords} onBack={back} onXp={n=>addXpWithTask(n,"quizToday")} onPerfect={()=>setStats(s=>({...s,perfectQuiz:s.perfectQuiz+1}))} trackWeak={trackWeak} onReviewWords={cards=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:{cards,source:"小任務複習"}})}/>:
          mod==="speak"?<SpeakM lv={lv} cardPractice={cardPractice} onBack={back} onXp={n=>addXpWithTask(n,"speakToday")} apiKey={gemKey} onOpenSettings={()=>openModule("settings","tools")}/>:
          mod==="colorIsland"?<ColorIslandM lv={lv} onBack={back} onXp={addXp}/>:mod==="wordDash"?<WordDashM lv={lv} onBack={back} onXp={addXp}/>:mod==="echoArchive"?<EchoArchiveM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="doodleBrawl"?<DoodleBrawlM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="whack"?<WhackM lv={lv} onBack={back} onXp={addXp}/>:
@@ -2821,7 +2836,7 @@ async function generateExamAiWords({term,lv,apiKey,count=10}){
   }
   throw lastError || new Error("AI 單字暫時產生失敗，請稍後再試。");
 }
-function ExamReviewM(props){return <Suspense fallback={<ModuleLoading label="準備考前小書包..."/>}><ExamPlanner key={props.lv} {...props} deps={{Hdr,c:props.c,useLS,terms:EXAM_AI_TERMS,counts:EXAM_AI_COUNTS,defaultTerm:defaultExamTerm,generateWords:generateExamAiWords,lookupMeanings:lookupExamMeanings,fetchCloudWord,findAnyWord,orderCards:orderExamCards}}/></Suspense>}
+function ExamReviewM(props){return <Suspense fallback={<ModuleLoading label="準備考前小書包..."/>}><ExamPlanner key={props.lv} {...props} deps={{Hdr,c:props.c,useLS,terms:EXAM_AI_TERMS,counts:EXAM_AI_COUNTS,defaultTerm:defaultExamTerm,generateWords:generateExamAiWords,lookupMeanings:lookupExamMeanings,fetchCloudWord,findAnyWord,orderCards:orderExamCards,loadPool:()=>loadExamWordPool(props.lv)}}/></Suspense>}
 
 function WordSearchM(props){return <Suspense fallback={<ModuleLoading label="準備單字探索室..."/>}><WordExplorer key={props.lv} {...props} deps={{Hdr,c:LV[props.lv],levels:LV,searchCloudWords,searchAnyWords,mergeWordResults,speakWebSpeech,stopSpeech}}/></Suspense>}
 

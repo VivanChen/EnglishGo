@@ -143,6 +143,17 @@ describe('SRS participation events', () => {
     expect(second.id).toBe(`srs:${second.sessionId}:1`);
   });
 
+  it('leads a finished exam round back to the range instead of the home button', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-30T05:00:00Z'));
+    const onClick = vi.fn(), props = setup({ doneAction: { label: '📝 回考試範圍，練下一批', onClick } }); render(<SRS {...props}/>);
+    await revealAndRate('good');
+    fireEvent.click(await screen.findByRole('button', { name: '📝 回考試範圍，練下一批' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: '休息一下，回首頁' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '🔄 同一批再練一次' }));
+    expect(await screen.findByRole('button', { name: '點卡片看答案' })).toBeInTheDocument();
+  });
+
   it('ignores rapid duplicate rating keys and only advances the event cursor after another revealed card', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-30T05:00:00Z'));
     const props = setup(); render(<SRS {...props}/>);

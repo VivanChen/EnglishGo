@@ -738,6 +738,21 @@ describe('EnglishGo app smoke flow', () => {
     expect(screen.getByText('2 個單字')).toBeInTheDocument();
   });
 
+  it('records exam-round ratings and returns to the range progress when the round ends', async () => {
+    await openElementaryMenu();
+    fireEvent.click(document.querySelector('[data-module-id="exam"]'));
+    fireEvent.change(await screen.findByRole('textbox', { name: '這次要練的英文單字' }), { target: { value: 'apple' } });
+    fireEvent.click(screen.getByRole('button', { name: '先確認單字與字義 →' }));
+    fireEvent.click(await screen.findByRole('button', { name: '開始這輪複習' }));
+    fireEvent.click(await screen.findByRole('button', { name: '點卡片看答案' }, { timeout: 5000 }));
+    fireEvent.click(screen.getByRole('button', { name: /記住了/ }));
+    fireEvent.click(await screen.findByRole('button', { name: '📝 回考試範圍，練下一批' }));
+
+    expect(await screen.findByText('已練熟 0 / 1 個')).toBeInTheDocument();
+    expect(within(screen.getByText('apple').closest('.exam-review-row')).getByText('練習中')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('eg_exam_progress_elementary')).apple).toMatchObject({ n: 1, ok: 1, miss: false });
+  });
+
   it('generates grade-semester exam words into the review range with AI', async () => {
     localStorage.setItem('eg_gemkey', JSON.stringify('test-gemini-key'));
 
