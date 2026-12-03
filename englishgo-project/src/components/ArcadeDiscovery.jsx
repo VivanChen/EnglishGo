@@ -7,8 +7,12 @@ export default function ArcadeDiscovery({ lv, onSelect }) {
   const earned = Object.keys(ARCADE_GAMES).reduce((sum, game) => sum + ['practice', 'challenge'].reduce((total, mode) => total + Object.values(stageRecords(progress, lv, game, mode)).reduce((n, record) => n + (Number(record?.stars) || 0), 0), 0), 0);
   return <div className="arcade-discovery">
     <div className="arcade-island-heading"><div><b>歡迎來到遊戲探索島</b><p>先選一個世界。每次冒險，都能帶回一點英文。</p></div><span aria-label={`已收集 ${earned} 顆星`}>✦ {earned}</span></div>
+    <button type="button" className="arcade-clash-feature" data-module-id="wordClash" onClick={() => onSelect('wordClash', 'game')}>
+      <span className="arcade-clash-copy"><small>NEW · WORD FIGHTING</small><strong>單字對決</strong><em lang="en">Word Clash</em><span>答對單字，你的角色就出招！和同學同一個螢幕對打，或挑戰電腦。</span><b>選角色開打 →</b></span>
+      <img src="/images/word-clash/cover.webp" alt="" loading="lazy" draggable="false"/>
+    </button>
     <button type="button" className="arcade-doodle-feature" data-module-id="doodleBrawl" onClick={() => onSelect('doodleBrawl', 'game')}>
-      <span className="arcade-doodle-copy"><small>NEW · ARENA SURVIVAL</small><strong>塗鴉大亂鬥</strong><em lang="en">Doodle Brawl</em><span>墨水怪從筆記本裡跑出來了！拿起鉛筆、尺和紙飛機，撐過 12 波攻勢。</span><b>削好鉛筆出發 →</b></span>
+      <span className="arcade-doodle-copy"><small>ARENA SURVIVAL</small><strong>塗鴉大亂鬥</strong><em lang="en">Doodle Brawl</em><span>墨水怪從筆記本裡跑出來了！拿起鉛筆、尺和紙飛機，撐過 12 波攻勢。</span><b>削好鉛筆出發 →</b></span>
       <img src="/images/doodle-brawl/title.webp" alt="" loading="lazy" draggable="false"/>
     </button>
     <button type="button" className="arcade-echo-feature" data-module-id="echoArchive" onClick={() => onSelect('echoArchive', 'game')}>

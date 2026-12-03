@@ -1,0 +1,16 @@
+Word Clash artwork (fighters/, stages/, cover.webp).
+
+Original EnglishGo artwork, generated on 2026-12-03 with the OpenAI image API
+(model: gpt-image-2.6-flare, quality medium). Fighters are 1024x1024 with a
+transparent background, trimmed to the figure and saved as 512px square WebP
+standing on the bottom edge. Stages are 1536x1024 on an opaque background,
+saved as 1280x853 WebP. cover.webp is composed from the Sunset Rooftop stage
+with Blaze and Frost (Frost mirrored) by the same script.
+
+Fighter style prompt: cute chibi animal martial-arts fighter for a children's
+arcade fighting game, clean bold dark outlines, vibrant cel-shaded colors,
+dynamic ready-to-fight stance, full body, facing right in a three-quarter
+side view, no text. The battle mirrors the right-hand fighter.
+
+The prompts live in scripts/generateWordClashArt.py; rerunning it only
+generates images whose prompt changed or are missing.
