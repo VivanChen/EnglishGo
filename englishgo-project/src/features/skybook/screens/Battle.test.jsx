@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DAXING } from '../data/scenarios.js';
 import { attackUnit, createBattle, findUnit } from '../engine/battle.js';
@@ -17,6 +17,38 @@ function openBattle(change) {
 }
 
 const button = name => screen.getByRole('button', { name });
+
+it('keeps the fitted map stable when scrollbars appear and refits when the viewport resizes', () => {
+  let resize;
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  try {
+    const { state } = openBattle(() => {});
+    const view = document.querySelector('.sb-scroller');
+    const board = view.querySelector('.sb-board');
+    let viewportWidth = state.map.w * 32 + 16;
+    let gutter = 0;
+    Object.defineProperties(view, {
+      offsetWidth: { get: () => viewportWidth },
+      offsetHeight: { value: state.map.h * 32 + 16 },
+      clientWidth: { get: () => view.offsetWidth - gutter },
+      clientHeight: { get: () => view.offsetHeight - gutter },
+    });
+    act(() => resize());
+    expect(board.style.width).toBe(`${state.map.w * 32}px`);
+    gutter = 10;
+    act(() => resize());
+    expect(board.style.width).toBe(`${state.map.w * 32}px`);
+    viewportWidth = state.map.w * 28 + 16;
+    act(() => resize());
+    expect(board.style.width).toBe(`${state.map.w * 28}px`);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 it('plays both sides of an exchange and saves the same damage when the player skips the cut-ins', async () => {
   const { state, save } = openBattle(state => {

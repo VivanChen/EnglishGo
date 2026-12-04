@@ -242,9 +242,10 @@
 .sb-map-legend .is-ally { border-color: #7effcc; }
 .sb-map-legend .is-danger { background: repeating-linear-gradient(45deg, #a22b36 0 3px, #efadb5 3px 5px); }
 .sb-scroller {
-  position: relative; overflow: auto; min-height: 0; display: flex; overscroll-behavior: contain;
+  position: relative; contain: size; overflow: clip; min-height: 0; display: flex; overscroll-behavior: contain;
   background: radial-gradient(circle at 50% 50%, #2e2418, #120e09);
 }
+.sb-scroller.is-zoomed { overflow: auto; }
 .sb-board { position: relative; margin: auto; flex: none; touch-action: manipulation; box-shadow: 0 0 0 3px #4a3820, 0 0 0 6px #1a140e, 0 18px 40px rgba(0, 0, 0, .6); border-radius: 2px; cursor: pointer; }
 
 .sb-tile, .sb-ov, .sb-mark { position: absolute; left: calc(var(--x) * var(--t)); top: calc(var(--y) * var(--t)); width: var(--t); height: var(--t); }
@@ -293,7 +294,7 @@
 /* ── Units ── */
 .sb-unit {
   position: absolute; left: 0; top: 0; width: var(--t); height: var(--t); pointer-events: none;
-  transform: translate(calc(var(--x) * var(--t)), calc(var(--y) * var(--t)));
+  transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%));
   transition: transform .09s linear, opacity .5s;
 }
 .sb-unit img { position: absolute; left: 50%; bottom: 7%; width: calc(var(--t) * 1.16); height: calc(var(--t) * 1.16); object-fit: contain; object-position: bottom; transform: translateX(-50%); filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .45)); transition: filter .2s; }
@@ -306,7 +307,7 @@
 .sb-unit.is-acted img { filter: grayscale(.85) brightness(.72) drop-shadow(0 2px 1px rgba(0, 0, 0, .45)); }
 .sb-unit.is-acted .sb-unit-base { opacity: .45; }
 .sb-unit.is-selected .sb-unit-base { animation: sb-select .9s ease-in-out infinite; box-shadow: 0 0 0 2px var(--sb-gold-2), 0 0 14px var(--sb-gold-2); }
-.sb-unit.is-lunging { transform: translate(calc((var(--x) + var(--lx) * .32) * var(--t)), calc((var(--y) + var(--ly) * .32) * var(--t))); transition: transform .11s ease-out; }
+.sb-unit.is-lunging { transform: translate(calc((var(--x) + var(--lx) * .32) * 100%), calc((var(--y) + var(--ly) * .32) * 100%)); transition: transform .11s ease-out; }
 .sb-unit.is-hurt img { animation: sb-hurt .42s; }
 .sb-unit.is-fading { opacity: 0; transition: opacity .55s; }
 .sb-unit.is-fading img { filter: grayscale(1) brightness(1.4); }

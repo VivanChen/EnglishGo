@@ -101,19 +101,20 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     const el = scroller.current;
     if (!el) return undefined;
     const fit = () => {
-      const size = Math.floor(Math.min((el.clientWidth - 16) / state.map.w, (el.clientHeight - 16) / state.map.h));
+      // Scrollbars and overhanging sprites must not change the size used to fit the map.
+      const size = Math.floor(Math.min((el.offsetWidth - 16) / state.map.w, (el.offsetHeight - 16) / state.map.h));
       if (size > 0) setTile(zoomed ? Math.max(48, Math.round(size * 1.5)) : size);
     };
     fit();
     if (typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(fit);
-    observer.observe(el);
+    observer.observe(el, { box: 'border-box' });
     return () => observer.disconnect();
   }, [state.map.w, state.map.h, zoomed]);
 
   const focus = useCallback(unit => {
     const el = scroller.current;
-    if (!el || !board.current || !unit) return;
+    if (!zoomed || !el || !board.current || !unit) return;
     const mapBox = board.current.getBoundingClientRect(), viewBox = el.getBoundingClientRect();
     const cx = mapBox.left - viewBox.left + (unit.x + 0.5) * tile;
     const cy = mapBox.top - viewBox.top + (unit.y + 0.5) * tile;
@@ -122,7 +123,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     if (cx < margin || cx > clientWidth - margin || cy < margin || cy > clientHeight - margin) {
       el.scrollTo?.({ left: el.scrollLeft + cx - clientWidth / 2, top: el.scrollTop + cy - clientHeight / 2, behavior: 'instant' });
     }
-  }, [tile]);
+  }, [tile, zoomed]);
 
   useEffect(() => {
     if (busy || cameraReady.current || state.phase !== 'player') return;
@@ -589,7 +590,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 
     <div className="sb-field">
       <div className="sb-map-pane">
-      <div className="sb-scroller" ref={scroller}>
+      <div className={`sb-scroller${zoomed ? ' is-zoomed' : ''}`} ref={scroller}>
         <div className="sb-board" ref={board} style={{ width: state.map.w * tile, height: state.map.h * tile }}
           onPointerUp={onBoardUp} onPointerMove={onBoardMove} onPointerLeave={() => setHover(null)} onContextMenu={event => event.preventDefault()}>
           {state.map.tiles.map((row, y) => row.map((terrain, x) => <div key={`t${x},${y}`} className={`sb-tile t-${terrain} ${(x + y) % 2 ? 'is-odd' : ''}`} style={tileStyle(x, y)}/>))}
