@@ -22,16 +22,23 @@ export function isAwake(state, unit) {
   return false;
 }
 
+export function enemyMoveRange(state, unit, awake = isAwake(state, unit)) {
+  const reach = reachable(state, unit, awake ? effective(state, unit).mov : 0);
+  const ai = unit.ai;
+  if (awake && ai?.type === 'guard' && ai.leash != null) {
+    for (const [key, tile] of reach) if (manhattan(tile, ai.post) > ai.leash) reach.delete(key);
+  }
+  return reach;
+}
+
 export function planTurn(state, unit) {
   const ai = unit.ai || (unit.ai = { type: 'charge', post: { x: unit.x, y: unit.y } });
   const foes = living(state).filter(other => other.side !== unit.side);
   if (!foes.length) return { to: null, act: null };
   const awake = isAwake(state, unit);
   if (awake) ai.awake = true;
-  const reach = reachable(state, unit, effective(state, unit).mov);
+  const reach = enemyMoveRange(state, unit, awake);
   let tiles = [...reach.values()].filter(node => !node.blocked);
-  if (!awake) tiles = tiles.filter(node => node.x === unit.x && node.y === unit.y);
-  else if (ai.type === 'guard' && ai.leash != null) tiles = tiles.filter(node => manhattan(node, ai.post) <= ai.leash);
   if (!tiles.length) tiles = [{ x: unit.x, y: unit.y, steps: 0 }];
 
   if (CLASSES[unit.cls].trait === 'talisman') {
@@ -53,11 +60,9 @@ export function planTurn(state, unit) {
 // keep its leaders out of harm's way.
 export function threatMap(state, side = 'enemy', { assumeAwake = true } = {}) {
   const counts = new Map();
-  for (const unit of living(state).filter(other => other.side === side && CLASSES[other.cls].trait !== 'surrender')) {
+  for (const unit of living(state).filter(other => other.side === side && CLASSES[other.cls].range[1] > 0)) {
     const awake = assumeAwake || isAwake(state, unit);
-    const ai = unit.ai || {};
-    let tiles = awake ? [...reachable(state, unit, effective(state, unit).mov).values()].filter(node => !node.blocked) : [{ x: unit.x, y: unit.y }];
-    if (awake && ai.type === 'guard' && ai.leash != null) tiles = tiles.filter(node => manhattan(node, ai.post) <= ai.leash);
+    const tiles = [...enemyMoveRange(state, unit, awake).values()].filter(node => !node.blocked);
     const seen = new Set();
     for (const tile of tiles) {
       const { range } = effective(state, { ...unit, x: tile.x, y: tile.y });

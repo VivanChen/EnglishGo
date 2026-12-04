@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DAXING, ZHUO } from '../data/scenarios.js';
+import { UNITS } from '../data/units.js';
+import { career, heroStageAt, personalAbilities } from '../data/progression.js';
+import { assignTreasure, ownedTreasures } from './treasures.js';
 import {
   attackUnit, battleRank, cancelMove, castSpell, createBattle, endPlayerPhase, enemyStep, evacuateUnit,
   findUnit, moveRange, moveUnit, recruitTargets, recruitUnit, registerScenario, resolveDuel, rosterAfter, waitUnit,
 } from './battle.js';
-import { advantage, baseStats, effective, inRange, previewAttack } from './combat.js';
-import { planTurn } from './ai.js';
+import { LEVEL_EXP, MAX_LEVEL, addExp, advantage, baseStats, battleStats, effective, growthRates, inRange, previewAttack } from './combat.js';
+import { enemyMoveRange, planTurn, threatMap } from './ai.js';
 import { key, parseMap, reachable } from './grid.js';
 import { autoPlay } from './testBot.js';
 
@@ -17,6 +20,19 @@ const tiny = (overrides = {}) => ({
 });
 
 describe('grid', () => {
+  it('shows the current guard post separately from potential threats after the guard wakes, including armed refugees', () => {
+    const state = createBattle(tiny({
+      map: ['.......'], deploy: [{ id: 'liubei', x: 6, y: 0 }],
+      enemies: [{ id: 'refugee', x: 1, y: 0, ai: { type: 'guard', leash: 1, radius: 1 } }],
+    }));
+    const guard = findUnit(state, 'refugee');
+    expect([...enemyMoveRange(state, guard).keys()]).toEqual(['1,0']);
+    expect(enemyMoveRange(state, guard, true).has('3,0')).toBe(false);
+    expect(threatMap(state).get('3,0')).toBe(1);
+    expect(threatMap(state).has('4,0')).toBe(false);
+    expect(threatMap(state, 'enemy', { assumeAwake: false }).has('3,0')).toBe(false);
+  });
+
   it('charges terrain costs and keeps cavalry off mountains', () => {
     const map = parseMap(['.m.', '.f.', '...']);
     const state = { map, units: [] };
@@ -54,6 +70,73 @@ describe('combat', () => {
     expect(baseStats('hero', 1).maxSp).toBe(20);
   });
 
+  it('gives every unit three ratings and keeps ordinary troops below Guan Yu in attack at equal levels', () => {
+    for (const unit of Object.values(UNITS)) {
+      for (const key of ['strength', 'leadership', 'intelligence']) {
+        const score = unit.abilities[key];
+        expect(Number.isInteger(score) && score >= 1 && score <= 100).toBe(true);
+      }
+    }
+    const troops = ['militia', 'militia_archer', 'han_archer', 'yt_soldier', 'yt_archer', 'yt_rider', 'yt_brute', 'yt_taoist', 'refugee'];
+    for (const id of troops) {
+      expect(growthRates(UNITS[id]).atk).toBeLessThan(growthRates(UNITS.guanyu).atk);
+      const side = id.startsWith('yt_') || id === 'refugee' ? 'enemy' : 'player';
+      for (let lv = 1; lv <= MAX_LEVEL; lv++) {
+        expect(battleStats(id, lv, side, 'hard').atk).toBeLessThan(baseStats('guanyu', lv).atk);
+      }
+    }
+  });
+
+  it('combines abilities with class specialties independently', () => {
+    const abilities = { strength: 100, leadership: 80, intelligence: 70 };
+    const cavalry = growthRates({ cls: 'cavalry', abilities });
+    const infantry = growthRates({ cls: 'infantry', abilities });
+    const sage = growthRates({ cls: 'sage', abilities });
+    expect(cavalry.atk).toBe(2.4);
+    expect(cavalry.atk).toBeGreaterThan(infantry.atk);
+    expect(infantry.def).toBeGreaterThan(cavalry.def);
+    expect(sage.int).toBeGreaterThan(infantry.int);
+    const lowerStrength = growthRates({ cls: 'cavalry', abilities: { ...abilities, strength: 70 } });
+    expect(lowerStrength).toEqual({ ...cavalry, atk: 1.8 });
+  });
+
+  it('accumulates fractional growth across level-ups and roster carryover', () => {
+    const state = createBattle(ZHUO);
+    const guanyu = findUnit(state, 'guanyu');
+    guanyu.hp -= 7;
+    guanyu.equip = 'mirror';
+    addExp(guanyu, 5 * LEVEL_EXP + 23);
+    expect(guanyu.lv).toBe(10);
+    expect(guanyu.stats).toEqual(baseStats('guanyu', 10));
+    expect(guanyu.hp).toBe(guanyu.stats.maxHp - 7);
+    const next = createBattle(DAXING, { roster: rosterAfter(state) });
+    expect(findUnit(next, 'guanyu')).toMatchObject({ stats: guanyu.stats, lv: 10, exp: 23, equip: 'mirror' });
+  });
+
+  it('promotes cavalry at both thresholds, grants its bonus once and applies faster growth only going forward', () => {
+    const guanyu = findUnit(createBattle(ZHUO), 'guanyu');
+    const promotions = addExp(guanyu, 7 * LEVEL_EXP).filter(up => up.promotion);
+    expect(promotions.map(up => [up.lv, up.promotion])).toEqual([[6, '重騎兵'], [12, '驍騎兵']]);
+    expect(guanyu.stats).toEqual(baseStats('guanyu', 12));
+    expect(guanyu.stats.atk).toBe(Math.round(21 + 5 * 2.36 + 6 * 2.6 + 3));
+    expect(baseStats('guanyu', 6).def).toBe(Math.round(13 + 5 * 1.38 + 2));
+    expect(career('cavalry', 5).name).toBe('騎兵');
+    expect(career('cavalry', 11).name).toBe('重騎兵');
+    expect(career('civilian', MAX_LEVEL).name).toBe('百姓');
+  });
+
+  it('awards the strategist each story bonus once and uses the awakened stats through later level-ups', () => {
+    expect([0, 2, 3, 6, 7, 8].map(heroStageAt)).toEqual([0, 0, 1, 1, 1, 2]);
+    expect(personalAbilities(UNITS.hero, 2)).toEqual({ strength: 34, leadership: 68, intelligence: 99 });
+    expect(career('sage', 20, 0).name).toBe('行軍參謀');
+    expect(career('sage', 1, 2).name).toBe('天命軍師');
+    const hero = findUnit(createBattle(DAXING), 'hero');
+    expect(hero.heroStage).toBe(1);
+    expect(hero.stats.def).toBeGreaterThan(baseStats('hero', hero.lv).def);
+    expect(addExp(hero, 5 * LEVEL_EXP).every(up => !up.promotion)).toBe(true);
+    expect(hero.stats).toEqual(baseStats('hero', hero.lv, 1));
+  });
+
   it('previews damage, kills and counters', () => {
     const state = createBattle(tiny({ id: 'preview', map: ['...'], deploy: [{ id: 'guanyu', x: 0, y: 0 }, { id: 'hero', x: 2, y: 0 }], enemies: [{ id: 'yt_soldier', x: 1, y: 0, lv: 1 }] }));
     const guanyu = findUnit(state, 'guanyu'), foe = findUnit(state, 'yt_soldier');
@@ -73,6 +156,43 @@ describe('combat', () => {
 });
 
 describe('battle', () => {
+  it('keeps one holder per treasure, returns replaced equipment and recovers old collections', () => {
+    const old = { step: 3, roster: { guanyu: { lv: 5, equip: 'mirror' }, hero: { lv: 2 } } };
+    expect(ownedTreasures(old).sort()).toEqual(['marchMap', 'mirror', 'peachKnot']);
+    expect(assignTreasure(old, 'notes', 'guanyu')).toBe(old);
+    expect(assignTreasure(old, 'mirror', 'leihu')).toBe(old);
+    let save = assignTreasure(old, 'marchMap', 'guanyu');
+    save = assignTreasure(save, 'marchMap', 'hero');
+    expect(save.roster).toEqual({ guanyu: { lv: 5, equip: null }, hero: { lv: 2, equip: 'marchMap' } });
+    const unequipped = assignTreasure(save, 'marchMap', '');
+    expect(unequipped.roster.hero.equip).toBe(null);
+    expect(ownedTreasures(unequipped).sort()).toEqual(ownedTreasures(old).sort());
+  });
+
+  it('applies treasure effects to movement, strategy and healing with an adjacent ally', () => {
+    const equipped = createBattle(tiny(), { roster: { hero: { equip: 'notes' }, liubei: { equip: 'marchMap' } } });
+    const hero = findUnit(equipped, 'hero'), leader = findUnit(equipped, 'liubei');
+    expect(effective(equipped, leader).mov).toBe(5);
+    expect(effective(equipped, hero).int).toBe(hero.stats.int + 4);
+    leader.equip = 'peachKnot';
+    leader.hp -= 12;
+    const start = { ...equipped, phase: 'enemy', queue: [] };
+    expect(findUnit(enemyStep(start), 'liubei').hp).toBe(leader.hp + 6);
+    hero.x = 3;
+    expect(findUnit(enemyStep(start), 'liubei').hp).toBe(leader.hp);
+  });
+
+  it('equips the discovered mirror while keeping the previous treasure in the collection', () => {
+    const start = createBattle(DAXING, { roster: { guanyu: { equip: 'marchMap' } } });
+    const guanyu = findUnit(start, 'guanyu');
+    Object.assign(guanyu, { x: start.treasure.x, y: start.treasure.y });
+    const after = waitUnit(start, guanyu.uid);
+    const bearer = findUnit(after, 'guanyu');
+    expect(after.treasures).toEqual(['marchMap', 'mirror']);
+    expect(bearer.equip).toBe('mirror');
+    expect(effective(after, bearer).def).toBe(bearer.stats.def + 4);
+    expect(start.treasures).toEqual(['marchMap']);
+  });
   it('opens the prologue with lines, a tip and seven player units', () => {
     const state = createBattle(ZHUO, { seed: 7 });
     expect(state.units.filter(unit => unit.side === 'player')).toHaveLength(7);

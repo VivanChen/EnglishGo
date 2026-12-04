@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SEALS, STORY } from '../data/story.js';
+import { CAMPAIGN, SEALS, STORY } from '../data/story.js';
+import { EQUIPS } from '../data/spells.js';
+import { AWAKENINGS } from '../data/progression.js';
 import { play } from '../sound.js';
 import { IMG, Portrait, fill, speakerOf, useAdvanceKey, useTypewriter } from './common.jsx';
 
@@ -28,6 +30,8 @@ export default function Story({ id, profile, flags = {}, speak, onDone }) {
   const [cast, setCast] = useState({ left: null, right: null });
   const [effect, setEffect] = useState(null);
   const step = steps[index];
+  const awakening = step?.awakening && AWAKENINGS.find(reward => reward.scene === id);
+  const gift = awakening && EQUIPS[CAMPAIGN.find(entry => entry.type === 'story' && entry.id === id)?.treasure];
   const isLine = Boolean(step?.who);
   const speaker = isLine ? speakerOf(step.who, profile) : null;
   const text = isLine ? fill(step.text, profile) : '';
@@ -53,6 +57,7 @@ export default function Story({ id, profile, flags = {}, speak, onDone }) {
     }
     if (step.book) play('page');
     if (step.title) play('phase');
+    if (step.awakening) play('levelup');
     if (step.book && /^[A-Z]+$/.test(step.book)) handlers.current.speak?.(step.book.toLowerCase());
     return undefined;
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -83,6 +88,11 @@ export default function Story({ id, profile, flags = {}, speak, onDone }) {
     {step?.title && <div className="sb-chapter-card"><div><h2>{fill(step.title, profile)}</h2>{step.en && <p lang="en">{step.en}</p>}<small>點一下繼續</small></div></div>}
     {step?.book && <div className="sb-book-page"><div className={/^[A-Z]+$/.test(step.book) ? 'is-word' : ''}><small>無字天書</small><p>{step.book}</p><em>點一下繼續</em></div></div>}
     {step?.seals && <div className="sb-book-page is-seals"><div><SealsPage/><em>點一下繼續</em></div></div>}
+    {awakening && <div className="sb-book-page"><div>
+      <small>天書覺醒・{awakening.event}</small><p>{awakening.name}</p>
+      <strong>{profile.name}的{awakening.label}永久 +{awakening.gain}</strong>
+      {gift && <small>獲得{gift.name}</small>}<em>點一下繼續</em>
+    </div></div>}
 
     {isLine && <div className={`sb-story-box ${speaker.narrator ? 'is-narrator' : ''} ${speaker.voice ? 'is-voice' : ''} ${step.think ? 'is-think' : ''} is-${speaker.side}`}>
       {speaker.name && !speaker.narrator && <span className="sb-story-name">{step.think ? `${speaker.name}（心想）` : speaker.name}</span>}

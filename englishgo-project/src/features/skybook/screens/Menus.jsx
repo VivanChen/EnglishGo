@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { SCENARIOS } from '../data/scenarios.js';
 import { CAMPAIGN } from '../data/story.js';
+import { AWAKENINGS, career, heroStageAt } from '../data/progression.js';
 import { DIFFICULTY } from '../engine/combat.js';
 import { play } from '../sound.js';
 import Help from './Help.jsx';
 import { SealsPage } from './Story.jsx';
-import { DEFAULT_PROFILE, IMG, Portrait, SPEED_LABEL } from './common.jsx';
+import Treasury from './Treasury.jsx';
+import { DEFAULT_PROFILE, IMG, Portrait, SPEED_LABEL, UnitAbilities } from './common.jsx';
 
 const STEP_LABEL = {
   story: id => ({ opening: '序章・夢回漢末', oath: '序章・桃園之誓', march: '第一章・出征', aftermath: '第一章・戰後' }[id] || '劇情'),
@@ -94,14 +96,22 @@ export function NewGameScreen({ onStart, onBack, hadSave }) {
   </div>;
 }
 
-export function EndScreen({ save, onTitle }) {
+export function EndScreen({ save, onEquip, onTitle }) {
   const records = save.records || {};
+  const heroStage = heroStageAt(save.step);
+  const heroLevel = save.roster?.hero?.lv || 1;
   return <div className="sb-end" style={{ backgroundImage: `url(${IMG}/scenes/daxing.webp)` }}>
     <div className="sb-title-shade"/>
     <div className="sb-sheet sb-end-sheet">
       <header><small>第一章　蒼天已死，漢祚未絕</small><h3>待　續</h3></header>
       <p>黃巾大將程遠志敗走，但張角仍據守廣宗。那張寫著 <b lang="en">FATE</b> 的符紙，究竟是誰寫的？</p>
       <div className="sb-end-records">{['zhuo', 'daxing'].map(id => <div key={id}><small>{SCENARIOS[id].chapter}</small><b>{SCENARIOS[id].title}</b><span className={`sb-rank r-${records[id]?.rank || 'none'}`}>{records[id]?.rank || '—'}</span><em>{records[id] ? `${records[id].turns} 回合` : ''}</em></div>)}</div>
+      <section className="sb-hero-record">
+        <h4>{save.profile.name}・{career('sage', heroLevel, heroStage).name}</h4>
+        <p>{AWAKENINGS.slice(0, heroStage).map(reward => `${reward.event}　${reward.label} +${reward.gain}`).join('　／　')}</p>
+        <UnitAbilities id="hero" lv={heroLevel} heroStage={heroStage}/>
+      </section>
+      <Treasury save={save} onEquip={onEquip}/>
       <SealsPage/>
       <p className="sb-muted">逆命印記 0／6。第二章「廣宗之戰」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
       <button type="button" className="sb-btn is-primary" onClick={onTitle}>回到標題</button>

@@ -6,7 +6,9 @@ import { CLASSES } from '../data/classes.js';
 import { SCENARIOS } from '../data/scenarios.js';
 import { EQUIPS, ITEMS, SPELLS } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
-import { DIFFICULTY, addExp, baseStats, canCast, effective, enemyStats, expFor, inRange, rollDamage, spellAmount } from './combat.js';
+import { heroStageForBattle } from '../data/progression.js';
+import { collectTreasures } from './treasures.js';
+import { DIFFICULTY, addExp, battleStats, canCast, effective, expFor, inRange, rollDamage, spellAmount } from './combat.js';
 import { planTurn } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, unitAt } from './grid.js';
 
@@ -18,18 +20,21 @@ const clone = value => (typeof structuredClone === 'function' ? structuredClone(
 const byUid = (state, uid) => state.units.find(unit => unit.uid === uid);
 export const findUnit = (state, idOrTag) => state.units.find(unit => unit.id === idOrTag || unit.tag === idOrTag) || null;
 
-export function createBattle(scenario, { roster = {}, difficulty = 'normal', items = {}, seed = 1, marks = {} } = {}) {
+export function createBattle(scenario, { roster = {}, difficulty = 'normal', items = {}, treasures = [], seed = 1, marks = {}, heroStage = heroStageForBattle(scenario.id) } = {}) {
   if (!SCENARIOS[scenario.id]) registerScenario(scenario);
   const state = {
     id: scenario.id, turn: 1, phase: 'player', rng: seed >>> 0, difficulty,
     map: parseMap(scenario.map),
-    units: [], items: { ...items }, flags: {}, fired: [], fx: [], words: [], duels: [], queue: [],
+    units: [], items: { ...items }, treasures: collectTreasures(treasures, Object.values(roster).map(unit => unit.equip)),
+    flags: {}, fired: [], fx: [], words: [], duels: [], queue: [],
     outcome: null, reason: '', bonus: [], undo: DIFFICULTY[difficulty]?.undo ?? 3, marks: { ...marks },
     stats: { retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, mvp: {} },
     treasure: scenario.treasure ? { ...scenario.treasure, found: false } : null,
     nextUid: 1,
   };
-  for (const deploy of scenario.deploy) addUnit(state, { ...deploy, side: 'player', ...(roster[deploy.id] || {}) });
+  for (const deploy of scenario.deploy) addUnit(state, {
+    ...deploy, side: 'player', ...(roster[deploy.id] || {}), heroStage: deploy.id === 'hero' ? heroStage : 0,
+  });
   for (const enemy of scenario.enemies) if (allowed(enemy, difficulty)) addUnit(state, { ...enemy, side: 'enemy' });
   runEvents(state, { start: true });
   runEvents(state, { turn: 1, phase: 'player' });
@@ -44,12 +49,12 @@ function addUnit(state, entry) {
   if (!template) throw new Error(`Unknown unit ${entry.id}`);
   const cls = CLASSES[template.cls];
   const lv = Math.max(entry.lv ?? template.lv ?? 1, entry.minLv || 0);
-  let stats = baseStats(entry.id, lv);
-  if (entry.side === 'enemy') stats = enemyStats(stats, state.difficulty);
+  const heroStage = entry.heroStage || 0;
+  const stats = battleStats(entry.id, lv, entry.side, state.difficulty, heroStage);
   const spot = unitAt(state, entry.x, entry.y) ? freeTileNear(state, entry.x, entry.y, cls.move) : { x: entry.x, y: entry.y };
   const unit = {
     uid: `u${state.nextUid++}`, id: entry.id, tag: entry.tag || entry.id, side: entry.side,
-    cls: template.cls, move: cls.move, trait: template.trait || null,
+    cls: template.cls, move: cls.move, trait: template.trait || null, heroStage,
     name: template.name, title: template.title || cls.name, lv, exp: entry.exp || 0,
     stats, hp: stats.maxHp, sp: stats.maxSp, x: spot.x, y: spot.y,
     moved: false, acted: false, moveDist: 0, from: null,
@@ -198,9 +203,15 @@ function finishAction(state, unit) {
   if (unit.side === 'player' && state.treasure && !state.treasure.found && unit.x === state.treasure.x && unit.y === state.treasure.y) {
     state.treasure.found = true;
     const { item } = state.treasure;
-    if (EQUIPS[item]) unit.equip = item;
-    else state.items[item] = (state.items[item] || 0) + 1;
-    state.fx.push({ type: 'treasure', uid: unit.uid, item });
+    let equipped = false;
+    if (EQUIPS[item]) {
+      if (!state.treasures.includes(item)) {
+        state.treasures.push(item);
+        unit.equip = item;
+        equipped = true;
+      }
+    } else state.items[item] = (state.items[item] || 0) + 1;
+    state.fx.push({ type: 'treasure', uid: unit.uid, item, equipped });
   }
   if (unit.side === 'player') runEvents(state, { acted: true });
   checkOutcome(state);
@@ -417,10 +428,13 @@ function phaseHeals(state, side) {
     const terrain = terrainAt(state.map, unit.x, unit.y);
     let share = terrain.heal || 0;
     if (side === 'player' && unit.id !== 'liubei' && living(state).some(other => other.id === 'liubei' && other.side === side && manhattan(other, unit) === 1)) share += 0.1;
-    const amount = Math.min(Math.round(unit.stats.maxHp * share), unit.stats.maxHp - unit.hp);
+    const effect = EQUIPS[unit.equip]?.adjacentHeal;
+    const extra = effect && living(state).some(other => other.side === side && manhattan(other, unit) === 1) ? effect : 0;
+    const amount = Math.min(Math.round(unit.stats.maxHp * share) + extra, unit.stats.maxHp - unit.hp);
     if (amount > 0) {
       unit.hp += amount;
-      state.fx.push({ type: 'heal', uid: unit.uid, amount, source: terrain.heal ? terrainKey(state.map, unit.x, unit.y) : 'benevolence' });
+      const source = extra ? unit.equip : terrain.heal ? terrainKey(state.map, unit.x, unit.y) : 'benevolence';
+      state.fx.push({ type: 'heal', uid: unit.uid, amount, source });
     }
     if (side === 'player' && unit.stats.maxSp) unit.sp = Math.min(unit.stats.maxSp, unit.sp + 2);
   }
@@ -535,7 +549,7 @@ export function battleRank(state) {
 export function rosterAfter(state, roster = {}) {
   const next = { ...roster };
   for (const unit of state.units.filter(other => other.side === 'player' && CLASSES[other.cls].trait !== 'evacuate')) {
-    next[unit.id] = { lv: unit.lv, exp: unit.exp, equip: unit.equip || roster[unit.id]?.equip || null };
+    next[unit.id] = { lv: unit.lv, exp: unit.exp, equip: unit.equip || null };
   }
   return next;
 }

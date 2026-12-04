@@ -1,17 +1,51 @@
+import { useState } from 'react';
 import { CLASSES, TERRAIN, TRAITS } from '../data/classes.js';
 import { SPELLS } from '../data/spells.js';
+import { AWAKENINGS, PROMOTIONS, PROMOTION_LEVELS } from '../data/progression.js';
+import { rangeText } from './common.jsx';
 
 export const KIND = { foot: '步', horse: '騎', bow: '弓', mage: '策', civ: '民' };
 const SHOWN = ['lord', 'infantry', 'cavalry', 'archer', 'sage', 'taoist', 'brute', 'peasant', 'civilian'];
-const TERRAIN_SHOWN = ['plain', 'forest', 'hill', 'mountain', 'village', 'camp', 'ford', 'river', 'bigtree'];
+const TOPICS = ['兵種', '策略', '地形', '養成', '操作'];
+
+function ClassGuide() {
+  const [id, setId] = useState('infantry');
+  const cls = CLASSES[id];
+  const trait = TRAITS[cls.trait];
+  const [min, max] = cls.range;
+  const radius = Math.max(max, 2), size = 2 * radius + 1;
+  return <section>
+    <div className="sb-guide-choices" role="group" aria-label="選擇兵種">{SHOWN.map(key =>
+      <button type="button" key={key} aria-pressed={key === id} onClick={() => setId(key)}>{CLASSES[key].name}</button>)}</div>
+    <article className="sb-class-entry">
+      <div className="sb-class-profile">
+        <div className="sb-range-diagram" role="img" aria-label={max ? `平地攻擊距離 ${rangeText(cls.range)}` : '無法攻擊'} style={{ '--grid-size': size }}>
+          {Array.from({ length: size * size }, (_, i) => {
+            const d = Math.abs(i % size - radius) + Math.abs(Math.floor(i / size) - radius);
+            return <i key={i} className={!d ? 'is-origin' : d >= min && d <= max ? 'is-in-range' : ''}>{!d && KIND[cls.kind]}</i>;
+          })}
+        </div>
+        <div><h4>{cls.name} <small lang="en">{cls.en}</small></h4>
+          <p><b>移動 {cls.mov}　{max ? `射程 ${rangeText(cls.range)}` : '無法攻擊'}</b></p><p>{cls.blurb}</p></div>
+      </div>
+      {trait && <p><strong>{trait.name}</strong>　{trait.text}</p>}
+      {PROMOTIONS[id] && <p><strong>進階</strong>　{PROMOTIONS[id].map((tier, i) => `Lv ${PROMOTION_LEVELS[i]} ${tier.name}`).join(' → ')}</p>}
+      {id === 'sage' && <p><strong>劇情進階</strong>　{AWAKENINGS.map(stage => stage.name).join(' → ')}</p>}
+      {cls.kind !== 'civ' && <p><strong>每級基礎成長</strong>　兵力 +{cls.grow.hp}、攻擊 +{cls.grow.atk}、防禦 +{cls.grow.def}、策略力 +{cls.grow.int}</p>}
+    </article>
+  </section>;
+}
 
 // The rules in one place: class triangle, classes, terrain and controls.
 export default function Help({ onClose }) {
+  const [topic, setTopic] = useState('兵種');
   return <div className="sb-modal" role="dialog" aria-label="兵法要略" onClick={onClose}>
     <div className="sb-sheet sb-help" onClick={event => event.stopPropagation()}>
-      <header><small>兵法要略</small><h3>兵種與地形</h3><button type="button" className="sb-close" onClick={onClose} aria-label="關閉">✕</button></header>
+      <header><h3>兵法要略</h3><button type="button" className="sb-close" onClick={onClose} aria-label="關閉">✕</button></header>
+      <nav className="sb-guide-topics" aria-label="兵法章節">{TOPICS.map(name =>
+        <button type="button" key={name} aria-pressed={name === topic} onClick={() => setTopic(name)}>{name}</button>)}</nav>
 
-      <section className="sb-help-triangle">
+      {topic === '兵種' && <><ClassGuide/><section className="sb-help-triangle">
         <svg viewBox="0 0 240 190" aria-hidden="true">
           <defs><marker id="sbArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b8322a"/></marker></defs>
           <path d="M108 44 52 136M74 152H166M188 136 132 44" stroke="#b8322a" strokeWidth="3.5" fill="none" markerEnd="url(#sbArrow)"/>
@@ -23,48 +57,45 @@ export default function Help({ onClose }) {
           <p>打得過的對象：傷害 ×1.25；被剋：×0.8。攻擊前，預測框會用 ▲▼ 告訴你。</p>
           <p>被攻擊而沒倒下的一方會<b>反擊</b>（七成力道）。弓兵被貼身時無法反擊。</p>
         </div>
-      </section>
+      </section></>}
 
-      <section>
-        <h4>兵種</h4>
-        <div className="sb-help-classes">{SHOWN.map(id => {
-          const cls = CLASSES[id];
-          return <article key={id}>
-            <span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span>
-            <div><b>{cls.name}</b> <small lang="en">{cls.en}</small>
-              <p>{cls.blurb}</p>
-              <small>移動 {cls.mov}・射程 {cls.range[0] === cls.range[1] ? cls.range[0] : `${cls.range[0]}–${cls.range[1]}`}{cls.trait && TRAITS[cls.trait] ? `・${TRAITS[cls.trait].name}：${TRAITS[cls.trait].text}` : ''}</small>
-            </div>
-          </article>;
-        })}</div>
-      </section>
+      {topic === '養成' && <section>
+        <h4>角色養成</h4>
+        <p>武力影響攻擊，統率影響防禦，智力影響策略力。策略力越高，烈火與回春越強，受到的策略傷害也越少。</p>
+        <p>武力相同時，騎兵的攻擊比步兵成長快。統率相同時，步兵的防禦成長更快。兵力成長由兵種決定。</p>
+        <p>能力值 80 時採用兵種圖鑑的基礎成長，100 時多兩成。每 100 經驗升一級，小數會累積到後續等級。點選戰場上的角色，或到營中查看個人成長。</p>
+        <p>一般作戰部隊在 {PROMOTION_LEVELS[0]} 級與 {PROMOTION_LEVELS[1]} 級自動進階，當級獲得兵種加成。進階後每級的攻擊、防禦和策略力成長分別比初階快一成、兩成。百姓與流民保留原兵種。</p>
+        <p>主角由天書引領進階。{AWAKENINGS.map(reward => `${reward.event}後成為${reward.name}，永久增加${reward.gain}點${reward.label}。`).join('')}</p>
+      </section>}
 
-      <section>
+      {topic === '策略' && <section>
         <h4>天書策略</h4>
-        <div className="sb-help-spells">{Object.entries(SPELLS).map(([id, spell]) => <p key={id}><b>{spell.name}</b> <small lang="en">{spell.en}</small>　{spell.text}（天書值 {spell.cost}，Lv {spell.learn} 習得）</p>)}</div>
+        <div className="sb-help-spells">{Object.entries(SPELLS).map(([id, spell]) => <article key={id}><b>{spell.name} <small lang="en">{spell.en}</small></b>
+          <strong>天書 {spell.cost}</strong><p>{spell.target === 'ally' ? '友軍' : '敵軍'} · {rangeText(spell.range)} · Lv {spell.learn} 習得</p><p>{spell.text}</p></article>)}</div>
         <p className="sb-muted">施展前要唸出一個英文單字：選對意思 ×1.0，「全力詠唱」拼出單字 ×1.4，答錯 ×0.5。</p>
-      </section>
+      </section>}
 
-      <section>
+      {topic === '地形' && <section>
         <h4>地形</h4>
         <table className="sb-help-terrain"><thead><tr><th>地形</th><th>步兵移動</th><th>騎兵移動</th><th>防禦</th><th>說明</th></tr></thead>
-          <tbody>{TERRAIN_SHOWN.map(id => {
-            const t = TERRAIN[id];
+          <tbody>{Object.entries(TERRAIN).map(([id, t]) => {
             return <tr key={id}><td><i className={`sb-swatch t-${id}`}/>{t.name}</td><td>{t.cost.foot ?? '✕'}</td><td>{t.cost.horse ?? '✕'}</td><td>{t.def ? `${t.def > 0 ? '+' : ''}${Math.round(t.def * 100)}%` : '—'}</td>
               <td>{[t.heal && `回合開始恢復 ${Math.round(t.heal * 100)}%`, t.high && '弓兵射程 +1', t.fire > 1 && '怕火', id === 'river' && '無法通行'].filter(Boolean).join('・')}</td></tr>;
           })}</tbody></table>
-      </section>
+      </section>}
 
-      <section>
+      {topic === '操作' && <section>
         <h4>操作</h4>
         <ul className="sb-help-list">
-          <li>點我軍單位 → 點藍色格子移動 → 從選單選擇行動。</li>
-          <li>點敵軍單位可以看它的移動與攻擊範圍；「敵軍範圍」會標出所有敵人下回合打得到的地方。</li>
-          <li>移動後還沒行動前，點空白處或按 Esc 可以取消移動。</li>
+          <li>從棋盤或「我軍部隊」選人。點藍格移動，或選「原地行動」。外圈橘色斜紋表示移動後能打到的格子。</li>
+          <li>切換「原地攻擊」或策略名稱能查看實際射程。點棋盤上的目標或從名單選人，查看預測後再確認。</li>
+          <li>點敵軍可查看守備位置與射程。「敵軍範圍」顯示敵軍出動後的潛在威脅。</li>
+          <li>可滑動地圖。點空地查看移動消耗、地形加成與已開啟的敵軍威脅。</li>
+          <li>下達指令前可用「重選位置」退回起點。Esc 可逐步返回。</li>
           <li>「天命」可以悔棋，回到上一個行動之前（次數依難度而定）。</li>
           <li>劉備站在旁邊的友軍，每回合恢復 10% 兵力；村莊與營寨也能療傷。</li>
         </ul>
-      </section>
+      </section>}
     </div>
   </div>;
 }

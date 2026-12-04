@@ -26,7 +26,7 @@ export const MAP_KEYS = {
 };
 
 // `kind` drives the advantage triangle: horse beats foot, foot beats bow,
-// bow beats horse. Mages stand outside it. Stats grow by `grow` per level.
+// bow beats horse. Mages stand outside it. Personal abilities scale class growth.
 export const CLASSES = {
   lord: {
     name: '君主', en: 'Lord', kind: 'foot', move: 'foot', mov: 4, range: [1, 1],
@@ -40,7 +40,7 @@ export const CLASSES = {
   },
   cavalry: {
     name: '騎兵', en: 'Cavalry', kind: 'horse', move: 'horse', mov: 6, range: [1, 1], trait: 'charge',
-    base: { hp: 38, atk: 16, def: 8, int: 4 }, grow: { hp: 4.2, atk: 1.9, def: 1.2, int: 0.4 },
+    base: { hp: 38, atk: 16, def: 8, int: 4 }, grow: { hp: 4.2, atk: 2, def: 1.2, int: 0.4 },
     blurb: '跑得遠、打得重，剋制步兵、怕弓兵。進不了山地，樹林也難走。',
   },
   archer: {

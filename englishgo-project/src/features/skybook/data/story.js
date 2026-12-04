@@ -104,6 +104,7 @@ export const STORY = {
     think('天書最後幾頁，記著六件遺憾。只要一件一件改寫它們……'),
     { seals: true },
     think('這一次，我要讓這個誓言，有不一樣的結局。'),
+    { awakening: true },
   ],
 
   march: [
@@ -143,6 +144,8 @@ export const STORY = {
     H('這是……英文字母？！'),
     N('歪歪扭扭的筆跡，寫著一個單字：FATE。'),
     think('Fate，命運……這個時代，除了我，還有人懂英文？'),
+    N('你把符紙放上天書。兩處墨跡慢慢疊合，書頁映出你在桃園寫下的誓言。'),
+    { awakening: true },
     think('太平要術……難道張角手上，也有一本天書？'),
     N('遠方傳來急報：張角率黃巾主力據守廣宗，官軍久攻不下。'),
     L('liubei', '二位賢弟，{zi}。下一站——廣宗。'),
@@ -153,8 +156,8 @@ export const STORY = {
 // The campaign in order. Battles carry their roster forward.
 export const CAMPAIGN = [
   { type: 'story', id: 'opening' },
-  { type: 'battle', id: 'zhuo' },
-  { type: 'story', id: 'oath' },
+  { type: 'battle', id: 'zhuo', treasure: 'marchMap' },
+  { type: 'story', id: 'oath', treasure: 'peachKnot' },
   { type: 'camp', id: 'camp1' },
   { type: 'story', id: 'march' },
   { type: 'briefing', id: 'daxing' },

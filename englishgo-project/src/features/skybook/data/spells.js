@@ -25,7 +25,10 @@ export const ITEMS = {
 };
 
 export const EQUIPS = {
-  mirror: { name: '護心鏡', en: 'Heart Mirror', text: '一面古舊的銅鏡，貼身佩戴。防禦 +4。', def: 4 },
+  marchMap: { name: '涿郡行軍圖', text: '熟悉鄉間小徑，移動力 +1。', source: '在涿郡擊退雷虎', mov: 1 },
+  peachKnot: { name: '桃園同心結', text: '我方回合開始時，若身旁有友軍，恢復 6 點兵力。', source: '在桃園立下誓言', adjacentHeal: 6 },
+  notes: { name: '軍師筆札', text: '策略力 +4，增強烈火、回春及抵禦策略的能力。', source: '在營中答對張飛的三道考題', int: 4 },
+  mirror: { name: '護心鏡', en: 'Heart Mirror', text: '一面古舊的銅鏡，貼身佩戴。防禦 +4。', source: '在大興山西側古樹下結束行動', def: 4 },
 };
 
 export const learnedSpells = lv => Object.entries(SPELLS).filter(([, spell]) => spell.learn <= lv).map(([id]) => id);

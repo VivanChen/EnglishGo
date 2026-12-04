@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { makeSeed } from '../../doodle-brawl/engine/rng.js';
 import { ADVANTAGE, CLASSES, TRAITS } from '../data/classes.js';
-import { EQUIPS, ITEMS, SPELLS, learnedSpells } from '../data/spells.js';
-import { isAwake, threatMap } from '../engine/ai.js';
+import { career } from '../data/progression.js';
+import { EQUIPS, ITEMS, SPELLS, SPELL_POWER, learnedSpells } from '../data/spells.js';
+import { enemyMoveRange, isAwake, threatMap } from '../engine/ai.js';
 import {
   attackUnit, canAct, canEvacuate, cancelMove, castSpell, duelEntry, duelFor, endPlayerPhase, enemyStep, evacuateUnit,
   itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, useItem, waitUnit,
 } from '../engine/battle.js';
 import { LEVEL_EXP, canCast, effective, inRange, previewAttack, spellAmount } from '../engine/combat.js';
-import { key, living, manhattan, terrainAt, tilesWithin, unitAt } from '../engine/grid.js';
+import { key, living, terrainAt, tilesWithin, unitAt } from '../engine/grid.js';
 import { play } from '../sound.js';
 import Duel from './Duel.jsx';
 import Help, { KIND } from './Help.jsx';
 import WordPrompt from './WordPrompt.jsx';
-import { IMG, Portrait, SPEED_LABEL, fill, portraitOf, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
+import { MapLegend, RangePicker, TroopArt, TroopList } from './BattleOrders.jsx';
+import { IMG, Portrait, SPEED_LABEL, UnitAbilities, fill, portraitOf, rangeText, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
 
 const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'bigtree']);
 const KIND_NAME = { foot: '步兵', horse: '騎兵', bow: '弓兵' };
@@ -33,7 +35,7 @@ function strikeArea(state, unit, reach) {
   return area;
 }
 
-const foesInRange = (state, unit) => living(state).filter(other => other.side !== unit.side && CLASSES[other.cls].kind !== 'civ' && inRange(state, unit, other));
+const foesInRange = (state, unit) => living(state).filter(other => other.side !== unit.side && inRange(state, unit, other));
 
 export default function Battle({ initial, profile, pool, settings, onSetting, speak, onSuspend, onEnd, onQuit }) {
   const scenario = scenarioOf(initial);
@@ -43,10 +45,12 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const [busy, setBusy] = useState(true);
   const [sel, setSel] = useState(null);
   const [mode, setMode] = useState('idle');
+  const [rangeView, setRangeView] = useState('move');
   const [sub, setSub] = useState(null);
   const [spellId, setSpellId] = useState(null);
   const [aim, setAim] = useState(null);
   const [hover, setHover] = useState(null);
+  const [terrainSpot, setTerrainSpot] = useState(null);
   const [history, setHistory] = useState([]);
   const [showThreat, setShowThreat] = useState(false);
   const [dialog, setDialog] = useState(null);
@@ -62,8 +66,10 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const [tile, setTile] = useState(56);
   const scroller = useRef(null);
   const board = useRef(null);
+  const sidebar = useRef(null);
   const beforeMove = useRef(null);
   const started = useRef(false);
+  const cameraReady = useRef(false);
   const log = useRef({ levelups: [], words: [] });
   const holder = useRef({ rng: makeSeed() });
   const recent = useRef([]);
@@ -75,6 +81,10 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const units = shown || state.units;
   const selected = sel ? byUid(state, sel) : null;
   const modal = Boolean(dialog || tip || prompt || duel || panel || levelup);
+  const planning = mode === 'select' || mode === 'inspect';
+  useLayoutEffect(() => {
+    if (sidebar.current) sidebar.current.scrollTop = 0;
+  }, [sel, mode, sub, aim, terrainSpot]);
 
   // ─── Board size ──────────────────────────────────────────────────────────
   useLayoutEffect(() => {
@@ -93,14 +103,23 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 
   const focus = useCallback(unit => {
     const el = scroller.current;
-    if (!el || !unit) return;
-    const cx = (unit.x + 0.5) * tile, cy = (unit.y + 0.5) * tile;
-    const { scrollLeft, scrollTop, clientWidth, clientHeight } = el;
+    if (!el || !board.current || !unit) return;
+    const mapBox = board.current.getBoundingClientRect(), viewBox = el.getBoundingClientRect();
+    const cx = mapBox.left - viewBox.left + (unit.x + 0.5) * tile;
+    const cy = mapBox.top - viewBox.top + (unit.y + 0.5) * tile;
+    const { clientWidth, clientHeight } = el;
     const margin = tile * 1.5;
-    if (cx < scrollLeft + margin || cx > scrollLeft + clientWidth - margin || cy < scrollTop + margin || cy > scrollTop + clientHeight - margin) {
-      el.scrollTo?.({ left: cx - clientWidth / 2, top: cy - clientHeight / 2, behavior: 'smooth' });
+    if (cx < margin || cx > clientWidth - margin || cy < margin || cy > clientHeight - margin) {
+      el.scrollTo?.({ left: el.scrollLeft + cx - clientWidth / 2, top: el.scrollTop + cy - clientHeight / 2, behavior: 'instant' });
     }
   }, [tile]);
+
+  useEffect(() => {
+    if (busy || cameraReady.current || state.phase !== 'player') return;
+    const ready = living(state).filter(unit => unit.side === 'player' && !unit.acted);
+    focus(ready.find(unit => unit.id === 'liubei') || ready[0]);
+    cameraReady.current = true;
+  }, [busy, focus, state]);
 
   // ─── Pop-ups the animation waits on ─────────────────────────────────────
   const say = useCallback(lines => new Promise(resolve => setDialog({ lines, resolve })), []);
@@ -198,7 +217,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           if (!unit) break;
           log.current.levelups.push({ uid: unit.uid, id: unit.id, lv: fx.lv, gains: fx.gains, learned: fx.learned });
           play('levelup');
-          await new Promise(resolve => setLevelup({ unit: { ...unit, lv: fx.lv }, gains: fx.gains, learned: fx.learned, resolve }));
+          await new Promise(resolve => setLevelup({ unit: { ...unit, lv: fx.lv }, gains: fx.gains, learned: fx.learned, promotion: fx.promotion, resolve }));
           break;
         case 'retreat':
           if (!unit) break;
@@ -251,7 +270,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           play('treasure');
           if (unit) burst(unit.x, unit.y, 'treasure');
           const equip = EQUIPS[fx.item], item = ITEMS[fx.item];
-          await showTip(`${unit ? unitName(unit, profile) : ''}找到了「${(equip || item)?.name || fx.item}」！${equip ? `已裝備：${equip.text}` : item?.text || ''}`, 'treasure');
+          const detail = equip ? (fx.equipped ? `已裝備。${equip.text}` : '寶物庫已有這件寶物。') : item?.text || '';
+          await showTip(`${unit ? unitName(unit, profile) : ''}找到了「${(equip || item)?.name || fx.item}」！${detail}`, 'treasure');
           break;
         }
         default:
@@ -297,7 +317,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   }, [busy, panel, state, run, speed]);
 
   // ─── Selection and actions ──────────────────────────────────────────────
-  const clear = () => { setSel(null); setMode('idle'); setSub(null); setAim(null); setSpellId(null); beforeMove.current = null; };
+  const clear = () => { setSel(null); setMode('idle'); setRangeView('move'); setSub(null); setAim(null); setSpellId(null); setTerrainSpot(null); beforeMove.current = null; };
 
   const commit = async (next, record = true) => {
     if (next === stateRef.current) { play('cancel'); return; }
@@ -311,8 +331,11 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 
   const select = unit => {
     play('select');
+    focus(unit);
+    setTerrainSpot(null);
     setSel(unit.uid);
-    setMode('select');
+    setMode(canAct(state, unit) ? 'select' : 'inspect');
+    setRangeView('move');
     setSub(null);
     setAim(null);
   };
@@ -334,7 +357,9 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     stateRef.current = next;
     setState(next);
     beforeMove.current = null;
+    focus(byUid(next, selected.uid));
     setMode('select');
+    setRangeView('move');
     setSub(null);
     setAim(null);
     play('cancel');
@@ -342,7 +367,10 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 
   const back = () => {
     if (busy || modal) return;
-    if (mode === 'attack' || mode === 'spell' || mode === 'item' || mode === 'recruit') { setMode('menu'); setSub(null); setAim(null); setSpellId(null); play('cancel'); return; }
+    if (mode === 'attack' || mode === 'spell' || mode === 'item' || mode === 'recruit') {
+      if (aim) { setAim(null); return; }
+      setMode(beforeMove.current ? 'menu' : 'select'); setSub(null); setAim(null); setSpellId(null); play('cancel'); return;
+    }
     if (mode === 'menu') { if (sub) { setSub(null); return; } undoMove(); return; }
     if (sel) { play('cancel'); clear(); }
   };
@@ -356,29 +384,39 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   // Ranges for whatever is selected.
   const reach = useMemo(() => {
     if (!selected || shown) return null;
-    if (mode === 'select' || mode === 'inspect') return moveRange(state, selected);
+    if (planning && rangeView === 'move') return selected.side === 'enemy' ? enemyMoveRange(state, selected) : moveRange(state, selected);
     return null;
-  }, [selected, mode, state, shown]);
+  }, [selected, planning, rangeView, state, shown]);
   const area = useMemo(() => (reach && selected ? strikeArea(state, selected, reach) : null), [reach, selected, state]);
   const threat = useMemo(() => (showThreat && !shown ? threatMap(state) : null), [showThreat, state, shown]);
 
+  const rangeSpell = planning ? (SPELLS[rangeView] ? rangeView : null) : spellId;
+  const menuAttack = mode === 'menu' && !sub && selected && CLASSES[selected.cls].range[1] > 0;
+  const rangeAction = planning ? (rangeSpell ? 'spell' : rangeView) : menuAttack ? 'attack' : mode;
+  const friendly = rangeSpell ? SPELLS[rangeSpell].target === 'ally' : mode === 'item';
   const targets = useMemo(() => {
-    if (!selected || mode === 'select' || mode === 'idle' || mode === 'inspect') return [];
-    if (mode === 'attack') return foesInRange(state, selected);
-    if (mode === 'spell' && spellId) return spellTargets(state, selected, spellId).filter(other => spellId !== 'fire' || CLASSES[other.cls].kind !== 'civ');
-    if (mode === 'item' && sub) return itemTargets(state, selected, sub);
-    if (mode === 'recruit') return recruitTargets(state, selected);
+    if (!selected) return [];
+    if (rangeAction === 'attack') return foesInRange(state, selected);
+    if (rangeAction === 'spell' && rangeSpell) return spellTargets(state, selected, rangeSpell);
+    if (rangeAction === 'item' && sub) return itemTargets(state, selected, sub);
+    if (rangeAction === 'recruit') return recruitTargets(state, selected);
     return [];
-  }, [selected, mode, spellId, sub, state]);
+  }, [selected, rangeAction, rangeSpell, sub, state]);
   const targetTiles = useMemo(() => {
     if (!selected) return null;
-    if (mode === 'attack') return tilesWithin(state.map, selected.x, selected.y, ...effective(state, selected).range);
-    if (mode === 'spell' && spellId) return tilesWithin(state.map, selected.x, selected.y, ...SPELLS[spellId].range);
+    if (rangeAction === 'attack') return tilesWithin(state.map, selected.x, selected.y, ...effective(state, selected).range);
+    if (rangeAction === 'spell' && rangeSpell) return tilesWithin(state.map, selected.x, selected.y, ...SPELLS[rangeSpell].range);
+    if (mode === 'item' && sub) return tilesWithin(state.map, selected.x, selected.y, ...ITEMS[sub].range);
+    if (mode === 'recruit') return tilesWithin(state.map, selected.x, selected.y, 1, 1);
     return null;
-  }, [selected, mode, spellId, state]);
+  }, [selected, mode, rangeAction, rangeSpell, sub, state]);
 
-  const hoverUnit = hover ? unitAt(state, hover.x, hover.y) : null;
   const aimUnit = aim ? byUid(state, aim) : null;
+  const chooseTarget = (action, spell, target = null) => {
+    setRangeView(spell || action);
+    setSpellId(spell); setMode(action); setSub(null); setAim(target?.uid || null);
+    play('select');
+  };
 
   const attack = target => commit(attackUnit(stateRef.current, selected.uid, target.uid));
   const startDuel = async target => {
@@ -392,11 +430,10 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const castOn = target => setPrompt({ spellId, caster: selected, target });
   const actOn = (target, pointer) => {
     if (!targets.some(other => other.uid === target.uid)) return false;
+    if (mode === 'attack' || mode === 'spell') { setAim(target.uid); play('select'); return true; }
     const confirm = aim === target.uid || pointer === 'mouse';
     if (!confirm) { setAim(target.uid); play('select'); return true; }
-    if (mode === 'attack') attack(target);
-    else if (mode === 'spell') castOn(target);
-    else if (mode === 'item') commit(useItem(stateRef.current, selected.uid, sub, target.uid));
+    if (mode === 'item') commit(useItem(stateRef.current, selected.uid, sub, target.uid));
     else if (mode === 'recruit') commit(recruitUnit(stateRef.current, selected.uid, target.uid));
     return true;
   };
@@ -404,10 +441,19 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const onTile = (x, y, pointer) => {
     if (busy || modal || state.phase !== 'player' || state.outcome) return;
     const unit = unitAt(state, x, y);
-    if (mode === 'menu') { undoMove(); return; }
+    if (mode === 'menu') {
+      if (menuAttack && unit && targets.some(target => target.uid === unit.uid)) chooseTarget('attack', null, unit);
+      return;
+    }
+    if (mode === 'select' && rangeView !== 'move') {
+      if (unit && targets.some(target => target.uid === unit.uid) && (!rangeSpell || canCast(selected, rangeSpell))) {
+        chooseTarget(rangeAction, rangeSpell, unit);
+      }
+      return;
+    }
     if (mode === 'attack' || mode === 'spell' || mode === 'item' || mode === 'recruit') {
       if (unit && actOn(unit, pointer)) return;
-      setMode('menu'); setSub(null); setAim(null); setSpellId(null); play('cancel');
+      setAim(null);
       return;
     }
     if (mode === 'select' && selected) {
@@ -416,11 +462,11 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       if (node && (!node.blocked || (x === selected.x && y === selected.y))) { doMove(selected, x, y); return; }
     }
     if (unit) {
-      if (unit.side === 'player' && canAct(state, unit)) select(unit);
-      else { play('select'); setSel(unit.uid); setMode('inspect'); setSub(null); setAim(null); }
+      select(unit);
       return;
     }
     clear();
+    setTerrainSpot({ x, y });
   };
 
   const tileAt = event => {
@@ -437,10 +483,6 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     if (event.pointerType !== 'mouse') return;
     const spot = tileAt(event);
     if (spot?.x !== hover?.x || spot?.y !== hover?.y) setHover(spot);
-    // Pointing at a target locks the forecast on it, so the mouse can travel
-    // to the forecast's buttons without losing it.
-    const unit = spot && unitAt(state, spot.x, spot.y);
-    if (unit && unit.uid !== aim && targets.some(other => other.uid === unit.uid)) setAim(unit.uid);
   };
 
   // ─── Turn controls ──────────────────────────────────────────────────────
@@ -450,7 +492,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     if (!force && idle.length) { setPanel('confirm-end'); return; }
     setPanel(null);
     // A unit left standing mid-move goes back where it started.
-    const base = mode === 'menu' && selected ? cancelMove(stateRef.current, selected.uid) : stateRef.current;
+    const base = beforeMove.current || stateRef.current;
     clear();
     stateRef.current = base;
     await run(endPlayerPhase(base));
@@ -476,7 +518,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     const cls = CLASSES[selected.cls];
     const list = [];
     if (cls.range[1] > 0) list.push({ id: 'attack', label: '攻擊', disabled: !foesInRange(state, selected).length });
-    if (selected.trait === 'skybook') list.push({ id: 'book', label: '天書', disabled: !learnedSpells(selected.lv).some(id => canCast(selected, id) && spellTargets(state, selected, id).length) });
+    if (selected.trait === 'skybook') list.push({ id: 'book', label: '天書策略' });
     if (cls.kind !== 'civ' && Object.values(state.items).some(count => count > 0)) list.push({ id: 'item', label: '道具' });
     if (recruitTargets(state, selected).length) list.push({ id: 'recruit', label: '招降', hot: true });
     if (canEvacuate(state, selected)) list.push({ id: 'evac', label: '撤離', hot: true });
@@ -499,7 +541,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const civiliansLeft = living(state).some(unit => CLASSES[unit.cls].kind === 'civ');
   const ambushPending = state.marks?.ambush && !state.fired.includes('ambush') && scenario.ambush;
   const showTreasure = state.marks?.treasure && state.treasure && !state.treasure.found;
-  const info = (mode === 'idle' || mode === 'inspect' || mode === 'select') && hoverUnit ? hoverUnit : aimUnit || selected;
+  const rangeLabel = rangeSpell ? SPELLS[rangeSpell].name + '範圍' : mode === 'item' ? '道具範圍' : mode === 'recruit' ? '招降範圍' : '原地攻擊範圍';
   const goals = scenario.bonus || [];
   const undoLabel = state.undo === Infinity ? '∞' : state.undo;
 
@@ -517,6 +559,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     </header>
 
     <div className="sb-field">
+      <div className="sb-map-pane">
       <div className="sb-scroller" ref={scroller}>
         <div className="sb-board" ref={board} style={{ width: state.map.w * tile, height: state.map.h * tile }}
           onPointerUp={onBoardUp} onPointerMove={onBoardMove} onPointerLeave={() => setHover(null)} onContextMenu={event => event.preventDefault()}>
@@ -530,9 +573,9 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           {threat && [...threat.entries()].map(([spot, count]) => { const [x, y] = spot.split(',').map(Number); return <div key={`h${spot}`} className="sb-ov is-threat" style={tileStyle(x, y, { '--n': Math.min(count, 4) })}/>; })}
           {reach && [...reach.values()].filter(node => !node.blocked || (node.x === selected.x && node.y === selected.y)).map(node => <div key={`m${node.x},${node.y}`} className={`sb-ov ${selected.side === 'player' && mode === 'select' ? 'is-move' : 'is-scan'}`} style={tileStyle(node.x, node.y)}/>)}
           {area && [...area].map(spot => { const [x, y] = spot.split(',').map(Number); return <div key={`r${spot}`} className="sb-ov is-reach" style={tileStyle(x, y)}/>; })}
-          {targetTiles && targetTiles.map(spot => <div key={`g${spot.x},${spot.y}`} className={`sb-ov ${mode === 'spell' && SPELLS[spellId]?.target === 'ally' ? 'is-aid' : 'is-aim'}`} style={tileStyle(spot.x, spot.y)}/>)}
-          {targets.map(target => <div key={`k${target.uid}`} className={`sb-ov is-target ${aimUnit?.uid === target.uid ? 'is-locked' : ''}`} style={tileStyle(target.x, target.y)}/>)}
-          {hover && <div className="sb-ov is-cursor" style={tileStyle(hover.x, hover.y)}/>}
+          {targetTiles && targetTiles.map(spot => <div key={`g${spot.x},${spot.y}`} className={`sb-ov ${friendly ? 'is-aid' : 'is-aim'}`} style={tileStyle(spot.x, spot.y)}/>)}
+          {targets.map(target => <div key={`k${target.uid}`} className={`sb-ov is-target ${target.side === 'player' ? 'is-ally' : 'is-foe'} ${aimUnit?.uid === target.uid ? 'is-locked' : ''}`} style={tileStyle(target.x, target.y)}/>)}
+          {(terrainSpot || hover) && <div className="sb-ov is-cursor" style={tileStyle((terrainSpot || hover).x, (terrainSpot || hover).y)}/>}
 
           {units.filter(unit => !unit.out && !unit.hidden).map(unit => {
             const m = motion[unit.uid] || {};
@@ -555,23 +598,34 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           {effects.map(effect => <div key={effect.id} className={`sb-burst is-${effect.kind}`} style={tileStyle(effect.x, effect.y, { zIndex: 400 })}/>)}
           {floats.map(item => <div key={item.id} className={`sb-float is-${item.kind}`} style={tileStyle(item.x, item.y, { zIndex: 450 })}>{item.text}</div>)}
 
-          {mode === 'menu' && selected && !busy && !modal && <ActionMenu unit={selected} state={state} menu={menu} sub={sub} tile={tile} onPick={pickAction}
-            onSpell={id => { play('pick'); setSpellId(id); setSub(null); setMode('spell'); setAim(null); }}
-            onItem={id => { play('pick'); setSub(id); setMode('item'); setAim(null); }}
-            onCancel={undoMove}/>}
         </div>
       </div>
-
-      {aimUnit && selected && (mode === 'attack' || mode === 'spell') && !busy && !modal && <Forecast
-        state={state} unit={selected} target={aimUnit} mode={mode} spellId={spellId} profile={profile} low={aimUnit.y < state.map.h / 2}
-        onAttack={() => attack(aimUnit)} onDuel={() => startDuel(aimUnit)} onCast={() => castOn(aimUnit)} onCancel={() => setAim(null)}/>}
-
-      <aside className="sb-side">
-        {info ? <UnitCard unit={byUid(state, info.uid) || info} state={state} profile={profile}/> : <TerrainCard state={state} spot={hover}/>}
-        {mode === 'select' && <p className="sb-hint">點藍色格子移動；點自己原地行動。</p>}
-        {mode === 'attack' && <p className="sb-hint">點紅框裡的敵人{aimUnit ? '，再點一次確認攻擊' : ''}。</p>}
-        {mode === 'spell' && <p className="sb-hint">選擇「{SPELLS[spellId]?.name}」的目標。</p>}
-        {mode === 'recruit' && <p className="sb-hint">點旁邊的流民，勸他們放下鋤頭。</p>}
+      <MapLegend move={Boolean(reach)} inspect={mode === 'inspect'} attack={Boolean(area?.size)}
+        target={targetTiles && rangeLabel} friendly={friendly} enemy={selected?.side === 'enemy'} hasTargets={targets.length > 0} threat={Boolean(threat)}/>
+      </div>
+      <aside className="sb-side" ref={sidebar} aria-label="部隊與指令">
+        {selected ? <UnitCard key={selected.uid} unit={selected} state={state} profile={profile} onBack={planning && !busy ? clear : null}>
+          {planning && !busy && !modal && <RangePicker unit={selected} view={rangeView} onView={setRangeView}
+            reach={effective(state, selected).range} targets={targets} actionable={mode === 'select'}
+            onStand={() => doMove(selected, selected.x, selected.y)} onTarget={() => chooseTarget(rangeAction, rangeSpell)}/>}
+          {mode === 'menu' && !busy && !modal && <ActionMenu unit={selected} state={state} menu={menu} sub={sub} onPick={pickAction}
+            onSpell={id => chooseTarget('spell', id)} onItem={id => { setSub(id); setMode('item'); setAim(null); }} onCancel={back}/>}
+          {['attack', 'spell', 'item', 'recruit'].includes(mode) && !busy && !modal && (
+            aimUnit && (mode === 'attack' || mode === 'spell') ? <Forecast state={state} unit={selected} target={aimUnit} mode={mode} spellId={spellId} profile={profile}
+              onAttack={() => attack(aimUnit)} onDuel={() => startDuel(aimUnit)} onCast={() => castOn(aimUnit)} onCancel={() => setAim(null)}/> :
+            <section className="sb-orders"><header><h4>{rangeSpell ? SPELLS[rangeSpell].name : mode === 'item' ? ITEMS[sub].name : mode === 'recruit' ? '招降' : '攻擊'} · 選擇目標</h4>
+              <button type="button" className="sb-order-back" onClick={back}>返回</button></header>
+              {rangeSpell && <p className="sb-card-line">{SPELLS[rangeSpell].text} 天書 {SPELLS[rangeSpell].cost} · {rangeText(SPELLS[rangeSpell].range)}</p>}
+              {!targets.length && <p className="sb-card-line">範圍內沒有目標。</p>}
+              <div className="sb-target-list">{targets.map(target => <button type="button" key={target.uid} onClick={() => { focus(target); actOn(target, 'mouse'); }}>
+                <b>{unitName(target, profile)}</b><small>兵力 {target.hp}/{target.stats.maxHp}</small>
+              </button>)}</div></section>)}
+        </UnitCard> : <>
+          {terrainSpot && <TerrainCard state={state} spot={terrainSpot} threat={threat} onClose={() => setTerrainSpot(null)}/>}
+          <TroopList units={living(state).filter(unit => unit.side === 'player')} profile={profile} onSelect={select}
+            busy={busy || modal || state.phase !== 'player'}/>
+          {!terrainSpot && hover && <TerrainCard state={state} spot={hover} threat={threat}/>}
+        </>}
         {state.phase === 'enemy' && <p className="sb-hint is-enemy">敵軍行動中……</p>}
       </aside>
     </div>
@@ -611,7 +665,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       <div className="sb-setting"><span>音效</span><div className="sb-seg">{[true, false].map(value => <button type="button" key={String(value)} className={settings.sfx === value ? 'is-on' : ''} onClick={() => onSetting('sfx', value)}>{value ? '開' : '關'}</button>)}</div></div>
       <div className="sb-setting"><span>答題後唸出單字</span><div className="sb-seg">{[true, false].map(value => <button type="button" key={String(value)} className={(settings.voice !== false) === value ? 'is-on' : ''} onClick={() => onSetting('voice', value)}>{value ? '開' : '關'}</button>)}</div></div>
       <div className="sb-col">
-        <button type="button" className="sb-btn" onClick={() => setPanel('help')}>兵法要略（兵種・地形）</button>
+        <button type="button" className="sb-btn" onClick={() => setPanel('help')}>兵法要略</button>
         <button type="button" className="sb-btn" onClick={() => setPanel(null)}>回到戰場</button>
         <button type="button" className="sb-btn is-ghost" onClick={onQuit}>暫離戰場（進度會保留）</button>
       </div>
@@ -621,53 +675,57 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 
 // ─── Pieces ──────────────────────────────────────────────────────────────────
 
-function ActionMenu({ unit, state, menu, sub, tile, onPick, onSpell, onItem, onCancel }) {
-  const right = unit.x < state.map.w - 3;
-  const style = { left: right ? (unit.x + 1) * tile + 6 : undefined, right: right ? undefined : (state.map.w - unit.x) * tile + 6, top: Math.max(4, Math.min(unit.y * tile - tile * 0.4, state.map.h * tile - 260)) };
-  const box = useRef(null);
-  // On a phone the map scrolls sideways, so the menu (or its submenu) can open past the edge.
-  useEffect(() => {
-    const shown = box.current?.querySelector('.sb-submenu') || box.current;
-    shown?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-  }, [sub]);
-  return <div className="sb-menu" ref={box} style={style} onPointerUp={event => event.stopPropagation()}>
-    {menu.map(entry => <button type="button" key={entry.id} className={`${entry.hot ? 'is-hot' : ''} ${sub === entry.id ? 'is-open' : ''}`} disabled={entry.disabled} onClick={() => onPick(entry.id)}>{entry.label}</button>)}
-    <button type="button" className="is-cancel" onClick={onCancel}>取消</button>
-    {sub === 'book' && <div className="sb-submenu">{learnedSpells(unit.lv).map(id => {
-      const spell = SPELLS[id];
-      const ok = canCast(unit, id) && spellTargets(state, unit, id).length > 0;
-      return <button type="button" key={id} disabled={!ok} onClick={() => onSpell(id)}><b>{spell.name}</b><small lang="en">{spell.en}</small><em>{spell.cost}</em></button>;
-    })}<p>天書值 {unit.sp}/{unit.stats.maxSp}</p></div>}
-    {sub === 'item' && <div className="sb-submenu">{Object.entries(ITEMS).map(([id, item]) => {
-      const count = state.items[id] || 0;
-      return <button type="button" key={id} disabled={!count || !itemTargets(state, unit, id).length} onClick={() => onItem(id)}><b>{item.name}</b><small>{item.text}</small><em>×{count}</em></button>;
+function ActionMenu({ unit, state, menu, sub, onPick, onSpell, onItem, onCancel }) {
+  return <section className="sb-orders">
+    <header><h4>{sub === 'book' ? '天書策略' : sub === 'item' ? '隨軍道具' : '行動指令'}</h4>
+      <button type="button" onClick={onCancel} className="sb-order-back">{sub ? '返回指令' : '重選位置'}</button></header>
+    {!sub && <div className="sb-action-grid">{menu.map(entry => <button type="button" key={entry.id} disabled={entry.disabled}
+      onClick={() => onPick(entry.id)} className={entry.hot ? 'is-hot' : ''}>
+      {entry.label}{entry.disabled && <small>射程內無敵軍</small>}</button>)}</div>}
+    {sub === 'book' && <div className="sb-order-list">{learnedSpells(unit.lv).map(id => {
+      const spell = SPELLS[id], count = spellTargets(state, unit, id).length;
+      const costOk = canCast(unit, id);
+      return <button type="button" key={id} onClick={() => onSpell(id)}>
+        <b>{spell.name}</b><em>天書 {spell.cost}</em>
+        <small>{spell.target === 'ally' ? '友軍' : '敵軍'} · {rangeText(spell.range)} · {!costOk ? '天書值不足' : count ? `${count} 個目標` : '範圍內沒有目標'}</small>
+      </button>;
     })}</div>}
-  </div>;
+    {sub === 'item' && <div className="sb-order-list">{Object.entries(ITEMS).map(([id, item]) => {
+      const count = state.items[id] || 0;
+      return <button type="button" key={id} disabled={!count || !itemTargets(state, unit, id).length} onClick={() => onItem(id)}>
+        <b>{item.name}</b><em>×{count}</em><small>{item.text}</small></button>;
+    })}</div>}
+  </section>;
 }
 
-function Forecast({ state, unit, target, mode, spellId, profile, low, onAttack, onDuel, onCast, onCancel }) {
+function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDuel, onCast, onCancel }) {
   if (mode === 'spell') {
     const spell = SPELLS[spellId];
-    const normal = spellAmount(state, unit, spellId, target, 1), full = spellAmount(state, unit, spellId, target, 1.4);
-    const text = spellId === 'fire' ? `約 ${normal} 傷害（全力 ${full}）${full >= target.hp ? '・全力可擊退！' : ''}`
-      : spellId === 'heal' ? `恢復約 ${Math.min(normal, target.stats.maxHp - target.hp)} 兵力（全力 ${Math.min(full, target.stats.maxHp - target.hp)}）`
-        : `攻擊 +${Math.round(normal * 100)}%（全力 +${Math.round(full * 100)}%），持續兩回合`;
-    return <div className={`sb-forecast ${low ? 'is-low' : ''}`} onPointerUp={event => event.stopPropagation()}>
+    const enoughSp = canCast(unit, spellId);
+    const value = power => {
+      const amount = spellAmount(state, unit, spellId, target, power);
+      if (spellId === 'rally') return `+${Math.round(amount * 100)}%`;
+      if (spellId === 'heal') return `+${Math.min(amount, target.stats.maxHp - target.hp)}`;
+      return `−${Math.min(amount, target.hp)}`;
+    };
+    return <section className="sb-forecast" aria-label="策略預測">
       <div className="sb-fc-head"><b>{spell.name}</b><span>→ {unitName(target, profile)}</span></div>
-      <p>{text}</p>
-      <div className="sb-row"><button type="button" className="sb-btn is-small" onClick={onCancel}>換目標</button><button type="button" className="sb-btn is-small is-primary" onClick={onCast}>翻開天書</button></div>
-    </div>;
+      <p>{spellId === 'rally' ? '兩回合內攻擊加成' : '目標兵力變化'} · {enoughSp ? `天書值 ${unit.sp} → ${unit.sp - spell.cost}` : `天書值 ${unit.sp}，需要 ${spell.cost}`}</p>
+      <dl className="sb-cast-values">{[['答錯', SPELL_POWER.weak], ['選對', SPELL_POWER.normal], ['拼對', SPELL_POWER.full]].map(([label, power]) =>
+        <div key={label}><dt>{label}</dt><dd>{value(power)}</dd></div>)}</dl>
+      <div className="sb-row"><button type="button" className="sb-btn is-small" onClick={onCancel}>換目標</button><button type="button" className="sb-btn is-small is-primary" onClick={onCast} disabled={!enoughSp}>{enoughSp ? '翻開天書' : '天書值不足'}</button></div>
+    </section>;
   }
   const preview = previewAttack(state, unit, target);
   const entry = duelEntry(state, unit, target);
   const open = entry && duelFor(state, unit, target);
   const adv = preview.adv > 1 ? 'up' : preview.adv < 1 ? 'down' : '';
   const tEffect = effective(state, target);
-  return <div className={`sb-forecast ${low ? 'is-low' : ''}`} onPointerUp={event => event.stopPropagation()}>
+  return <section className="sb-forecast" aria-label="攻擊預測">
     <div className="sb-fc-vs">
-      <div><Portrait id={portraitOf(unit, profile)}/><b>{unitName(unit, profile)}</b></div>
+      <div><TroopArt unit={unit} profile={profile}/><b>{unitName(unit, profile)}</b></div>
       <span>VS</span>
-      <div><Portrait id={portraitOf(target, profile)} mirrored/><b>{unitName(target, profile)}</b></div>
+      <div><TroopArt unit={target} profile={profile}/><b>{unitName(target, profile)}</b></div>
     </div>
     <p className="sb-fc-dmg">傷害 <b>{preview.min}–{preview.max}</b>{preview.sure ? <em className="is-kill">必定擊退</em> : preview.kill ? <em className="is-kill">可能擊退</em> : <em>敵兵力 {target.hp}</em>}</p>
     <p className="sb-fc-meta">
@@ -682,10 +740,10 @@ function Forecast({ state, unit, target, mode, spellId, profile, low, onAttack, 
       {open && <button type="button" className="sb-btn is-small is-duel" onClick={onDuel}>單挑！</button>}
       <button type="button" className="sb-btn is-small is-primary" onClick={onAttack}>攻擊</button>
     </div>
-  </div>;
+  </section>;
 }
 
-function UnitCard({ unit, state, profile }) {
+function UnitCard({ unit, state, profile, onBack, children }) {
   const cls = CLASSES[unit.cls];
   const e = effective(state, unit);
   const trait = unit.trait && TRAITS[unit.trait];
@@ -694,36 +752,43 @@ function UnitCard({ unit, state, profile }) {
   const asleep = unit.side === 'enemy' && !isAwake(state, unit) && cls.trait !== 'surrender';
   return <div className={`sb-card side-${unit.side}`}>
     <div className="sb-card-head">
-      <Portrait id={portraitOf(unit, profile)} mirrored={unit.side === 'enemy'}/>
+      <TroopArt unit={unit} profile={profile}/>
       <div>
         <b>{unitName(unit, profile)}</b>
-        <small>{unit.title && unit.title !== cls.name ? `${fill(unit.title, profile)} ・ ` : ''}<span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {cls.name}</small>
-        <small>Lv {unit.lv}{unit.side === 'player' && cls.kind !== 'civ' ? `　EXP ${unit.exp}/${LEVEL_EXP}` : ''}{asleep ? '　・守備中' : ''}</small>
+        <small>{unit.title && unit.title !== cls.name ? `${fill(unit.title, profile)} ・ ` : ''}<span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {career(unit.cls, unit.lv, unit.heroStage).name}</small>
+        <small>Lv {unit.lv} · {unit.side === 'player' ? (unit.acted ? '已行動' : '我軍') : (asleep ? '敵軍・守備中' : '敵軍')}{unit.side === 'player' && cls.kind !== 'civ' ? `　EXP ${unit.exp}/${LEVEL_EXP}` : ''}</small>
       </div>
+      {onBack && <button type="button" className="sb-order-back" onClick={onBack}>部隊一覽</button>}
     </div>
     <div className="sb-bar is-hp"><span>兵力</span><i><em style={{ width: `${(unit.hp / unit.stats.maxHp) * 100}%` }}/></i><b>{unit.hp}/{unit.stats.maxHp}</b></div>
     {unit.stats.maxSp > 0 && <div className="sb-bar is-sp"><span>天書</span><i><em style={{ width: `${(unit.sp / unit.stats.maxSp) * 100}%` }}/></i><b>{unit.sp}/{unit.stats.maxSp}</b></div>}
+    {children}
+    {beats && <p className="sb-card-line">剋制 <b>{KIND_NAME[beats]}</b>・受制於 <b>{KIND_NAME[fears]}</b></p>}
+    {cls.kind === 'bow' && e.terrain.high && <p className="sb-card-line">佔據高地 · 最遠射程 +1 格</p>}
     {cls.kind !== 'civ' && <dl className="sb-stats">
       <div><dt>攻擊</dt><dd>{Math.round(e.atk)}</dd></div><div><dt>防禦</dt><dd>{Math.round(e.def)}</dd></div>
-      <div><dt>智力</dt><dd>{Math.round(e.int)}</dd></div><div><dt>移動</dt><dd>{e.mov}</dd></div>
+      <div><dt>策略力</dt><dd>{Math.round(e.int)}</dd></div><div><dt>移動</dt><dd>{e.mov}</dd></div>
       <div><dt>射程</dt><dd>{e.range[0] === e.range[1] ? e.range[0] : `${e.range[0]}–${e.range[1]}`}</dd></div>
       <div><dt>地形</dt><dd>{e.terrain.name}{e.terrain.def ? ` ${e.terrain.def > 0 ? '+' : ''}${Math.round(e.terrain.def * 100)}%` : ''}</dd></div>
     </dl>}
-    {beats && <p className="sb-card-line">剋制 <b>{KIND_NAME[beats]}</b>・怕 <b>{KIND_NAME[fears]}</b></p>}
+    {unit.buffs?.map(buff => <p key={buff.type} className="sb-card-line is-buff">{buff.type === 'rally' ? `鼓舞・攻擊 +${Math.round(buff.amount * 100)}%` : '動搖・攻擊 −10%'}</p>)}
+    <details className="sb-unit-details"><summary>兵種特性與養成</summary>
+    <UnitAbilities id={unit.id} lv={unit.lv} heroStage={unit.heroStage}/>
     {[trait, classTrait].filter(Boolean).map(item => <p key={item.name} className="sb-card-line"><b>【{item.name}】</b>{item.text}</p>)}
     {unit.equip && <p className="sb-card-line"><b>【{EQUIPS[unit.equip].name}】</b>{EQUIPS[unit.equip].text}</p>}
-    {unit.buffs?.map(buff => <p key={buff.type} className="sb-card-line is-buff">{buff.type === 'rally' ? `鼓舞：攻擊 +${Math.round(buff.amount * 100)}%` : '動搖：攻擊 −10%'}</p>)}
     {cls.kind === 'civ' && <p className="sb-card-line">{cls.blurb}</p>}
+    </details>
   </div>;
 }
 
-function TerrainCard({ state, spot }) {
-  if (!spot) return <div className="sb-card is-empty"><p>點選部隊查看能力。</p><p className="sb-muted">滑鼠移到格子上，可以看到地形資訊。</p></div>;
+function TerrainCard({ state, spot, threat, onClose }) {
   const t = terrainAt(state.map, spot.x, spot.y);
   return <div className="sb-card is-terrain">
-    <b>{t.name} <small lang="en">{t.en}</small></b>
-    <p>步兵移動 {t.cost.foot ?? '✕'}・騎兵移動 {t.cost.horse ?? '✕'}</p>
+    <header><b>{t.name} <small lang="en">{t.en}</small></b>{onClose && <button type="button" className="sb-order-back" onClick={onClose}>收起地形</button>}</header>
+    <p>移動消耗 · 步兵 {t.cost.foot ?? '無法通行'}・騎兵 {t.cost.horse ?? '無法通行'}</p>
     <p>防禦 {t.def ? `${t.def > 0 ? '+' : ''}${Math.round(t.def * 100)}%` : '—'}{t.heal ? `・每回合恢復 ${Math.round(t.heal * 100)}%` : ''}{t.high ? '・弓兵射程 +1' : ''}</p>
+    {t.fire !== 1 && <p>烈火威力 ×{t.fire}</p>}
+    {threat && <p>可威脅此格的敵軍 · {threat.get(key(spot.x, spot.y)) || 0} 隊</p>}
   </div>;
 }
 
@@ -759,13 +824,14 @@ function LevelUp({ data, profile, onDone }) {
     const timer = setTimeout(onDone, 3200);
     return () => clearTimeout(timer);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const names = { maxHp: '兵力', atk: '攻擊', def: '防禦', int: '智力', maxSp: '天書值' };
+  const names = { maxHp: '兵力', atk: '攻擊', def: '防禦', int: '策略力', maxSp: '天書值' };
   return <div className="sb-modal is-soft" onClick={onDone}>
     <div className="sb-levelup">
       <Portrait id={portraitOf(data.unit, profile)}/>
       <div>
         <small>LEVEL UP</small>
-        <h3>{unitName(data.unit, profile)} <b>Lv {data.lv}</b></h3>
+        <h3>{unitName(data.unit, profile)} <b>Lv {data.unit.lv}</b></h3>
+        {data.promotion && <p className="sb-learned">兵種進階・{data.promotion}</p>}
         <ul>{Object.entries(data.gains).filter(([, gain]) => gain > 0).map(([stat, gain]) => <li key={stat}>{names[stat]} <b>+{gain}</b></li>)}</ul>
         {data.learned?.length > 0 && <p className="sb-learned">天書浮現新的策略：{data.learned.map(id => `「${SPELLS[id].name}」`).join('')}</p>}
       </div>

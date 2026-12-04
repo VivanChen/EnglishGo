@@ -1,10 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { SPEAKERS, UNITS } from '../data/units.js';
+import { growthRates } from '../engine/combat.js';
+import { career, classRank, personalAbilities } from '../data/progression.js';
 
 export const IMG = '/images/skybook';
 
 export const DEFAULT_PROFILE = { gender: 'm', name: '沈衡', zi: '知遠' };
 export const heroArt = profile => (profile?.gender === 'f' ? 'hero_f' : 'hero_m');
+
+export const rangeText = ([min, max]) => min === max ? `${min} 格` : `${min}–${max} 格`;
+
+export function UnitAbilities({ id, lv, heroStage = 0 }) {
+  const unit = UNITS[id];
+  const abilities = personalAbilities(unit, heroStage);
+  const growth = growthRates(unit, classRank(unit.cls, lv), heroStage);
+  const { next } = career(unit.cls, lv, heroStage);
+  return <table className="sb-abilities">
+    {next && <caption>{next}</caption>}
+    <thead><tr><th scope="col">個人能力</th><th scope="col">每級基礎成長</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">武力 {abilities.strength}</th><td>攻擊 +{growth.atk}</td></tr>
+      <tr><th scope="row">統率 {abilities.leadership}</th><td>防禦 +{growth.def}</td></tr>
+      <tr><th scope="row">智力 {abilities.intelligence}</th><td>策略力 +{growth.int}</td></tr>
+    </tbody>
+  </table>;
+}
 
 // Story and dialogue text: {name}, {zi} and how others address the hero.
 export function fill(text, profile = DEFAULT_PROFILE) {

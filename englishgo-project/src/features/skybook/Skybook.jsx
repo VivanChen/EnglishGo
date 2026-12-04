@@ -3,7 +3,10 @@ import { makeSeed } from '../doodle-brawl/engine/rng.js';
 import { buildRunePool } from '../echo-archive/chant.js';
 import { SCENARIOS } from './data/scenarios.js';
 import { CAMPAIGN } from './data/story.js';
+import { heroStageAt, heroStageForBattle } from './data/progression.js';
 import { battleRank, createBattle, rosterAfter } from './engine/battle.js';
+import { battleStats } from './engine/combat.js';
+import { assignTreasure, collectTreasures, ownedTreasures } from './engine/treasures.js';
 import { play, setSoundEnabled } from './sound.js';
 import Battle from './screens/Battle.jsx';
 import Briefing from './screens/Briefing.jsx';
@@ -17,7 +20,7 @@ import './skybook.css';
 const SAVE_KEY = 'eg_skybook_save';
 export const DEFAULT_SAVE = {
   v: 1, profile: DEFAULT_PROFILE, difficulty: 'normal', step: 0,
-  roster: {}, items: { herb: 2, tonic: 1 }, records: {}, flags: {}, missed: [], briefing: {}, suspended: null,
+  roster: {}, items: { herb: 2, tonic: 1 }, treasures: [], records: {}, flags: {}, missed: [], briefing: {}, suspended: null,
   settings: { sfx: true, speed: 1, voice: true },
 };
 
@@ -42,11 +45,26 @@ const better = (a, b) => (RANK_ORDER.indexOf(a) >= RANK_ORDER.indexOf(b) ? a : b
 
 // A fresh battle for the campaign step, or the one the player left mid-fight.
 export function battleFor(save, id, { resume = true } = {}) {
-  if (resume && save.suspended?.id === id) return { ...save.suspended, fx: [] };
+  const stage = save.step == null ? heroStageForBattle(id) : heroStageAt(save.step);
+  if (resume && save.suspended?.id === id) {
+    const state = save.suspended;
+    // Older saves cache class-only stats. Recover the current ratings without
+    // disturbing damage taken, spent SP, equipment or the turn in progress.
+    const units = state.units.map(unit => {
+      const heroStage = unit.id === 'hero' ? stage : 0;
+      return { ...unit, heroStage, stats: battleStats(unit.id, unit.lv, unit.side, state.difficulty, heroStage) };
+    });
+    const collected = state.treasure?.found ? [state.treasure.item] : [];
+    const treasures = collectTreasures(ownedTreasures(save), state.treasures, collected, units.map(unit => unit.equip));
+    return { ...state, units, treasures, fx: [] };
+  }
   const brief = save.briefing?.[id] || {};
   // In the prologue the Skybook has already warned of the ambush in the woods.
   const marks = id === 'zhuo' ? { ambush: true } : { ...(brief.marks || {}) };
-  const state = createBattle(SCENARIOS[id], { roster: save.roster, difficulty: save.difficulty, items: save.items, seed: makeSeed(), marks });
+  const state = createBattle(SCENARIOS[id], {
+    roster: save.roster, difficulty: save.difficulty, items: save.items, treasures: ownedTreasures(save),
+    seed: makeSeed(), marks, heroStage: stage,
+  });
   if (brief.undo && Number.isFinite(state.undo)) state.undo += brief.undo;
   return state;
 }
@@ -103,6 +121,10 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   }, [view, entry, battle, result]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setSetting = useCallback((key, value) => setSave(previous => ({ ...previous, settings: { ...previous.settings, [key]: value } })), []);
+  const equip = useCallback((item, bearer) => setSave(previous => assignTreasure(previous, item, bearer)), []);
+  const earnTreasure = useCallback(item => setSave(previous => ({
+    ...previous, treasures: collectTreasures(ownedTreasures(previous), item),
+  })), []);
   const advance = useCallback(() => setSave(previous => ({ ...previous, step: Math.min(CAMPAIGN.length - 1, previous.step + 1) })), []);
   const suspend = useCallback(state => setSave(previous => ({ ...previous, suspended: state })), []);
 
@@ -135,6 +157,7 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
       ...previous,
       roster: rosterAfter(state, previous.roster),
       items: { ...state.items },
+      treasures: collectTreasures(ownedTreasures(previous), state.treasures),
       flags: { ...previous.flags, recruited: previous.flags.recruited || state.stats.recruited > 0, [`won_${state.id}`]: true },
       missed: missed.slice(0, 10),
       step: Math.min(CAMPAIGN.length - 1, previous.step + 1),
@@ -163,18 +186,21 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   if (view === 'new') screen = <NewGameScreen hadSave={save.step > 0 || Boolean(save.suspended)} onStart={startNew} onBack={() => setView('title')}/>;
   else if (view === 'play') {
     if (entry.type === 'story') screen = <Story key={`story-${save.step}`} id={entry.id} profile={save.profile} flags={save.flags} speak={speak} onDone={advance}/>;
-    else if (entry.type === 'camp') screen = <Camp key={`camp-${save.step}`} save={save} profile={save.profile} pool={pool} speak={speak} onDone={({ herbs, words }) => {
+    else if (entry.type === 'camp') screen = <Camp key={`camp-${save.step}`} save={save} onEquip={equip} onEarnTreasure={earnTreasure} profile={save.profile} pool={pool} speak={speak} onDone={({ herbs, words }) => {
       for (const word of words) trackWeak?.(word.w, word.ok ? -1 : 1);
-      setSave(previous => ({ ...previous, items: { ...previous.items, herb: (previous.items.herb || 0) + herbs }, missed: [], step: previous.step + 1 }));
+      setSave(previous => ({
+        ...previous, items: { ...previous.items, herb: (previous.items.herb || 0) + herbs },
+        missed: [], step: previous.step + 1,
+      }));
     }}/>;
-    else if (entry.type === 'briefing') screen = <Briefing key={`brief-${save.step}`} id={entry.id} speak={speak} onStart={({ marks, undo }) => {
+    else if (entry.type === 'briefing') screen = <Briefing key={`brief-${save.step}`} id={entry.id} save={save} onEquip={equip} speak={speak} onStart={({ marks, undo }) => {
       setSave(previous => ({ ...previous, briefing: { ...previous.briefing, [entry.id]: { marks, undo } }, step: previous.step + 1 }));
     }}/>;
     else if (entry.type === 'battle') {
       if (result) screen = <Result result={result} profile={save.profile} speak={speak} onContinue={() => { play('pick'); keepVictory(); }} onRetry={retry} onTitle={toTitle}/>;
       else if (battle) screen = <Battle key={`battle-${battleKey}-${save.step}`} initial={battle} profile={save.profile} pool={pool} settings={settings} onSetting={setSetting} speak={speak} onSuspend={suspend} onEnd={battleEnded} onQuit={leaveBattle}/>;
       else screen = <div className="sb-loading">佈陣中……</div>;
-    } else screen = <EndScreen save={save} onTitle={() => setView('title')}/>;
+    } else screen = <EndScreen save={save} onEquip={equip} onTitle={() => setView('title')}/>;
   } else screen = <TitleScreen save={save} settings={settings} onSetting={setSetting} onBack={onBack} onNew={() => setView('new')} onContinue={() => { setBattle(null); setView('play'); }}/>;
 
   const kind = view === 'play' ? (entry.type === 'battle' && result ? 'result' : entry.type) : view;

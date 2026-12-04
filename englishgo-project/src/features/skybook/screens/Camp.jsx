@@ -1,20 +1,22 @@
 import { useMemo, useRef, useState } from 'react';
 import { makeSeed } from '../../doodle-brawl/engine/rng.js';
 import { CLASSES, TRAITS } from '../data/classes.js';
-import { ITEMS } from '../data/spells.js';
+import { EQUIPS, ITEMS } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
+import { career, heroStageAt } from '../data/progression.js';
 import { baseStats } from '../engine/combat.js';
 import { play } from '../sound.js';
 import { KIND } from './Help.jsx';
 import WordPrompt from './WordPrompt.jsx';
-import { IMG, Portrait, fill, heroArt } from './common.jsx';
+import Treasury from './Treasury.jsx';
+import { IMG, Portrait, UnitAbilities, fill, heroArt } from './common.jsx';
 
 const ROSTER = ['liubei', 'guanyu', 'zhangfei', 'hero', 'militia'];
 const ROUNDS = 3;
 
 // A night in camp between battles: look over the troops, and let Zhang Fei
 // quiz the strategist on words for a few spare herbs.
-export default function Camp({ save, profile, pool, speak, onDone }) {
+export default function Camp({ save, profile, pool, speak, onEquip, onEarnTreasure, onDone }) {
   const [stage, setStage] = useState('camp');
   const [round, setRound] = useState(0);
   const [score, setScore] = useState(0);
@@ -33,10 +35,14 @@ export default function Camp({ save, profile, pool, speak, onDone }) {
     answers.current.push(word);
     const nextScore = score + (ok ? 1 : 0);
     setScore(nextScore);
-    if (round + 1 >= ROUNDS) { setStage('done'); play(nextScore ? 'treasure' : 'select'); }
-    else setRound(round + 1);
+    if (round + 1 >= ROUNDS) {
+      if (nextScore === ROUNDS) onEarnTreasure('notes');
+      setStage('done');
+      play(nextScore ? 'treasure' : 'select');
+    } else setRound(round + 1);
   };
 
+  const prize = stage === 'done' && score === ROUNDS ? 'notes' : null;
   const leave = () => onDone({ herbs: stage === 'done' ? score : 0, words: answers.current });
 
   return <div className="sb-camp" style={{ backgroundImage: `url(${IMG}/scenes/peach.webp)` }}>
@@ -45,25 +51,30 @@ export default function Camp({ save, profile, pool, speak, onDone }) {
       <header><small>序章・涿郡</small><h3>營中夜談</h3></header>
       <div className="sb-roster">{ROSTER.map(id => {
         const lv = Math.max(save.roster?.[id]?.lv || UNITS[id].lv || 1, 1);
-        const stats = baseStats(id, lv);
+        const heroStage = id === 'hero' ? heroStageAt(save.step) : 0;
+        const stats = baseStats(id, lv, heroStage);
         const cls = CLASSES[UNITS[id].cls];
+        const equipment = EQUIPS[save.roster?.[id]?.equip];
         const trait = TRAITS[UNITS[id].trait || cls.trait];
         return <article key={id}>
           <Portrait id={id === 'hero' ? heroArt(profile) : UNITS[id].portrait}/>
           <div>
             <b>{id === 'hero' ? profile.name : fill(UNITS[id].name, profile)}</b>
-            <small><span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {id === 'hero' ? '行軍參謀' : cls.name}・Lv {lv}</small>
-            <small>兵力 {stats.maxHp}・攻 {stats.atk}・防 {stats.def}・智 {stats.int}</small>
+            <small><span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {career(UNITS[id].cls, lv, heroStage).name}・Lv {lv}</small>
+            <small>兵力 {stats.maxHp}・攻 {stats.atk}・防 {stats.def + (equipment?.def || 0)}・策略力 {stats.int + (equipment?.int || 0)}</small>
             {trait && <small className="sb-trait">【{trait.name}】{trait.text}</small>}
+            {equipment && <small>寶物・{equipment.name}</small>}
           </div>
+          <UnitAbilities id={id} lv={lv} heroStage={heroStage}/>
         </article>;
       })}</div>
+      <Treasury save={save} onEquip={onEquip}/>
 
       {stage === 'camp' && <div className="sb-camp-talk">
         <Portrait id="zhangfei"/>
         <div>
           <b>張飛</b>
-          <p>軍師！你那個叫「英文」的咒語，教俺幾個字！你考考自己，答對一題，俺就把偷藏的傷藥分你一包！</p>
+          <p>軍師！你那個叫「英文」的咒語，教俺幾個字！答對一題，俺就分你一包傷藥。三題全對，這卷軍師筆札也歸你！</p>
           <div className="sb-row">
             <button type="button" className="sb-btn is-primary" onClick={() => { play('pick'); setStage('quiz'); }}>好，來吧！（{ROUNDS} 題）</button>
             <button type="button" className="sb-btn is-ghost" onClick={leave}>今晚先休息</button>
@@ -78,6 +89,7 @@ export default function Camp({ save, profile, pool, speak, onDone }) {
           <b>張飛</b>
           <p>{score === ROUNDS ? '哈哈哈！全對！軍師果然厲害，這些傷藥全拿去！' : score ? `答對 ${score} 題！說好的，傷藥給你！` : '一題都沒對？哈哈，沒關係，明天俺再陪你練！'}</p>
           {score > 0 && <p className="sb-reward">獲得 {ITEMS.herb.name} ×{score}</p>}
+          {prize && <p className="sb-reward">獲得{EQUIPS[prize].name}，可在寶物庫裝備。</p>}
           <button type="button" className="sb-btn is-primary" onClick={leave}>出發</button>
         </div>
       </div>}

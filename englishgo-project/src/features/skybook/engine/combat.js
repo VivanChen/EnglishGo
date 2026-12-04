@@ -2,6 +2,7 @@ import { rnd } from '../../doodle-brawl/engine/rng.js';
 import { ADVANTAGE, CLASSES } from '../data/classes.js';
 import { EQUIPS, SPELLS, learnedSpells } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
+import { classRank, personalAbilities, PROMOTIONS, PROMOTION_LEVELS } from '../data/progression.js';
 import { living, manhattan, terrainAt } from './grid.js';
 
 export const LEVEL_EXP = 100;
@@ -15,18 +16,51 @@ export const DIFFICULTY = {
   hard: { name: '名將', en: 'General', enemy: 1.12, undo: 0, kill: 55, noise: 0, focus: 8 },
 };
 
-export function baseStats(id, lv) {
-  const unit = UNITS[id];
-  const cls = CLASSES[unit.cls];
-  const bonus = unit.bonus || {};
-  const stat = name => Math.max(1, Math.round(cls.base[name] + (bonus[name] || 0) + cls.grow[name] * (lv - 1)));
+// An ability of 80 gives the class's standard growth rate, 100 gives 120%.
+// Keep the same hundredths shown to players, then round once at the target level.
+export function growthRates(unit, rank = 0, heroStage = 0) {
+  const abilities = personalAbilities(unit, heroStage);
+  const growth = CLASSES[unit.cls].grow;
+  const rate = (base, rating) => Math.round(base * (20 + rating) * (10 + rank) / 10) / 100;
   return {
-    maxHp: stat('hp'), atk: stat('atk'), def: stat('def'), int: stat('int'),
-    maxSp: cls.sp ? Math.round(cls.sp.base + cls.sp.grow * (lv - 1)) : 0,
+    atk: rate(growth.atk, abilities.strength),
+    def: rate(growth.def, abilities.leadership),
+    int: rate(growth.int, abilities.intelligence),
   };
 }
 
-export function enemyStats(stats, difficulty) {
+export function baseStats(id, lv, heroStage = 0) {
+  const unit = UNITS[id];
+  const { cls, hpBonus = 0 } = unit;
+  const abilities = personalAbilities(unit, heroStage);
+  const { base, grow, sp } = CLASSES[cls];
+  const levels = lv - 1;
+  const starting = (value, rating) => Math.max(0, value + Math.round((rating - 50) / 10));
+  const stats = {
+    atk: starting(base.atk, abilities.strength), def: starting(base.def, abilities.leadership),
+    int: starting(base.int, abilities.intelligence),
+  };
+  const rank = classRank(cls, lv);
+  for (let tier = 0; tier <= rank; tier++) {
+    const from = tier === 0 ? 1 : PROMOTION_LEVELS[tier - 1];
+    const to = tier === rank ? lv : PROMOTION_LEVELS[tier];
+    const rates = growthRates(unit, tier, heroStage);
+    for (const key of Object.keys(stats)) stats[key] += rates[key] * (to - from);
+    if (tier > 0) {
+      const promotion = PROMOTIONS[cls][tier - 1];
+      stats[promotion.stat] += promotion.gain;
+    }
+  }
+  return {
+    maxHp: Math.round(base.hp + hpBonus + grow.hp * levels),
+    atk: Math.round(stats.atk), def: Math.round(stats.def), int: Math.round(stats.int),
+    maxSp: sp ? Math.round(sp.base + sp.grow * levels) : 0,
+  };
+}
+
+export function battleStats(id, lv, side, difficulty, heroStage = 0) {
+  const stats = baseStats(id, lv, heroStage);
+  if (side !== 'enemy') return stats;
   const scale = DIFFICULTY[difficulty]?.enemy ?? 1;
   return {
     ...stats,
@@ -60,7 +94,7 @@ export function effective(state, unit) {
   }
   const range = [...cls.range];
   if (cls.trait === 'highground' && terrain.high) range[1] += 1;
-  return { atk, def, int, mov: cls.mov, range, terrain };
+  return { atk, def, int, mov: cls.mov + (equip?.mov || 0), range, terrain };
 }
 
 export function advantage(attacker, defender) {
@@ -151,17 +185,20 @@ export function addExp(unit, amount) {
   unit.exp += Math.round(amount);
   while (unit.exp >= LEVEL_EXP && unit.lv < MAX_LEVEL) {
     unit.exp -= LEVEL_EXP;
-    const before = baseStats(unit.id, unit.lv);
+    const before = baseStats(unit.id, unit.lv, unit.heroStage);
+    const previousRank = classRank(unit.cls, unit.lv);
     const spellsBefore = learnedSpells(unit.lv);
     unit.lv += 1;
-    const after = baseStats(unit.id, unit.lv);
+    const after = baseStats(unit.id, unit.lv, unit.heroStage);
     const gains = {};
     for (const stat of ['maxHp', 'atk', 'def', 'int', 'maxSp']) gains[stat] = after[stat] - before[stat];
     unit.stats = { ...unit.stats, ...Object.fromEntries(Object.entries(gains).map(([stat, gain]) => [stat, unit.stats[stat] + gain])) };
     unit.hp = Math.min(unit.stats.maxHp, unit.hp + gains.maxHp);
     unit.sp = Math.min(unit.stats.maxSp, unit.sp + gains.maxSp);
     const learned = unit.trait === 'skybook' ? learnedSpells(unit.lv).filter(id => !spellsBefore.includes(id)) : [];
-    ups.push({ lv: unit.lv, gains, learned });
+    const rank = classRank(unit.cls, unit.lv);
+    const promotion = rank > previousRank ? PROMOTIONS[unit.cls][rank - 1].name : null;
+    ups.push({ lv: unit.lv, gains, learned, promotion });
   }
   if (unit.lv >= MAX_LEVEL) unit.exp = 0;
   return ups;

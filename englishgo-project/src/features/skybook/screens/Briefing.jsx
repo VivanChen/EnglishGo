@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { SCENARIOS } from '../data/scenarios.js';
 import { play } from '../sound.js';
 import { IMG } from './common.jsx';
+import Treasury from './Treasury.jsx';
 
 // Splits a sentence into words and the gaps between them, so glossary words
 // can be tapped.
@@ -9,7 +10,7 @@ const tokens = text => text.split(/(\b[A-Za-z']+\b)/).filter(Boolean);
 
 // Before the battle the Skybook shows a scout report in English. Reading it
 // well pays off: each right answer marks something on the battle map.
-export default function Briefing({ id, speak, onStart }) {
+export default function Briefing({ id, save, onEquip, speak, onStart }) {
   const scenario = SCENARIOS[id];
   const report = scenario.report;
   const [zh, setZh] = useState(false);
@@ -74,6 +75,7 @@ export default function Briefing({ id, speak, onStart }) {
         })}
       </section>
 
+      <Treasury save={save} onEquip={onEquip}/>
       <div className="sb-row is-end">
         {!done && <small className="sb-muted">也可以不回答，直接出陣。</small>}
         <button type="button" className="sb-btn is-primary" onClick={start}>出　陣</button>

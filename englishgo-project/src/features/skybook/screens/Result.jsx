@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { battleRank, scenarioOf } from '../engine/battle.js';
 import { play } from '../sound.js';
+import { EQUIPS } from '../data/spells.js';
+import { CAMPAIGN } from '../data/story.js';
 import { IMG, Portrait, portraitOf, unitName } from './common.jsx';
 
 const DEFEAT_TIPS = [
@@ -16,6 +18,7 @@ export default function Result({ result, profile, speak, onContinue, onRetry, on
   const scenario = scenarioOf(state);
   const won = state.outcome === 'victory';
   const rank = won ? battleRank(state) : null;
+  const battlePrize = CAMPAIGN.find(entry => entry.type === 'battle' && entry.id === state.id)?.treasure;
   useEffect(() => { play(won ? 'win' : 'lose'); }, [won]);
 
   const mvpId = Object.entries(state.stats.mvp).sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -29,6 +32,8 @@ export default function Result({ result, profile, speak, onContinue, onRetry, on
     <div className="sb-title-shade"/>
     <div className="sb-sheet sb-result-sheet">
       <header><small>{scenario.chapter}・{scenario.title}</small><h3>{won ? '勝　利' : '敗　北'}</h3><p>{state.reason}</p></header>
+      {won && battlePrize && <p className="sb-reward">獲得{EQUIPS[battlePrize].name}。{EQUIPS[battlePrize].text}</p>}
+      {won && state.treasure?.found && <p className="sb-reward">戰場寶物・{EQUIPS[state.treasure.item]?.name || state.treasure.item}</p>}
 
       {won && <div className="sb-result-top">
         <div className={`sb-rank-big r-${rank}`}><small>評價</small><b>{rank}</b><em>{state.turn} 回合</em></div>

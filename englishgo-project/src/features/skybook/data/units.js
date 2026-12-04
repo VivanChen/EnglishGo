@@ -1,28 +1,104 @@
-// Every unit that can appear on a map. `bonus` is added to the class's base
-// stats; `lv` is the level a unit joins at unless the save or scenario says
-// otherwise. `sprite` and `portrait` name files under /images/skybook/.
+// Each unit type has fixed personal abilities (1–100). Its class and these
+// abilities determine battle stats. Scenarios and saves can override its
+// joining level. `sprite` and `portrait` name files under /images/skybook/.
 // The protagonist's sprite and portrait depend on the player's choice.
 export const UNITS = {
-  hero: { name: '{name}', title: '行軍參謀', cls: 'sage', trait: 'skybook', lv: 1, sprite: 'hero', portrait: 'hero' },
-  liubei: { name: '劉備', zi: '玄德', cls: 'lord', trait: 'benevolence', lv: 3, bonus: { hp: 6, atk: 1, def: 3, int: 2 }, sprite: 'liubei', portrait: 'liubei' },
-  guanyu: { name: '關羽', zi: '雲長', cls: 'cavalry', trait: 'slayer', lv: 6, bonus: { hp: 10, atk: 4, def: 2, int: 2 }, sprite: 'guanyu', portrait: 'guanyu' },
-  zhangfei: { name: '張飛', zi: '翼德', cls: 'infantry', trait: 'roar', lv: 6, bonus: { hp: 12, atk: 5, def: 1 }, sprite: 'zhangfei', portrait: 'zhangfei' },
-  zoujing: { name: '鄒靖', title: '校尉', cls: 'cavalry', lv: 5, bonus: { hp: 4, atk: 1, def: 2 }, sprite: 'zoujing', portrait: 'zoujing' },
-  militia: { name: '鄉勇', title: '步兵', cls: 'infantry', lv: 2, bonus: { hp: -2, atk: -1 }, sprite: 'militia', portrait: 'villager' },
-  militia_archer: { name: '鄉勇弓手', title: '弓兵', cls: 'archer', lv: 2, bonus: { hp: -2, atk: -1 }, sprite: 'militia_archer', portrait: 'villager' },
-  han_archer: { name: '官軍弩手', title: '弓兵', cls: 'archer', lv: 4, sprite: 'han_archer', portrait: 'zoujing' },
-  elder: { name: '王老伯', title: '百姓', cls: 'civilian', lv: 1, sprite: 'villager', portrait: 'villager' },
-  lian: { name: '阿蓮', title: '百姓', cls: 'civilian', lv: 1, sprite: 'farmgirl', portrait: 'farmgirl' },
+  hero: {
+    name: '{name}', title: '行軍參謀', cls: 'sage', trait: 'skybook', lv: 1,
+    abilities: { strength: 34, leadership: 63, intelligence: 94 },
+    sprite: 'hero', portrait: 'hero',
+  },
+  liubei: {
+    name: '劉備', zi: '玄德', cls: 'lord', trait: 'benevolence', lv: 3, hpBonus: 6,
+    abilities: { strength: 75, leadership: 88, intelligence: 80 },
+    sprite: 'liubei', portrait: 'liubei',
+  },
+  guanyu: {
+    name: '關羽', zi: '雲長', cls: 'cavalry', trait: 'slayer', lv: 6, hpBonus: 10,
+    abilities: { strength: 98, leadership: 95, intelligence: 78 },
+    sprite: 'guanyu', portrait: 'guanyu',
+  },
+  zhangfei: {
+    name: '張飛', zi: '翼德', cls: 'infantry', trait: 'roar', lv: 6, hpBonus: 12,
+    abilities: { strength: 99, leadership: 82, intelligence: 36 },
+    sprite: 'zhangfei', portrait: 'zhangfei',
+  },
+  zoujing: {
+    name: '鄒靖', title: '校尉', cls: 'cavalry', lv: 5, hpBonus: 4,
+    abilities: { strength: 72, leadership: 76, intelligence: 64 },
+    sprite: 'zoujing', portrait: 'zoujing',
+  },
+  militia: {
+    name: '鄉勇', title: '步兵', cls: 'infantry', lv: 2, hpBonus: -2,
+    abilities: { strength: 42, leadership: 40, intelligence: 37 },
+    sprite: 'militia', portrait: 'villager',
+  },
+  militia_archer: {
+    name: '鄉勇弓手', title: '弓兵', cls: 'archer', lv: 2, hpBonus: -2,
+    abilities: { strength: 44, leadership: 38, intelligence: 41 },
+    sprite: 'militia_archer', portrait: 'villager',
+  },
+  han_archer: {
+    name: '官軍弩手', title: '弓兵', cls: 'archer', lv: 4,
+    abilities: { strength: 56, leadership: 53, intelligence: 46 },
+    sprite: 'han_archer', portrait: 'zoujing',
+  },
+  elder: {
+    name: '王老伯', title: '百姓', cls: 'civilian', lv: 1,
+    abilities: { strength: 17, leadership: 33, intelligence: 58 },
+    sprite: 'villager', portrait: 'villager',
+  },
+  lian: {
+    name: '阿蓮', title: '百姓', cls: 'civilian', lv: 1,
+    abilities: { strength: 12, leadership: 18, intelligence: 42 },
+    sprite: 'farmgirl', portrait: 'farmgirl',
+  },
 
-  yt_soldier: { name: '黃巾兵', cls: 'infantry', bonus: { hp: -6, atk: -2, def: -2 }, sprite: 'yt_soldier', portrait: 'rebel' },
-  yt_archer: { name: '黃巾弓手', cls: 'archer', bonus: { hp: -4, atk: -2, def: -1 }, sprite: 'yt_archer', portrait: 'rebel' },
-  yt_rider: { name: '黃巾騎兵', cls: 'cavalry', bonus: { hp: -6, atk: -2, def: -2 }, sprite: 'yt_rider', portrait: 'rebel' },
-  yt_taoist: { name: '黃巾道士', cls: 'taoist', trait: 'talisman', sprite: 'yt_taoist', portrait: 'taoist' },
-  refugee: { name: '流民', cls: 'peasant', trait: 'surrender', sprite: 'refugee', portrait: 'rebel' },
-  yt_brute: { name: '黃巾力士', cls: 'brute', bonus: { hp: -4, atk: -1 }, sprite: 'yt_brute', portrait: 'rebel' },
-  leihu: { name: '雷虎', title: '黃巾頭目', cls: 'infantry', lv: 3, general: true, bonus: { hp: 16, atk: 3, def: 2 }, sprite: 'leihu', portrait: 'leihu' },
-  dengmao: { name: '鄧茂', title: '黃巾副將', cls: 'cavalry', lv: 6, general: true, bonus: { hp: 12, atk: 0, def: 2 }, sprite: 'dengmao', portrait: 'dengmao' },
-  cheng: { name: '程遠志', title: '黃巾大將', cls: 'cavalry', lv: 8, general: true, boss: true, bonus: { hp: 24, atk: 2, def: 3, int: 2 }, sprite: 'cheng', portrait: 'cheng' },
+  yt_soldier: {
+    name: '黃巾兵', cls: 'infantry', hpBonus: -6,
+    abilities: { strength: 43, leadership: 31, intelligence: 29 },
+    sprite: 'yt_soldier', portrait: 'rebel',
+  },
+  yt_archer: {
+    name: '黃巾弓手', cls: 'archer', hpBonus: -4,
+    abilities: { strength: 45, leadership: 34, intelligence: 35 },
+    sprite: 'yt_archer', portrait: 'rebel',
+  },
+  yt_rider: {
+    name: '黃巾騎兵', cls: 'cavalry', hpBonus: -6,
+    abilities: { strength: 54, leadership: 42, intelligence: 32 },
+    sprite: 'yt_rider', portrait: 'rebel',
+  },
+  yt_taoist: {
+    name: '黃巾道士', cls: 'taoist', trait: 'talisman',
+    abilities: { strength: 30, leadership: 48, intelligence: 74 },
+    sprite: 'yt_taoist', portrait: 'taoist',
+  },
+  refugee: {
+    name: '流民', cls: 'peasant', trait: 'surrender',
+    abilities: { strength: 32, leadership: 22, intelligence: 34 },
+    sprite: 'refugee', portrait: 'rebel',
+  },
+  yt_brute: {
+    name: '黃巾力士', cls: 'brute', hpBonus: -4,
+    abilities: { strength: 64, leadership: 35, intelligence: 23 },
+    sprite: 'yt_brute', portrait: 'rebel',
+  },
+  leihu: {
+    name: '雷虎', title: '黃巾頭目', cls: 'infantry', lv: 3, general: true, hpBonus: 16,
+    abilities: { strength: 69, leadership: 53, intelligence: 36 },
+    sprite: 'leihu', portrait: 'leihu',
+  },
+  dengmao: {
+    name: '鄧茂', title: '黃巾副將', cls: 'cavalry', lv: 6, general: true, hpBonus: 12,
+    abilities: { strength: 77, leadership: 60, intelligence: 39 },
+    sprite: 'dengmao', portrait: 'dengmao',
+  },
+  cheng: {
+    name: '程遠志', title: '黃巾大將', cls: 'cavalry', lv: 8, general: true, boss: true, hpBonus: 24,
+    abilities: { strength: 80, leadership: 73, intelligence: 55 },
+    sprite: 'cheng', portrait: 'cheng',
+  },
 };
 
 // Speakers in story scenes who never appear as units.
