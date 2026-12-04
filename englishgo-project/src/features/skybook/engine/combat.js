@@ -1,0 +1,168 @@
+import { rnd } from '../../doodle-brawl/engine/rng.js';
+import { ADVANTAGE, CLASSES } from '../data/classes.js';
+import { EQUIPS, SPELLS, learnedSpells } from '../data/spells.js';
+import { UNITS } from '../data/units.js';
+import { living, manhattan, terrainAt } from './grid.js';
+
+export const LEVEL_EXP = 100;
+export const MAX_LEVEL = 20;
+const K = 28; // defence softening: damage × K / (K + defence)
+
+// Enemy stats by difficulty.
+export const DIFFICULTY = {
+  easy: { name: '初陣', en: 'Recruit', enemy: 0.8, undo: Infinity, kill: 10, noise: 14, focus: 0 },
+  normal: { name: '標準', en: 'Officer', enemy: 1, undo: 3, kill: 25, noise: 6, focus: 2 },
+  hard: { name: '名將', en: 'General', enemy: 1.12, undo: 0, kill: 55, noise: 0, focus: 8 },
+};
+
+export function baseStats(id, lv) {
+  const unit = UNITS[id];
+  const cls = CLASSES[unit.cls];
+  const bonus = unit.bonus || {};
+  const stat = name => Math.max(1, Math.round(cls.base[name] + (bonus[name] || 0) + cls.grow[name] * (lv - 1)));
+  return {
+    maxHp: stat('hp'), atk: stat('atk'), def: stat('def'), int: stat('int'),
+    maxSp: cls.sp ? Math.round(cls.sp.base + cls.sp.grow * (lv - 1)) : 0,
+  };
+}
+
+export function enemyStats(stats, difficulty) {
+  const scale = DIFFICULTY[difficulty]?.enemy ?? 1;
+  return {
+    ...stats,
+    maxHp: Math.round(stats.maxHp * scale),
+    atk: Math.round(stats.atk * scale),
+    def: Math.round(stats.def * (1 + (scale - 1) / 2)),
+    int: Math.round(stats.int * scale),
+  };
+}
+
+// Stats a unit fights with right now: equipment, buffs, traits and the
+// terrain it stands on. Pass a copy with other x/y to ask "what if it stood there".
+export function effective(state, unit) {
+  const cls = CLASSES[unit.cls];
+  const terrain = terrainAt(state.map, unit.x, unit.y);
+  const equip = unit.equip ? EQUIPS[unit.equip] : null;
+  let atk = unit.stats.atk + (equip?.atk || 0);
+  let def = unit.stats.def + (equip?.def || 0);
+  const int = unit.stats.int + (equip?.int || 0);
+  let atkScale = 1;
+  for (const buff of unit.buffs || []) {
+    if (buff.type === 'rally') atkScale += buff.amount;
+    if (buff.type === 'shaken') atkScale -= 0.1;
+  }
+  if (unit.trait === 'roar' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.25;
+  atk *= atkScale;
+  if (cls.trait === 'formation') {
+    const friends = living(state).filter(other => other.uid !== unit.uid && other.side === unit.side
+      && CLASSES[other.cls].kind === 'foot' && manhattan(other, unit) === 1).length;
+    def *= 1 + 0.1 * Math.min(2, friends);
+  }
+  const range = [...cls.range];
+  if (cls.trait === 'highground' && terrain.high) range[1] += 1;
+  return { atk, def, int, mov: cls.mov, range, terrain };
+}
+
+export function advantage(attacker, defender) {
+  const a = CLASSES[attacker.cls].kind, d = CLASSES[defender.cls].kind;
+  if (ADVANTAGE[a] === d) return 1.25;
+  if (ADVANTAGE[d] === a) return 0.8;
+  return 1;
+}
+
+export function inRange(state, attacker, target, from = attacker) {
+  const { range } = effective(state, { ...attacker, x: from.x, y: from.y });
+  const d = manhattan(from, target);
+  return d >= range[0] && d <= range[1];
+}
+
+function rawDamage(state, attacker, defender, { counter = false } = {}) {
+  const a = effective(state, attacker), d = effective(state, defender);
+  const cls = CLASSES[attacker.cls];
+  let damage;
+  if (cls.magic) {
+    damage = (a.int * 1.1 + 4) * K / (K + d.int) * (1 - d.terrain.def / 2);
+  } else {
+    let power = a.atk * advantage(attacker, defender);
+    if (attacker.trait === 'slayer' && defender.general) power *= 1.3;
+    if (cls.trait === 'charge' && !counter && (attacker.moveDist || 0) >= 4) power *= 1.2;
+    damage = power * K / (K + d.def) * (1 - d.terrain.def);
+  }
+  if (counter) damage *= 0.7;
+  return Math.max(1, damage);
+}
+
+export function critChance(attacker, defender) {
+  if (attacker.trait === 'slayer') return defender.general ? 0.2 : 0.1;
+  return 0.05;
+}
+
+const spread = value => [Math.max(1, Math.round(value * 0.93)), Math.max(1, Math.round(value * 1.07))];
+
+// What the attack panel shows before committing: damage range, whether it
+// can finish the target, and the counterattack that would follow.
+export function previewAttack(state, attacker, defender, from = attacker) {
+  const placed = { ...attacker, x: from.x, y: from.y };
+  const [min, max] = spread(rawDamage(state, placed, defender));
+  const survives = min < defender.hp;
+  let counter = null;
+  if (survives && inRange(state, defender, placed, defender)) {
+    const [cMin, cMax] = spread(rawDamage(state, defender, placed, { counter: true }));
+    counter = { min: cMin, max: cMax };
+  }
+  return { min, max, kill: max >= defender.hp, sure: min >= defender.hp, crit: critChance(placed, defender), adv: advantage(placed, defender), counter };
+}
+
+export function rollDamage(state, attacker, defender, options = {}) {
+  const base = rawDamage(state, attacker, defender, options);
+  const variance = 0.93 + rnd(state) * 0.14;
+  const crit = rnd(state) < critChance(attacker, defender);
+  return { dmg: Math.max(1, Math.round(base * variance * (crit ? 1.5 : 1))), crit };
+}
+
+export function spellAmount(state, caster, spellId, target, power = 1) {
+  const c = effective(state, caster);
+  if (spellId === 'fire') {
+    const t = effective(state, target);
+    const base = (c.int * 1.2 + 6) * K / (K + t.int) * t.terrain.fire * (1 - t.terrain.def / 2);
+    return Math.max(1, Math.round(base * power));
+  }
+  if (spellId === 'heal') return Math.max(1, Math.round((c.int * 1.4 + 12) * power));
+  if (spellId === 'rally') return power >= 1.4 ? 0.3 : power >= 1 ? 0.2 : 0.1;
+  return 0;
+}
+
+export function canCast(unit, spellId) {
+  const spell = SPELLS[spellId];
+  return Boolean(spell && unit.trait === 'skybook' && learnedSpells(unit.lv).includes(spellId) && unit.sp >= spell.cost);
+}
+
+export function expFor(attacker, defender, killed) {
+  const diff = defender.lv - attacker.lv;
+  let exp = Math.max(3, Math.min(25, 10 + diff * 3));
+  if (killed) exp += Math.max(10, Math.min(60, 25 + diff * 5)) + (defender.boss ? 40 : defender.general ? 20 : 0);
+  return exp;
+}
+
+// Adds experience; returns the level-ups it caused.
+export function addExp(unit, amount) {
+  const ups = [];
+  if (unit.side !== 'player' || unit.lv >= MAX_LEVEL) return ups;
+  unit.exp += Math.round(amount);
+  while (unit.exp >= LEVEL_EXP && unit.lv < MAX_LEVEL) {
+    unit.exp -= LEVEL_EXP;
+    const before = baseStats(unit.id, unit.lv);
+    const spellsBefore = learnedSpells(unit.lv);
+    unit.lv += 1;
+    const after = baseStats(unit.id, unit.lv);
+    const gains = {};
+    for (const stat of ['maxHp', 'atk', 'def', 'int', 'maxSp']) gains[stat] = after[stat] - before[stat];
+    unit.stats = { ...unit.stats, ...Object.fromEntries(Object.entries(gains).map(([stat, gain]) => [stat, unit.stats[stat] + gain])) };
+    unit.hp = Math.min(unit.stats.maxHp, unit.hp + gains.maxHp);
+    unit.sp = Math.min(unit.stats.maxSp, unit.sp + gains.maxSp);
+    const learned = unit.trait === 'skybook' ? learnedSpells(unit.lv).filter(id => !spellsBefore.includes(id)) : [];
+    ups.push({ lv: unit.lv, gains, learned });
+  }
+  if (unit.lv >= MAX_LEVEL) unit.exp = 0;
+  return ups;
+}

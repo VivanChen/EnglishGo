@@ -7,6 +7,10 @@ export default function ArcadeDiscovery({ lv, onSelect }) {
   const earned = Object.keys(ARCADE_GAMES).reduce((sum, game) => sum + ['practice', 'challenge'].reduce((total, mode) => total + Object.values(stageRecords(progress, lv, game, mode)).reduce((n, record) => n + (Number(record?.stars) || 0), 0), 0), 0);
   return <div className="arcade-discovery">
     <div className="arcade-island-heading"><div><b>歡迎來到遊戲探索島</b><p>先選一個世界。每次冒險，都能帶回一點英文。</p></div><span aria-label={`已收集 ${earned} 顆星`}>✦ {earned}</span></div>
+    <button type="button" className="arcade-clash-feature arcade-skybook-feature" data-module-id="skybook" onClick={() => onSelect('skybook', 'game')}>
+      <span className="arcade-clash-copy"><small>NEW · TACTICS RPG</small><strong>天書三國</strong><em lang="en">Skybook Tactics</em><span>穿越到東漢末年，和劉備、關羽、張飛並肩作戰。翻開無字天書，唸出英文單字，就能施展烈火與回春！</span><b>翻開天書出征 →</b></span>
+      <img src="/images/skybook/cover.webp" alt="" loading="lazy" draggable="false"/>
+    </button>
     <button type="button" className="arcade-clash-feature" data-module-id="wordClash" onClick={() => onSelect('wordClash', 'game')}>
       <span className="arcade-clash-copy"><small>NEW · WORD FIGHTING</small><strong>單字對決</strong><em lang="en">Word Clash</em><span>答對單字，你的角色就出招！和同學同一個螢幕對打，或挑戰電腦。</span><b>選角色開打 →</b></span>
       <img src="/images/word-clash/cover.webp" alt="" loading="lazy" draggable="false"/>

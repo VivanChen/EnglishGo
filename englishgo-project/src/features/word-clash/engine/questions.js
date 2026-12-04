@@ -18,7 +18,8 @@ export function makeQuestion(holder, pool, recent = [], direction = 'mix') {
   const distractors = [];
   for (const other of shuffle(holder, source)) {
     const label = shortMeaning(other.m);
-    if (other.w === word.w || label === meaning || distractors.some(item => item.w === other.w || shortMeaning(item.m) === label)) continue;
+    // 被禁止的 next to 禁止 would make two right answers.
+    if (other.w === word.w || label.includes(meaning) || meaning.includes(label) || distractors.some(item => item.w === other.w || shortMeaning(item.m) === label)) continue;
     distractors.push(other);
     if (distractors.length === OPTION_COUNT - 1) break;
   }

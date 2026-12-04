@@ -1,0 +1,94 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { SEALS, STORY } from '../data/story.js';
+import { play } from '../sound.js';
+import { IMG, Portrait, fill, speakerOf, useAdvanceKey, useTypewriter } from './common.jsx';
+
+// Which conditional lines a scene keeps, from what happened in battle.
+function keep(step, flags) {
+  if (!step.if) return true;
+  const negate = step.if.startsWith('!');
+  const value = Boolean(flags[step.if.replace('!', '')]);
+  return negate ? !value : value;
+}
+
+export function SealsPage({ lit = [] }) {
+  return <div className="sb-seals">
+    <div className="sb-seals-head"><small>無字天書・末頁</small><h3>六道逆命印記</h3><p>天書記著六件遺憾。改寫一件，便點亮一道印記。</p></div>
+    <ol>{SEALS.map((seal, i) => <li key={seal.id} className={lit.includes(seal.id) ? 'is-lit' : ''}>
+      <span className="sb-seal-mark" aria-hidden="true">{'壹貳參肆伍陸'[i]}</span>
+      <span><b>{seal.name}</b><small>{seal.text}</small></span>
+    </li>)}</ol>
+  </div>;
+}
+
+export default function Story({ id, profile, flags = {}, speak, onDone }) {
+  const steps = useMemo(() => (STORY[id] || []).filter(step => keep(step, flags)), [id, flags]);
+  const [index, setIndex] = useState(0);
+  const [bg, setBg] = useState(null);
+  const [cast, setCast] = useState({ left: null, right: null });
+  const [effect, setEffect] = useState(null);
+  const step = steps[index];
+  const isLine = Boolean(step?.who);
+  const speaker = isLine ? speakerOf(step.who, profile) : null;
+  const text = isLine ? fill(step.text, profile) : '';
+  const typer = useTypewriter(text);
+  const finished = useRef(false);
+  const handlers = useRef({ onDone, speak });
+  handlers.current = { onDone, speak };
+  const finish = () => {
+    if (finished.current) return;
+    finished.current = true;
+    handlers.current.onDone();
+  };
+
+  // Backdrops and effects play by themselves; everything else waits for a tap.
+  useEffect(() => {
+    if (!step) { finish(); return undefined; }
+    if (step.bg) { setBg(step.bg); setIndex(i => i + 1); return undefined; }
+    if (step.fx) {
+      setEffect(step.fx);
+      play(step.fx === 'shake' ? 'hit' : 'thunder');
+      const timer = setTimeout(() => { setEffect(null); setIndex(i => i + 1); }, step.fx === 'white' ? 1100 : 650);
+      return () => clearTimeout(timer);
+    }
+    if (step.book) play('page');
+    if (step.title) play('phase');
+    if (step.book && /^[A-Z]+$/.test(step.book)) handlers.current.speak?.(step.book.toLowerCase());
+    return undefined;
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!speaker || speaker.narrator || speaker.voice || !speaker.portrait) return;
+    setCast(previous => ({ ...previous, [speaker.side]: speaker.portrait }));
+  }, [speaker?.portrait, speaker?.side, speaker?.narrator, speaker?.voice]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const next = () => {
+    if (!step || step.bg || step.fx) return;
+    if (isLine && !typer.done) { typer.finish(); return; }
+    play('select');
+    setIndex(i => i + 1);
+  };
+  useAdvanceKey(next);
+
+  const skip = () => { play('page'); finish(); };
+
+  const speaking = speaker && !speaker.narrator && !speaker.voice ? speaker.side : null;
+  return <div className={`sb-story ${effect ? `fx-${effect}` : ''}`} onClick={next}>
+    <div className="sb-story-bg" style={bg ? { backgroundImage: `url(${IMG}/scenes/${bg}.webp)` } : undefined}/>
+    <div className="sb-story-vignette"/>
+    {['left', 'right'].map(side => cast[side] && <div key={side} className={`sb-story-actor is-${side} ${speaking === side ? 'is-speaking' : ''}`}>
+      <Portrait id={cast[side]} mirrored={side === 'right'}/>
+    </div>)}
+
+    {step?.title && <div className="sb-chapter-card"><div><h2>{fill(step.title, profile)}</h2>{step.en && <p lang="en">{step.en}</p>}<small>點一下繼續</small></div></div>}
+    {step?.book && <div className="sb-book-page"><div className={/^[A-Z]+$/.test(step.book) ? 'is-word' : ''}><small>無字天書</small><p>{step.book}</p><em>點一下繼續</em></div></div>}
+    {step?.seals && <div className="sb-book-page is-seals"><div><SealsPage/><em>點一下繼續</em></div></div>}
+
+    {isLine && <div className={`sb-story-box ${speaker.narrator ? 'is-narrator' : ''} ${speaker.voice ? 'is-voice' : ''} ${step.think ? 'is-think' : ''} is-${speaker.side}`}>
+      {speaker.name && !speaker.narrator && <span className="sb-story-name">{step.think ? `${speaker.name}（心想）` : speaker.name}</span>}
+      <p>{step.think ? `（${typer.shown}${typer.done ? '）' : ''}` : typer.shown}{typer.done && <i className="sb-next-mark" aria-hidden="true">▼</i>}</p>
+    </div>}
+
+    <button type="button" className="sb-skip" onClick={event => { event.stopPropagation(); skip(); }}>跳過劇情 ≫</button>
+  </div>;
+}

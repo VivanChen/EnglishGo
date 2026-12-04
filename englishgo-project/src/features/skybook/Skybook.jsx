@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { makeSeed } from '../doodle-brawl/engine/rng.js';
+import { buildRunePool } from '../echo-archive/chant.js';
+import { SCENARIOS } from './data/scenarios.js';
+import { CAMPAIGN } from './data/story.js';
+import { battleRank, createBattle, rosterAfter } from './engine/battle.js';
+import { play, setSoundEnabled } from './sound.js';
+import Battle from './screens/Battle.jsx';
+import Briefing from './screens/Briefing.jsx';
+import Camp from './screens/Camp.jsx';
+import { EndScreen, NewGameScreen, TitleScreen } from './screens/Menus.jsx';
+import Result from './screens/Result.jsx';
+import Story from './screens/Story.jsx';
+import { DEFAULT_PROFILE } from './screens/common.jsx';
+import './skybook.css';
+
+const SAVE_KEY = 'eg_skybook_save';
+export const DEFAULT_SAVE = {
+  v: 1, profile: DEFAULT_PROFILE, difficulty: 'normal', step: 0,
+  roster: {}, items: { herb: 2, tonic: 1 }, records: {}, flags: {}, missed: [], briefing: {}, suspended: null,
+  settings: { sfx: true, speed: 1, voice: true },
+};
+
+export function loadSave() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { /* a broken save starts fresh */ }
+  const merged = {
+    ...DEFAULT_SAVE, ...saved,
+    profile: { ...DEFAULT_SAVE.profile, ...(saved.profile || {}) },
+    items: { ...DEFAULT_SAVE.items, ...(saved.items || {}) },
+    settings: { ...DEFAULT_SAVE.settings, ...(saved.settings || {}) },
+  };
+  if (!CAMPAIGN[merged.step]) merged.step = 0;
+  // JSON turns the easy mode's unlimited undo into null.
+  if (merged.suspended && merged.suspended.undo == null) merged.suspended = { ...merged.suspended, undo: Infinity };
+  if (merged.suspended && !SCENARIOS[merged.suspended.id]) merged.suspended = null;
+  return merged;
+}
+
+const RANK_ORDER = ['C', 'B', 'A', 'S'];
+const better = (a, b) => (RANK_ORDER.indexOf(a) >= RANK_ORDER.indexOf(b) ? a : b);
+
+// A fresh battle for the campaign step, or the one the player left mid-fight.
+export function battleFor(save, id, { resume = true } = {}) {
+  if (resume && save.suspended?.id === id) return { ...save.suspended, fx: [] };
+  const brief = save.briefing?.[id] || {};
+  // In the prologue the Skybook has already warned of the ambush in the woods.
+  const marks = id === 'zhuo' ? { ambush: true } : { ...(brief.marks || {}) };
+  const state = createBattle(SCENARIOS[id], { roster: save.roster, difficulty: save.difficulty, items: save.items, seed: makeSeed(), marks });
+  if (brief.undo && Number.isFinite(state.undo)) state.undo += brief.undo;
+  return state;
+}
+
+export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps = {} }) {
+  const { V, speak = () => {}, stopSpeech = () => {}, loadExtraWords, fetchCloudVocab } = deps;
+  const [save, setSave] = useState(loadSave);
+  const [view, setView] = useState('title');
+  const [pool, setPool] = useState(() => buildRunePool(V?.[lv] || []));
+  const [battle, setBattle] = useState(null);
+  const [battleKey, setBattleKey] = useState(0);
+  const [result, setResult] = useState(null);
+  const root = useRef(null);
+  const settings = save.settings;
+  const entry = CAMPAIGN[save.step] || CAMPAIGN[0];
+
+  useEffect(() => { setSoundEnabled(settings.sfx); }, [settings.sfx]);
+  useEffect(() => {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* storage full: play on */ }
+  }, [save]);
+
+  // Words come from the learner's level, plus any extra and cloud lists.
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([loadExtraWords?.(), fetchCloudVocab?.(lv, 160)]).then(([extra, cloud]) => {
+      if (!active) return;
+      setPool(buildRunePool([...(V?.[lv] || []), ...(extra.status === 'fulfilled' ? extra.value?.[lv] || [] : []), ...(cloud.status === 'fulfilled' ? cloud.value || [] : [])]));
+    });
+    return () => { active = false; stopSpeech(); };
+  }, [lv, V, loadExtraWords, fetchCloudVocab, stopSpeech]);
+
+  // Keep the game framed under the app's navigation bar.
+  useEffect(() => {
+    const el = root.current;
+    if (!el || /jsdom/i.test(navigator.userAgent)) return;
+    const nav = document.querySelector('.eg-app-nav')?.getBoundingClientRect().height || 0;
+    el.style.setProperty('--sb-nav', `${nav}px`);
+    const top = el.getBoundingClientRect().top + window.scrollY - nav - 8;
+    if (Math.abs(window.scrollY - top) > 4) window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
+  }, [view, save.step, result]);
+  // On phones the battle fills the screen and the page must not scroll under a finger.
+  const inBattle = view === 'play' && entry.type === 'battle' && !result;
+  useEffect(() => {
+    if (!inBattle || typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 720px)').matches) return undefined;
+    const html = document.documentElement;
+    const previous = html.style.overflow;
+    html.style.overflow = 'hidden';
+    return () => { html.style.overflow = previous; };
+  }, [inBattle]);
+
+  // Enter a battle step with a battle ready.
+  useEffect(() => {
+    if (view === 'play' && entry.type === 'battle' && !battle && !result) setBattle(battleFor(save, entry.id));
+  }, [view, entry, battle, result]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setSetting = useCallback((key, value) => setSave(previous => ({ ...previous, settings: { ...previous.settings, [key]: value } })), []);
+  const advance = useCallback(() => setSave(previous => ({ ...previous, step: Math.min(CAMPAIGN.length - 1, previous.step + 1) })), []);
+  const suspend = useCallback(state => setSave(previous => ({ ...previous, suspended: state })), []);
+
+  const startNew = ({ profile, difficulty }) => {
+    setSave(previous => ({ ...DEFAULT_SAVE, settings: previous.settings, profile, difficulty }));
+    setBattle(null);
+    setResult(null);
+    setView('play');
+  };
+
+  const battleEnded = useCallback((state, log) => {
+    const won = state.outcome === 'victory';
+    const rank = won ? battleRank(state) : null;
+    for (const word of log.words) trackWeak?.(word.w, word.ok ? -1 : 1);
+    onXp?.(won ? 20 + ({ S: 10, A: 6, B: 3 }[rank] || 0) : 5);
+    setSave(previous => ({
+      ...previous,
+      suspended: null,
+      records: won ? { ...previous.records, [state.id]: { rank: previous.records[state.id] ? better(rank, previous.records[state.id].rank) : rank, turns: Math.min(state.turn, previous.records[state.id]?.turns || 99) } } : previous.records,
+    }));
+    setResult({ state, log });
+  }, [onXp, trackWeak]);
+
+  // Carry the winners' growth, items and choices into the story.
+  const keepVictory = () => {
+    const { state, log } = result;
+    const missed = [];
+    for (const word of log.words) if (!word.ok && !missed.some(item => item.w === word.w)) missed.push({ w: word.w, m: word.m });
+    setSave(previous => ({
+      ...previous,
+      roster: rosterAfter(state, previous.roster),
+      items: { ...state.items },
+      flags: { ...previous.flags, recruited: previous.flags.recruited || state.stats.recruited > 0, [`won_${state.id}`]: true },
+      missed: missed.slice(0, 10),
+      step: Math.min(CAMPAIGN.length - 1, previous.step + 1),
+    }));
+    setResult(null);
+    setBattle(null);
+  };
+
+  const retry = () => {
+    setResult(null);
+    setBattle(battleFor(save, entry.id, { resume: false }));
+    setBattleKey(value => value + 1);
+  };
+
+  const toTitle = () => {
+    stopSpeech();
+    if (result?.state.outcome === 'victory') keepVictory();
+    else if (result) { setResult(null); setBattle(null); }
+    setBattle(null);
+    setView('title');
+  };
+
+  const leaveBattle = () => { setBattle(null); setView('title'); };
+
+  let screen;
+  if (view === 'new') screen = <NewGameScreen hadSave={save.step > 0 || Boolean(save.suspended)} onStart={startNew} onBack={() => setView('title')}/>;
+  else if (view === 'play') {
+    if (entry.type === 'story') screen = <Story key={`story-${save.step}`} id={entry.id} profile={save.profile} flags={save.flags} speak={speak} onDone={advance}/>;
+    else if (entry.type === 'camp') screen = <Camp key={`camp-${save.step}`} save={save} profile={save.profile} pool={pool} speak={speak} onDone={({ herbs, words }) => {
+      for (const word of words) trackWeak?.(word.w, word.ok ? -1 : 1);
+      setSave(previous => ({ ...previous, items: { ...previous.items, herb: (previous.items.herb || 0) + herbs }, missed: [], step: previous.step + 1 }));
+    }}/>;
+    else if (entry.type === 'briefing') screen = <Briefing key={`brief-${save.step}`} id={entry.id} speak={speak} onStart={({ marks, undo }) => {
+      setSave(previous => ({ ...previous, briefing: { ...previous.briefing, [entry.id]: { marks, undo } }, step: previous.step + 1 }));
+    }}/>;
+    else if (entry.type === 'battle') {
+      if (result) screen = <Result result={result} profile={save.profile} speak={speak} onContinue={() => { play('pick'); keepVictory(); }} onRetry={retry} onTitle={toTitle}/>;
+      else if (battle) screen = <Battle key={`battle-${battleKey}-${save.step}`} initial={battle} profile={save.profile} pool={pool} settings={settings} onSetting={setSetting} speak={speak} onSuspend={suspend} onEnd={battleEnded} onQuit={leaveBattle}/>;
+      else screen = <div className="sb-loading">佈陣中……</div>;
+    } else screen = <EndScreen save={save} onTitle={() => setView('title')}/>;
+  } else screen = <TitleScreen save={save} settings={settings} onSetting={setSetting} onBack={onBack} onNew={() => setView('new')} onContinue={() => { setBattle(null); setView('play'); }}/>;
+
+  const kind = view === 'play' ? (entry.type === 'battle' && result ? 'result' : entry.type) : view;
+  return <div ref={root} className={`sb-root is-${kind}`}>{screen}</div>;
+}

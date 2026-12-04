@@ -1,0 +1,93 @@
+// Terrain and unit classes for 天書三國 (Skybook Tactics).
+//
+// Move costs are per move type; null means impassable. `def` is the share of
+// damage the terrain absorbs, `fire` scales the Fire spell on that tile, and
+// `heal` is the share of max HP a unit standing there recovers at the start
+// of its side's phase.
+export const TERRAIN = {
+  plain: { name: '平原', en: 'Plain', cost: { foot: 1, horse: 1 }, def: 0, fire: 1 },
+  road: { name: '道路', en: 'Road', cost: { foot: 1, horse: 1 }, def: 0, fire: 1 },
+  forest: { name: '樹林', en: 'Forest', cost: { foot: 2, horse: 3 }, def: 0.2, fire: 1.3 },
+  hill: { name: '丘陵', en: 'Hill', cost: { foot: 2, horse: 2 }, def: 0.15, fire: 1, high: true },
+  mountain: { name: '山地', en: 'Mountain', cost: { foot: 3, horse: null }, def: 0.3, fire: 1, high: true },
+  river: { name: '河流', en: 'River', cost: { foot: null, horse: null }, def: 0, fire: 0.6 },
+  ford: { name: '淺灘', en: 'Shallows', cost: { foot: 3, horse: 2 }, def: -0.1, fire: 0.6 },
+  bridge: { name: '木橋', en: 'Bridge', cost: { foot: 1, horse: 1 }, def: 0, fire: 0.8 },
+  village: { name: '村莊', en: 'Village', cost: { foot: 1, horse: 1 }, def: 0.1, fire: 1, heal: 0.15 },
+  ruins: { name: '廢墟', en: 'Ruins', cost: { foot: 1, horse: 1 }, def: 0.05, fire: 1 },
+  camp: { name: '營寨', en: 'Camp', cost: { foot: 1, horse: 1 }, def: 0.2, fire: 1, heal: 0.15 },
+  bigtree: { name: '古樹', en: 'Old Tree', cost: { foot: 2, horse: 3 }, def: 0.2, fire: 1.3, high: true },
+};
+
+// One character per tile in a scenario's map rows.
+export const MAP_KEYS = {
+  '.': 'plain', '=': 'road', f: 'forest', h: 'hill', m: 'mountain', '~': 'river', _: 'ford',
+  b: 'bridge', v: 'village', r: 'ruins', c: 'camp', T: 'bigtree',
+};
+
+// `kind` drives the advantage triangle: horse beats foot, foot beats bow,
+// bow beats horse. Mages stand outside it. Stats grow by `grow` per level.
+export const CLASSES = {
+  lord: {
+    name: '君主', en: 'Lord', kind: 'foot', move: 'foot', mov: 4, range: [1, 1],
+    base: { hp: 48, atk: 15, def: 11, int: 10 }, grow: { hp: 5.2, atk: 1.8, def: 1.5, int: 1 },
+    blurb: '攻守平衡的領袖。他若撤退，戰役就失敗了。',
+  },
+  infantry: {
+    name: '步兵', en: 'Infantry', kind: 'foot', move: 'foot', mov: 4, range: [1, 1], trait: 'formation',
+    base: { hp: 40, atk: 14, def: 10, int: 4 }, grow: { hp: 4.5, atk: 1.6, def: 1.6, int: 0.4 },
+    blurb: '耐打的前排，剋制弓兵、怕騎兵。和其他步兵站在一起更堅固。',
+  },
+  cavalry: {
+    name: '騎兵', en: 'Cavalry', kind: 'horse', move: 'horse', mov: 6, range: [1, 1], trait: 'charge',
+    base: { hp: 38, atk: 16, def: 8, int: 4 }, grow: { hp: 4.2, atk: 1.9, def: 1.2, int: 0.4 },
+    blurb: '跑得遠、打得重，剋制步兵、怕弓兵。進不了山地，樹林也難走。',
+  },
+  archer: {
+    name: '弓兵', en: 'Archer', kind: 'bow', move: 'foot', mov: 4, range: [2, 3], trait: 'highground',
+    base: { hp: 32, atk: 14, def: 6, int: 5 }, grow: { hp: 3.6, atk: 1.7, def: 1, int: 0.5 },
+    blurb: '隔 2～3 格放箭，剋制騎兵。被貼身時無法反擊，要有人保護。',
+  },
+  sage: {
+    name: '行軍參謀', en: 'Strategist', kind: 'mage', move: 'foot', mov: 4, range: [1, 1], trait: 'skybook',
+    base: { hp: 34, atk: 9, def: 7, int: 16 }, grow: { hp: 3.6, atk: 0.9, def: 1, int: 2.1 },
+    sp: { base: 20, grow: 2 },
+    blurb: '翻開無字天書、唸出英文單字，就能施展烈火、回春與鼓舞。身子骨弱，別站在最前面。',
+  },
+  peasant: {
+    name: '流民', en: 'Refugee', kind: 'foot', move: 'foot', mov: 3, range: [1, 1], trait: 'surrender',
+    base: { hp: 26, atk: 10, def: 5, int: 2 }, grow: { hp: 3, atk: 1, def: 0.8, int: 0.2 },
+    blurb: '因饑荒被迫拿起鋤頭的百姓。劉備或軍師站在旁邊，就能招降他們。',
+  },
+  civilian: {
+    name: '百姓', en: 'Villager', kind: 'civ', move: 'foot', mov: 3, range: [0, 0], trait: 'evacuate',
+    base: { hp: 26, atk: 0, def: 4, int: 2 }, grow: { hp: 2, atk: 0, def: 0.5, int: 0 },
+    blurb: '不會打仗。帶他們走到地圖上發光的撤離點，就能平安離開戰場。',
+  },
+  taoist: {
+    name: '道士', en: 'Taoist', kind: 'mage', move: 'foot', mov: 4, range: [1, 2], trait: 'talisman', magic: true,
+    base: { hp: 30, atk: 8, def: 6, int: 14 }, grow: { hp: 3.4, atk: 0.8, def: 0.9, int: 1.8 },
+    blurb: '太平道的術士。會用符水替同伴療傷，也會施放妖術。優先解決他！',
+  },
+  brute: {
+    name: '力士', en: 'Brute', kind: 'foot', move: 'foot', mov: 3, range: [1, 1],
+    base: { hp: 56, atk: 17, def: 9, int: 2 }, grow: { hp: 6, atk: 1.9, def: 1.3, int: 0.2 },
+    blurb: '又慢又硬、出手很重。用騎兵和弓兵消耗他。',
+  },
+};
+
+export const ADVANTAGE = { horse: 'foot', foot: 'bow', bow: 'horse' };
+
+// Class and personal traits, shown in the unit panel.
+export const TRAITS = {
+  formation: { name: '列陣', en: 'Formation', text: '每有一名相鄰的步兵系友軍，防禦 +10%（最多 +20%）。' },
+  charge: { name: '衝鋒', en: 'Charge', text: '移動 4 格以上再攻擊，傷害 +20%。' },
+  highground: { name: '居高', en: 'High Ground', text: '站在丘陵、山地或古樹上，射程 +1。' },
+  skybook: { name: '天書', en: 'Skybook', text: '可施展天書策略。全力詠唱拼出單字，威力 ×1.4。' },
+  surrender: { name: '願降', en: 'Will Surrender', text: '劉備或軍師相鄰時，可以「招降」，不必擊倒。' },
+  evacuate: { name: '撤離', en: 'Evacuate', text: '走到撤離點後可以「撤離」，平安離開戰場。' },
+  talisman: { name: '符水', en: 'Talisman', text: '可治療 2 格內的友軍。' },
+  benevolence: { name: '仁德', en: 'Benevolence', text: '我方回合開始時，相鄰友軍恢復 10% 兵力。' },
+  slayer: { name: '斬將', en: 'General Slayer', text: '對敵將傷害 +30%，暴擊率提高。' },
+  roar: { name: '燕人怒吼', en: 'Roar', text: '兵力低於一半時，攻擊 +25%。' },
+};

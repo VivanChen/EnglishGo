@@ -1,0 +1,89 @@
+import { useMemo, useRef, useState } from 'react';
+import { makeSeed } from '../../doodle-brawl/engine/rng.js';
+import { CLASSES, TRAITS } from '../data/classes.js';
+import { ITEMS } from '../data/spells.js';
+import { UNITS } from '../data/units.js';
+import { baseStats } from '../engine/combat.js';
+import { play } from '../sound.js';
+import { KIND } from './Help.jsx';
+import WordPrompt from './WordPrompt.jsx';
+import { IMG, Portrait, fill, heroArt } from './common.jsx';
+
+const ROSTER = ['liubei', 'guanyu', 'zhangfei', 'hero', 'militia'];
+const ROUNDS = 3;
+
+// A night in camp between battles: look over the troops, and let Zhang Fei
+// quiz the strategist on words for a few spare herbs.
+export default function Camp({ save, profile, pool, speak, onDone }) {
+  const [stage, setStage] = useState('camp');
+  const [round, setRound] = useState(0);
+  const [score, setScore] = useState(0);
+  const holder = useRef({ rng: makeSeed() });
+  const recent = useRef([]);
+  const missed = save.missed || [];
+  const reviewPool = useMemo(() => [...missed, ...(pool || [])], [missed, pool]);
+  // Words missed in battle come back first, one per round: every other word
+  // counts as just asked, so the question has to land on the missed one.
+  const target = missed[round];
+  const roundRecent = target ? { current: reviewPool.map(word => word.w).filter(w => w !== target.w) } : recent;
+
+  const answers = useRef([]);
+  const answered = ({ word }) => {
+    const ok = word.ok;
+    answers.current.push(word);
+    const nextScore = score + (ok ? 1 : 0);
+    setScore(nextScore);
+    if (round + 1 >= ROUNDS) { setStage('done'); play(nextScore ? 'treasure' : 'select'); }
+    else setRound(round + 1);
+  };
+
+  const leave = () => onDone({ herbs: stage === 'done' ? score : 0, words: answers.current });
+
+  return <div className="sb-camp" style={{ backgroundImage: `url(${IMG}/scenes/peach.webp)` }}>
+    <div className="sb-title-shade"/>
+    <div className="sb-sheet sb-camp-sheet">
+      <header><small>序章・涿郡</small><h3>營中夜談</h3></header>
+      <div className="sb-roster">{ROSTER.map(id => {
+        const lv = Math.max(save.roster?.[id]?.lv || UNITS[id].lv || 1, 1);
+        const stats = baseStats(id, lv);
+        const cls = CLASSES[UNITS[id].cls];
+        const trait = TRAITS[UNITS[id].trait || cls.trait];
+        return <article key={id}>
+          <Portrait id={id === 'hero' ? heroArt(profile) : UNITS[id].portrait}/>
+          <div>
+            <b>{id === 'hero' ? profile.name : fill(UNITS[id].name, profile)}</b>
+            <small><span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {id === 'hero' ? '行軍參謀' : cls.name}・Lv {lv}</small>
+            <small>兵力 {stats.maxHp}・攻 {stats.atk}・防 {stats.def}・智 {stats.int}</small>
+            {trait && <small className="sb-trait">【{trait.name}】{trait.text}</small>}
+          </div>
+        </article>;
+      })}</div>
+
+      {stage === 'camp' && <div className="sb-camp-talk">
+        <Portrait id="zhangfei"/>
+        <div>
+          <b>張飛</b>
+          <p>軍師！你那個叫「英文」的咒語，教俺幾個字！你考考自己，答對一題，俺就把偷藏的傷藥分你一包！</p>
+          <div className="sb-row">
+            <button type="button" className="sb-btn is-primary" onClick={() => { play('pick'); setStage('quiz'); }}>好，來吧！（{ROUNDS} 題）</button>
+            <button type="button" className="sb-btn is-ghost" onClick={leave}>今晚先休息</button>
+          </div>
+          {missed.length > 0 && <small className="sb-muted">會優先複習你在戰場上唸錯的字：{missed.slice(0, 4).map(word => word.w).join('、')}</small>}
+        </div>
+      </div>}
+
+      {stage === 'done' && <div className="sb-camp-talk">
+        <Portrait id="zhangfei"/>
+        <div>
+          <b>張飛</b>
+          <p>{score === ROUNDS ? '哈哈哈！全對！軍師果然厲害，這些傷藥全拿去！' : score ? `答對 ${score} 題！說好的，傷藥給你！` : '一題都沒對？哈哈，沒關係，明天俺再陪你練！'}</p>
+          {score > 0 && <p className="sb-reward">獲得 {ITEMS.herb.name} ×{score}</p>}
+          <button type="button" className="sb-btn is-primary" onClick={leave}>出發</button>
+        </div>
+      </div>}
+    </div>
+
+    {stage === 'quiz' && <WordPrompt key={round} pool={reviewPool} holder={holder} recent={roundRecent} speak={speak} modes={['choice']}
+      title={`張飛的考題 ${round + 1}／${ROUNDS}`} hint="答對一題，換一包傷藥。" okText="答對了！張飛拍手叫好！" badText="答錯了……記住它，下次就會了" actionLabel="下一題" onDone={answered}/>}
+  </div>;
+}

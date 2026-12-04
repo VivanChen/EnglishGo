@@ -1,0 +1,541 @@
+// The battle state machine. Every action takes a state and returns a new
+// one (the input is never changed) with `fx` listing what happened, in
+// order, for the screen to animate. Scenario scripts (events, objectives)
+// live in data/scenarios.js and are looked up by the battle's id.
+import { CLASSES } from '../data/classes.js';
+import { SCENARIOS } from '../data/scenarios.js';
+import { EQUIPS, ITEMS, SPELLS } from '../data/spells.js';
+import { UNITS } from '../data/units.js';
+import { DIFFICULTY, addExp, baseStats, canCast, effective, enemyStats, expFor, inRange, rollDamage, spellAmount } from './combat.js';
+import { planTurn } from './ai.js';
+import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, unitAt } from './grid.js';
+
+const extraScenarios = {};
+export function registerScenario(scenario) { extraScenarios[scenario.id] = scenario; }
+export const scenarioOf = state => extraScenarios[state.id] || SCENARIOS[state.id];
+
+const clone = value => (typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value)));
+const byUid = (state, uid) => state.units.find(unit => unit.uid === uid);
+export const findUnit = (state, idOrTag) => state.units.find(unit => unit.id === idOrTag || unit.tag === idOrTag) || null;
+
+export function createBattle(scenario, { roster = {}, difficulty = 'normal', items = {}, seed = 1, marks = {} } = {}) {
+  if (!SCENARIOS[scenario.id]) registerScenario(scenario);
+  const state = {
+    id: scenario.id, turn: 1, phase: 'player', rng: seed >>> 0, difficulty,
+    map: parseMap(scenario.map),
+    units: [], items: { ...items }, flags: {}, fired: [], fx: [], words: [], duels: [], queue: [],
+    outcome: null, reason: '', bonus: [], undo: DIFFICULTY[difficulty]?.undo ?? 3, marks: { ...marks },
+    stats: { retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, mvp: {} },
+    treasure: scenario.treasure ? { ...scenario.treasure, found: false } : null,
+    nextUid: 1,
+  };
+  for (const deploy of scenario.deploy) addUnit(state, { ...deploy, side: 'player', ...(roster[deploy.id] || {}) });
+  for (const enemy of scenario.enemies) if (allowed(enemy, difficulty)) addUnit(state, { ...enemy, side: 'enemy' });
+  runEvents(state, { start: true });
+  runEvents(state, { turn: 1, phase: 'player' });
+  state.fx.unshift({ type: 'phase', phase: 'player', turn: 1 });
+  return state;
+}
+
+const allowed = (entry, difficulty) => (!entry.hardOnly || difficulty === 'hard') && (!entry.notEasy || difficulty !== 'easy');
+
+function addUnit(state, entry) {
+  const template = UNITS[entry.id];
+  if (!template) throw new Error(`Unknown unit ${entry.id}`);
+  const cls = CLASSES[template.cls];
+  const lv = Math.max(entry.lv ?? template.lv ?? 1, entry.minLv || 0);
+  let stats = baseStats(entry.id, lv);
+  if (entry.side === 'enemy') stats = enemyStats(stats, state.difficulty);
+  const spot = unitAt(state, entry.x, entry.y) ? freeTileNear(state, entry.x, entry.y, cls.move) : { x: entry.x, y: entry.y };
+  const unit = {
+    uid: `u${state.nextUid++}`, id: entry.id, tag: entry.tag || entry.id, side: entry.side,
+    cls: template.cls, move: cls.move, trait: template.trait || null,
+    name: template.name, title: template.title || cls.name, lv, exp: entry.exp || 0,
+    stats, hp: stats.maxHp, sp: stats.maxSp, x: spot.x, y: spot.y,
+    moved: false, acted: false, moveDist: 0, from: null,
+    ai: entry.side === 'enemy' ? { type: 'charge', ...(entry.ai || {}), post: { x: spot.x, y: spot.y } } : null,
+    buffs: [], equip: entry.equip || null, general: Boolean(template.general), boss: Boolean(template.boss), out: false,
+  };
+  state.units.push(unit);
+  return unit;
+}
+
+// ─── Events ────────────────────────────────────────────────────────────────
+
+function matches(state, when, trigger) {
+  if (when.start) return Boolean(trigger.start);
+  if (when.turn != null) return trigger.turn === when.turn && trigger.phase === (when.phase || 'player');
+  if (when.defeated) return trigger.defeated === when.defeated;
+  if (when.hpBelow) {
+    if (!trigger.damaged) return false;
+    const [tag, share] = when.hpBelow;
+    const unit = findUnit(state, tag);
+    return Boolean(unit && !unit.out && unit.hp < unit.stats.maxHp * share);
+  }
+  if (when.enter) {
+    if (!trigger.acted) return false;
+    const [x1, y1, x2, y2] = when.enter.rect;
+    return living(state).some(unit => unit.side === (when.enter.side || 'player') && unit.x >= x1 && unit.x <= x2 && unit.y >= y1 && unit.y <= y2);
+  }
+  if (when.plundered) return Boolean(trigger.plundered);
+  if (when.recruited) return Boolean(trigger.recruited);
+  if (when.evacuated) return when.evacuated === true ? Boolean(trigger.evacuated) : trigger.evacuated === when.evacuated;
+  if (when.flag) return trigger.flag === when.flag;
+  return false;
+}
+
+function runEvents(state, trigger) {
+  const scenario = scenarioOf(state);
+  for (const event of scenario.events || []) {
+    if (state.outcome || state.fired.includes(event.id)) continue;
+    if (!matches(state, event.when, trigger)) continue;
+    if (event.if && !event.if(state)) continue;
+    state.fired.push(event.id);
+    for (const step of event.do) applyStep(state, step);
+  }
+}
+
+function applyStep(state, step) {
+  if (step.say) state.fx.push({ type: 'say', lines: step.say });
+  if (step.tip) state.fx.push({ type: 'tip', text: step.tip });
+  if (step.spawn) {
+    const uids = [];
+    for (const entry of step.spawn) {
+      if (!allowed(entry, state.difficulty)) continue;
+      const unit = addUnit(state, entry);
+      if (entry.side === 'enemy' && state.phase === 'enemy') unit.acted = true; // arrives, acts next turn
+      uids.push(unit.uid);
+    }
+    if (uids.length) state.fx.push({ type: 'spawn', uids });
+  }
+  if (step.surrender) {
+    const uids = [];
+    for (const unit of living(state).filter(u => CLASSES[u.cls].trait === 'surrender' && (step.surrender === true || u.tag === step.surrender))) {
+      unit.out = true;
+      unit.surrendered = true;
+      state.stats.recruited += 1;
+      uids.push(unit.uid);
+    }
+    if (uids.length) state.fx.push({ type: 'surrender', uids });
+  }
+  if (step.wake) for (const unit of state.units.filter(u => u.tag === step.wake || u.id === step.wake)) if (unit.ai) unit.ai.awake = true;
+  if (step.flag) { state.flags[step.flag] = true; runEvents(state, { flag: step.flag }); }
+  if (step.win) setOutcome(state, 'victory', step.win === true ? '' : step.win);
+  if (step.lose) setOutcome(state, 'defeat', step.lose === true ? '' : step.lose);
+}
+
+function setOutcome(state, outcome, reason = '') {
+  if (state.outcome) return;
+  state.outcome = outcome;
+  state.reason = reason;
+  if (outcome === 'victory') {
+    const scenario = scenarioOf(state);
+    state.bonus = (scenario.bonus || []).map(goal => ({ id: goal.id, text: goal.text, done: Boolean(goal.check(state)) }));
+  }
+  state.fx.push({ type: 'outcome', outcome, reason });
+}
+
+function checkOutcome(state) {
+  if (state.outcome) return;
+  const scenario = scenarioOf(state);
+  const lost = (scenario.lose || []).map(id => findUnit(state, id)).find(unit => unit?.out);
+  if (lost) return setOutcome(state, 'defeat', `${displayName(lost)}撤退了`);
+  const { win } = scenario;
+  if (win.defeat) {
+    const targets = state.units.filter(unit => unit.tag === win.defeat || unit.id === win.defeat);
+    if (targets.length && targets.every(unit => unit.out)) return setOutcome(state, 'victory', win.text || '');
+  }
+  if (win.rout && state.units.filter(unit => unit.side === 'enemy').every(unit => unit.out)) setOutcome(state, 'victory', win.text || '');
+}
+
+const displayName = unit => (unit.id === 'hero' ? '軍師' : unit.name);
+
+// ─── Shared resolution ─────────────────────────────────────────────────────
+
+function knockOut(state, unit, by) {
+  unit.out = true;
+  unit.hp = 0;
+  const scenario = scenarioOf(state);
+  state.fx.push({ type: 'retreat', uid: unit.uid, line: scenario.retreatLines?.[unit.id] || null });
+  const trait = CLASSES[unit.cls].trait;
+  if (trait === 'evacuate') state.stats.civiliansDown += 1;
+  else if (unit.side === 'player') state.stats.retreated.push(unit.id);
+  else if (trait === 'surrender') state.stats.refugeesDown += 1;
+  else state.stats.defeated += 1;
+  if (by?.side === 'player') state.stats.mvp[by.id] = (state.stats.mvp[by.id] || 0) + (unit.boss ? 5 : unit.general ? 3 : 1);
+  runEvents(state, { defeated: unit.tag });
+  if (unit.tag !== unit.id) runEvents(state, { defeated: unit.id });
+  checkOutcome(state);
+}
+
+function giveExp(state, unit, amount) {
+  if (unit.side !== 'player' || unit.out || amount <= 0) return;
+  const ups = addExp(unit, amount);
+  state.fx.push({ type: 'exp', uid: unit.uid, amount: Math.round(amount) });
+  for (const up of ups) state.fx.push({ type: 'levelup', uid: unit.uid, ...up });
+}
+
+function strike(state, attacker, defender, counter = false) {
+  const { dmg, crit } = rollDamage(state, attacker, defender, { counter });
+  const dealt = Math.min(defender.hp, dmg);
+  defender.hp -= dealt;
+  state.fx.push({ type: 'hit', uid: attacker.uid, target: defender.uid, dmg, crit, counter });
+  const killed = defender.hp <= 0;
+  giveExp(state, attacker, expFor(attacker, defender, killed) * (counter ? 0.5 : 1));
+  if (killed) knockOut(state, defender, attacker);
+  else runEvents(state, { damaged: true });
+  return killed;
+}
+
+function resolveAttack(state, attacker, defender) {
+  const killed = strike(state, attacker, defender);
+  if (!killed && !state.outcome && !attacker.out && inRange(state, defender, attacker, defender)) strike(state, defender, attacker, true);
+}
+
+function finishAction(state, unit) {
+  unit.acted = true;
+  unit.moved = true;
+  if (unit.side === 'player' && state.treasure && !state.treasure.found && unit.x === state.treasure.x && unit.y === state.treasure.y) {
+    state.treasure.found = true;
+    const { item } = state.treasure;
+    if (EQUIPS[item]) unit.equip = item;
+    else state.items[item] = (state.items[item] || 0) + 1;
+    state.fx.push({ type: 'treasure', uid: unit.uid, item });
+  }
+  if (unit.side === 'player') runEvents(state, { acted: true });
+  checkOutcome(state);
+}
+
+// ─── Player actions ────────────────────────────────────────────────────────
+
+export const moveRange = (state, unit) => reachable(state, unit, effective(state, unit).mov);
+
+export function canAct(state, unit) {
+  return Boolean(unit && !unit.out && unit.side === 'player' && state.phase === 'player' && !state.outcome && !unit.acted);
+}
+
+export function moveUnit(input, uid, x, y) {
+  const state = clone(input);
+  state.fx = [];
+  const unit = byUid(state, uid);
+  if (!canAct(state, unit) || unit.from) return input;
+  const reach = moveRange(state, unit);
+  const node = reach.get(key(x, y));
+  if (!node || node.blocked) return input;
+  const path = pathTo(reach, x, y);
+  unit.from = { x: unit.x, y: unit.y };
+  unit.x = x;
+  unit.y = y;
+  unit.moveDist = path.length - 1;
+  if (path.length > 1) state.fx.push({ type: 'move', uid, path });
+  return state;
+}
+
+export function cancelMove(input, uid) {
+  const state = clone(input);
+  state.fx = [];
+  const unit = byUid(state, uid);
+  if (!unit?.from || unit.acted) return input;
+  unit.x = unit.from.x;
+  unit.y = unit.from.y;
+  unit.from = null;
+  unit.moveDist = 0;
+  return state;
+}
+
+export function attackUnit(input, uid, targetUid) {
+  const state = clone(input);
+  state.fx = [];
+  const unit = byUid(state, uid), target = byUid(state, targetUid);
+  if (!canAct(state, unit) || !target || target.out || target.side === unit.side || !inRange(state, unit, target)) return input;
+  resolveAttack(state, unit, target);
+  finishAction(state, unit);
+  return state;
+}
+
+export const spellTargets = (state, unit, spellId) => {
+  const spell = SPELLS[spellId];
+  return living(state).filter(other => {
+    const d = manhattan(unit, other);
+    if (d < spell.range[0] || d > spell.range[1]) return false;
+    return spell.target === 'enemy' ? other.side !== unit.side : other.side === unit.side;
+  });
+};
+
+// `power` is SPELL_POWER for how the word went; `word` is logged for review.
+export function castSpell(input, uid, spellId, targetUid, power = 1, word = null) {
+  const state = clone(input);
+  state.fx = [];
+  const unit = byUid(state, uid), target = byUid(state, targetUid);
+  if (!canAct(state, unit) || !canCast(unit, spellId) || !target || !spellTargets(state, unit, spellId).some(other => other.uid === targetUid)) return input;
+  unit.sp -= SPELLS[spellId].cost;
+  if (word) state.words.push({ ...word, spell: spellId });
+  const amount = spellAmount(state, unit, spellId, target, power);
+  if (spellId === 'fire') {
+    const dealt = Math.min(target.hp, amount);
+    target.hp -= dealt;
+    state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount, power });
+    const killed = target.hp <= 0;
+    giveExp(state, unit, expFor(unit, target, killed) + 4);
+    if (killed) knockOut(state, target, unit);
+    else runEvents(state, { damaged: true });
+  } else if (spellId === 'heal') {
+    const healed = Math.min(amount, target.stats.maxHp - target.hp);
+    target.hp += healed;
+    state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount: healed, power });
+    giveExp(state, unit, 8 + Math.round(healed / 6));
+  } else if (spellId === 'rally') {
+    target.buffs = target.buffs.filter(buff => buff.type !== 'rally').concat({ type: 'rally', amount, turns: 2 });
+    state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount, power });
+    giveExp(state, unit, 12);
+  }
+  finishAction(state, unit);
+  return state;
+}
+
+export const itemTargets = (state, unit, itemId) => {
+  const item = ITEMS[itemId];
+  return living(state).filter(other => other.side === unit.side && manhattan(unit, other) <= item.range[1]
+    && (item.sp ? other.stats.maxSp > 0 : true));
+};
+
+export function useItem(input, uid, itemId, targetUid) {
+  const state = clone(input);
+  state.fx = [];
+  const unit = byUid(state, uid), target = byUid(state, targetUid);
+  const item = ITEMS[itemId];
+  if (!canAct(state, unit) || !item || !(state.items[itemId] > 0) || !target || !itemTargets(state, unit, itemId).some(other => other.uid === targetUid)) return input;
+  state.items[itemId] -= 1;
+  if (item.heal) {
+    const healed = Math.min(Math.round(target.stats.maxHp * item.heal), target.stats.maxHp - target.hp);
+    target.hp += healed;
+    state.fx.push({ type: 'heal', uid: targetUid, amount: healed, source: itemId });
+  }
+  if (item.sp) {
+    const gained = Math.min(item.sp, target.stats.maxSp - target.sp);
+    target.sp += gained;
+    state.fx.push({ type: 'sp', uid: targetUid, amount: gained, source: itemId });
+  }
+  finishAction(state, unit);
+  return state;
+}
+
+// Liu Bei or the strategist can talk a famine refugee into laying down arms.
+export const recruitTargets = (state, unit) => (unit && (unit.id === 'liubei' || unit.trait === 'skybook')
+  ? living(state).filter(other => other.side !== unit.side && CLASSES[other.cls].trait === 'surrender' && manhattan(other, unit) === 1)
+  : []);
+
+export function recruitUnit(input, uid, targetUid) {
+  const state = clone(input);
+  state.fx = [];
+  const unit = byUid(state, uid), target = byUid(state, targetUid);
+  if (!canAct(state, unit) || !recruitTargets(state, unit).some(other => other.uid === targetUid)) return input;
+  target.out = true;
+  target.surrendered = true;
+  state.stats.recruited += 1;
+  state.fx.push({ type: 'surrender', uids: [targetUid], by: uid });
+  giveExp(state, unit, 15);
+  runEvents(state, { recruited: true });
+  finishAction(state, unit);
+  return state;
+}
+
+export const canEvacuate = (state, unit) => Boolean(unit && CLASSES[unit.cls].trait === 'evacuate'
+  && (scenarioOf(state).exits || []).some(exit => exit.x === unit.x && exit.y === unit.y));
+
+export function evacuateUnit(input, uid) {
+  const state = clone(input);
+  state.fx = [];
+  const unit = byUid(state, uid);
+  if (!canAct(state, unit) || !canEvacuate(state, unit)) return input;
+  unit.out = true;
+  unit.safe = true;
+  state.stats.evacuated.push(unit.id);
+  state.fx.push({ type: 'evacuate', uid });
+  runEvents(state, { evacuated: unit.id });
+  finishAction(state, unit);
+  return state;
+}
+
+export function waitUnit(input, uid) {
+  const state = clone(input);
+  state.fx = [];
+  const unit = byUid(state, uid);
+  if (!canAct(state, unit)) return input;
+  finishAction(state, unit);
+  return state;
+}
+
+// A duel the player accepted: `won` comes from the duel screen.
+export const duelEntry = (state, hero, foe) => (scenarioOf(state).duels || []).find(duel =>
+  duel.hero === hero.id && (duel.foe === foe.id || duel.foe === foe.tag) && !state.duels.includes(`${duel.hero}:${duel.foe}`)) || null;
+export const duelFor = (state, hero, foe) => {
+  const duel = duelEntry(state, hero, foe);
+  return duel && (!duel.requires || duel.requires(state, foe)) ? duel : null;
+};
+
+export function resolveDuel(input, heroUid, foeUid, won, words = []) {
+  const state = clone(input);
+  state.fx = [];
+  const hero = byUid(state, heroUid), foe = byUid(state, foeUid);
+  const duel = hero && foe && duelFor(state, hero, foe);
+  if (!canAct(state, hero) || !duel || foe.out) return input;
+  state.duels.push(`${duel.hero}:${duel.foe}`);
+  state.words.push(...words.map(word => ({ ...word, duel: true })));
+  if (won) {
+    state.stats.duelsWon += 1;
+    state.flags[`duel_${duel.foe}`] = true;
+    if (duel.win) state.fx.push({ type: 'say', lines: duel.win });
+    state.fx.push({ type: 'hit', uid: heroUid, target: foeUid, dmg: foe.hp, crit: true, duel: true });
+    giveExp(state, hero, expFor(hero, foe, true) + 20);
+    knockOut(state, foe, hero);
+    // Seeing their officer cut down in single combat shakes the rebels.
+    if (!state.outcome) for (const unit of living(state).filter(other => other.side === foe.side)) {
+      unit.buffs = unit.buffs.filter(buff => buff.type !== 'shaken').concat({ type: 'shaken', turns: 99 });
+    }
+  } else {
+    if (duel.lose) state.fx.push({ type: 'say', lines: duel.lose });
+    const dmg = Math.min(hero.hp - 1, Math.round(hero.stats.maxHp * 0.3));
+    hero.hp -= dmg;
+    state.fx.push({ type: 'hit', uid: foeUid, target: heroUid, dmg, crit: false, duel: true });
+    giveExp(state, hero, 15);
+  }
+  finishAction(state, hero);
+  return state;
+}
+
+// ─── Phases ────────────────────────────────────────────────────────────────
+
+function tickBuffs(state, side) {
+  for (const unit of state.units.filter(other => other.side === side)) {
+    unit.buffs = unit.buffs.map(buff => ({ ...buff, turns: buff.turns - 1 })).filter(buff => buff.turns > 0);
+  }
+}
+
+function phaseHeals(state, side) {
+  for (const unit of living(state).filter(other => other.side === side)) {
+    const terrain = terrainAt(state.map, unit.x, unit.y);
+    let share = terrain.heal || 0;
+    if (side === 'player' && unit.id !== 'liubei' && living(state).some(other => other.id === 'liubei' && other.side === side && manhattan(other, unit) === 1)) share += 0.1;
+    const amount = Math.min(Math.round(unit.stats.maxHp * share), unit.stats.maxHp - unit.hp);
+    if (amount > 0) {
+      unit.hp += amount;
+      state.fx.push({ type: 'heal', uid: unit.uid, amount, source: terrain.heal ? terrainKey(state.map, unit.x, unit.y) : 'benevolence' });
+    }
+    if (side === 'player' && unit.stats.maxSp) unit.sp = Math.min(unit.stats.maxSp, unit.sp + 2);
+  }
+}
+
+export function endPlayerPhase(input) {
+  const state = clone(input);
+  state.fx = [];
+  if (state.phase !== 'player' || state.outcome) return input;
+  for (const unit of state.units) { unit.from = null; if (unit.side === 'player') { unit.acted = true; unit.moved = true; } }
+  state.phase = 'enemy';
+  state.fx.push({ type: 'phase', phase: 'enemy', turn: state.turn });
+  for (const unit of state.units.filter(other => other.side === 'enemy')) { unit.acted = false; unit.moved = false; unit.moveDist = 0; }
+  phaseHeals(state, 'enemy');
+  tickBuffs(state, 'enemy');
+  runEvents(state, { turn: state.turn, phase: 'enemy' });
+  state.queue = enemyOrder(state);
+  return state;
+}
+
+// Healers go first so they can patch up last turn's wounds; then whoever is
+// closest to the player's units.
+function enemyOrder(state) {
+  const players = living(state).filter(unit => unit.side === 'player');
+  const near = unit => Math.min(...players.map(player => manhattan(player, unit)), 99);
+  return living(state).filter(unit => unit.side === 'enemy')
+    .sort((a, b) => (CLASSES[b.cls].trait === 'talisman') - (CLASSES[a.cls].trait === 'talisman') || near(a) - near(b))
+    .map(unit => unit.uid);
+}
+
+// One enemy acts. Call repeatedly while `state.phase === 'enemy'`.
+export function enemyStep(input) {
+  const state = clone(input);
+  state.fx = [];
+  if (state.phase !== 'enemy' || state.outcome) return input;
+  let unit = null;
+  while (state.queue.length && !unit) {
+    const next = byUid(state, state.queue.shift());
+    if (next && !next.out && !next.acted) unit = next;
+  }
+  if (!unit) return startPlayerTurn(state);
+  const plan = planTurn(state, unit);
+  if (plan.to && (plan.to.x !== unit.x || plan.to.y !== unit.y)) {
+    const reach = moveRange(state, unit);
+    const path = pathTo(reach, plan.to.x, plan.to.y);
+    unit.moveDist = path.length - 1;
+    unit.x = plan.to.x;
+    unit.y = plan.to.y;
+    state.fx.push({ type: 'move', uid: unit.uid, path });
+  }
+  const act = plan.act;
+  if (act?.type === 'attack') {
+    const target = byUid(state, act.target);
+    if (target && !target.out && inRange(state, unit, target)) resolveAttack(state, unit, target);
+  } else if (act?.type === 'heal') {
+    const target = byUid(state, act.target);
+    if (target && !target.out) {
+      const healed = Math.min(Math.round(target.stats.maxHp * 0.25), target.stats.maxHp - target.hp);
+      target.hp += healed;
+      state.fx.push({ type: 'spell', spell: 'talisman', uid: unit.uid, target: target.uid, amount: healed, power: 1 });
+    }
+  } else if (act?.type === 'plunder' && terrainKey(state.map, unit.x, unit.y) === 'village') {
+    state.map.tiles[unit.y][unit.x] = 'ruins';
+    state.stats.plundered += 1;
+    state.fx.push({ type: 'plunder', uid: unit.uid, x: unit.x, y: unit.y });
+    runEvents(state, { plundered: true });
+  }
+  unit.acted = true;
+  unit.moved = true;
+  checkOutcome(state);
+  const waiting = state.queue.some(uid => { const next = byUid(state, uid); return next && !next.out && !next.acted; });
+  if (!state.outcome && !waiting) return startPlayerTurn(state);
+  return state;
+}
+
+function startPlayerTurn(state) {
+  // `state` is already a private copy here.
+  state.turn += 1;
+  state.phase = 'player';
+  state.queue = [];
+  const scenario = scenarioOf(state);
+  if (scenario.turnLimit && state.turn > scenario.turnLimit) {
+    setOutcome(state, 'defeat', `超過 ${scenario.turnLimit} 回合`);
+    return state;
+  }
+  state.fx.push({ type: 'phase', phase: 'player', turn: state.turn });
+  for (const unit of state.units.filter(other => other.side === 'player')) {
+    unit.acted = false; unit.moved = false; unit.moveDist = 0; unit.from = null;
+  }
+  phaseHeals(state, 'player');
+  tickBuffs(state, 'player');
+  runEvents(state, { turn: state.turn, phase: 'player' });
+  return state;
+}
+
+export const allActed = state => living(state).filter(unit => unit.side === 'player').every(unit => unit.acted);
+
+// Battle rank: S needs a clean, quick win with most objectives.
+export function battleRank(state) {
+  const scenario = scenarioOf(state);
+  if (state.outcome !== 'victory') return null;
+  const done = state.bonus.filter(goal => goal.done).length;
+  const total = state.bonus.length || 1;
+  const par = scenario.par || 12;
+  let score = 60 + Math.round(40 * done / total) - Math.max(0, state.turn - par) * 4 - state.stats.retreated.length * 10;
+  if (state.difficulty === 'hard') score += 8;
+  if (state.difficulty === 'easy') score -= 8;
+  return score >= 92 ? 'S' : score >= 75 ? 'A' : score >= 55 ? 'B' : 'C';
+}
+
+// The survivors' progress to carry into the next battle.
+export function rosterAfter(state, roster = {}) {
+  const next = { ...roster };
+  for (const unit of state.units.filter(other => other.side === 'player' && CLASSES[other.cls].trait !== 'evacuate')) {
+    next[unit.id] = { lv: unit.lv, exp: unit.exp, equip: unit.equip || roster[unit.id]?.equip || null };
+  }
+  return next;
+}

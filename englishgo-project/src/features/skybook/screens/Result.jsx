@@ -1,0 +1,65 @@
+import { useEffect } from 'react';
+import { battleRank, scenarioOf } from '../engine/battle.js';
+import { play } from '../sound.js';
+import { IMG, Portrait, portraitOf, unitName } from './common.jsx';
+
+const DEFEAT_TIPS = [
+  '打開右上角的「敵軍範圍」，紅色格子是敵人下回合打得到的地方。讓劉備站在外面。',
+  '兵種相剋很重要：騎兵打步兵、步兵打弓兵、弓兵打騎兵。攻擊前看預測框的 ▲▼。',
+  '站在樹林、山丘、村莊裡防禦比較高；村莊和營寨每回合還能療傷。',
+  '軍師的「回春」可以補血，「全力詠唱」拼字成功時效果 ×1.4。',
+  '走錯一步？右上角的「天命」可以悔棋，回到上一個行動之前。',
+];
+
+export default function Result({ result, profile, speak, onContinue, onRetry, onTitle }) {
+  const { state, log } = result;
+  const scenario = scenarioOf(state);
+  const won = state.outcome === 'victory';
+  const rank = won ? battleRank(state) : null;
+  useEffect(() => { play(won ? 'win' : 'lose'); }, [won]);
+
+  const mvpId = Object.entries(state.stats.mvp).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const mvp = mvpId ? state.units.find(unit => unit.id === mvpId) : null;
+  const grown = {};
+  for (const up of log.levelups) grown[up.id] = { ...(grown[up.id] || { from: up.lv - 1 }), to: up.lv, uid: up.uid };
+  const words = [];
+  for (const word of log.words) if (!words.some(item => item.w === word.w)) words.push(word);
+
+  return <div className={`sb-result ${won ? 'is-won' : 'is-lost'}`} style={{ backgroundImage: `url(${IMG}/scenes/${scenario.bg || 'daxing'}.webp)` }}>
+    <div className="sb-title-shade"/>
+    <div className="sb-sheet sb-result-sheet">
+      <header><small>{scenario.chapter}・{scenario.title}</small><h3>{won ? '勝　利' : '敗　北'}</h3><p>{state.reason}</p></header>
+
+      {won && <div className="sb-result-top">
+        <div className={`sb-rank-big r-${rank}`}><small>評價</small><b>{rank}</b><em>{state.turn} 回合</em></div>
+        <ul className="sb-result-goals">{state.bonus.map(goal => <li key={goal.id} className={goal.done ? 'is-ok' : 'is-off'}><i>{goal.done ? '✓' : '✗'}</i>{goal.text}</li>)}
+          {state.stats.retreated.length > 0 && <li className="is-off"><i>!</i>撤退的部隊：{state.stats.retreated.length} 名（評價 −）</li>}
+        </ul>
+      </div>}
+
+      {won && mvp && <div className="sb-mvp"><Portrait id={portraitOf(mvp, profile)}/><div><small>本戰首功</small><b>{unitName(mvp, profile)}</b></div></div>}
+
+      {Object.keys(grown).length > 0 && <div className="sb-result-growth"><h4>成長</h4>
+        <p>{Object.entries(grown).map(([id, g]) => { const unit = state.units.find(other => other.id === id); return `${unit ? unitName(unit, profile) : id} Lv ${g.from} → ${g.to}`; }).join('　')}</p>
+        {!won && <small className="sb-muted">敗北時的成長不會保留。</small>}
+      </div>}
+
+      {!won && <div className="sb-defeat-tip"><h4>軍師的反省</h4><p>{DEFEAT_TIPS[(state.turn + state.stats.defeated) % DEFEAT_TIPS.length]}</p></div>}
+
+      {words.length > 0 && <div className="sb-result-words"><h4>這一戰唸過的單字</h4>
+        <ul>{words.map(word => <li key={word.w} className={word.ok ? 'is-ok' : 'is-bad'}>
+          <button type="button" onClick={() => speak?.(word.w)} aria-label={`朗讀 ${word.w}`}>🔊</button>
+          <b lang="en">{word.w}</b><span>{word.m}</span><i>{word.ok ? '✓' : '再練習'}</i>
+        </li>)}</ul>
+      </div>}
+
+      <div className="sb-row is-end">
+        <button type="button" className="sb-btn is-ghost" onClick={onTitle}>回到標題</button>
+        {won ? <>
+          <button type="button" className="sb-btn" onClick={onRetry}>重打一次</button>
+          <button type="button" className="sb-btn is-primary" onClick={onContinue}>繼續劇情</button>
+        </> : <button type="button" className="sb-btn is-primary" onClick={onRetry}>重新挑戰</button>}
+      </div>
+    </div>
+  </div>;
+}

@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState } from 'react';
+import { SPEAKERS, UNITS } from '../data/units.js';
+
+export const IMG = '/images/skybook';
+
+export const DEFAULT_PROFILE = { gender: 'm', name: '沈衡', zi: '知遠' };
+export const heroArt = profile => (profile?.gender === 'f' ? 'hero_f' : 'hero_m');
+
+// Story and dialogue text: {name}, {zi} and how others address the hero.
+export function fill(text, profile = DEFAULT_PROFILE) {
+  return String(text ?? '')
+    .replace(/\{name\}/g, profile.name || DEFAULT_PROFILE.name)
+    .replace(/\{zi\}/g, profile.zi || DEFAULT_PROFILE.zi)
+    .replace(/\{xd\}/g, profile.gender === 'f' ? '姑娘' : '小兄弟');
+}
+
+export function speakerOf(who, profile) {
+  if (who === 'hero') return { name: profile.name, portrait: heroArt(profile), side: 'left' };
+  const unit = UNITS[who];
+  if (unit) {
+    const enemy = /^(yt_|refugee|leihu|dengmao|cheng)/.test(who);
+    return { name: fill(unit.name, profile), portrait: unit.portrait, side: enemy ? 'right' : 'left' };
+  }
+  const speaker = SPEAKERS[who] || SPEAKERS.narrator;
+  const enemy = who === 'rebel' || who === 'taoist';
+  return { name: speaker.name, portrait: speaker.portrait || null, side: enemy ? 'right' : 'left', narrator: who === 'narrator', voice: who === 'voice' };
+}
+
+export const unitName = (unit, profile) => (unit.id === 'hero' ? profile.name : fill(unit.name, profile));
+export function spriteOf(unit, profile) {
+  const sprite = UNITS[unit.id]?.sprite || unit.id;
+  return sprite === 'hero' ? heroArt(profile) : sprite;
+}
+export function portraitOf(unit, profile) {
+  const portrait = UNITS[unit.id]?.portrait || 'villager';
+  return portrait === 'hero' ? heroArt(profile) : portrait;
+}
+
+export function Portrait({ id, mirrored = false, className = '', alt = '' }) {
+  if (!id) return null;
+  return <img className={`sb-portrait ${mirrored ? 'is-mirrored' : ''} ${className}`} src={`${IMG}/portraits/${id}.webp`} alt={alt} draggable="false"/>;
+}
+
+// Reveals text a few characters at a time; `done` flips when it is all out.
+export function useTypewriter(text, speed = 26) {
+  const full = text || '';
+  const instant = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
+  const [progress, setProgress] = useState({ text: full, count: instant ? full.length : 0 });
+  // A new line starts from nothing, even on the render before the effect runs.
+  const count = progress.text === full ? progress.count : (instant ? full.length : 0);
+  useEffect(() => {
+    if (instant || !full) { setProgress({ text: full, count: full.length }); return undefined; }
+    let shown = 0;
+    setProgress({ text: full, count: 0 });
+    const timer = setInterval(() => {
+      shown += 1;
+      setProgress(previous => (previous.text === full ? { text: full, count: Math.max(previous.count, shown) } : previous));
+      if (shown >= full.length) clearInterval(timer);
+    }, speed);
+    return () => clearInterval(timer);
+  }, [full, speed, instant]);
+  return { shown: full.slice(0, count), done: count >= full.length, finish: () => setProgress({ text: full, count: full.length }) };
+}
+
+// Calls `handler` for Space / Enter while mounted (ignoring typing in inputs).
+export function useAdvanceKey(handler, active = true) {
+  const ref = useRef(handler);
+  ref.current = handler;
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKey = event => {
+      if (event.target?.closest?.('input, textarea')) return;
+      if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); ref.current(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
+}
+
+export const SPEED_LABEL = { 1: '一般', 2: '快', 3: '極快' };
