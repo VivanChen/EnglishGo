@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { makeSeed } from '../doodle-brawl/engine/rng.js';
 import { buildRunePool } from '../echo-archive/chant.js';
 import { SCENARIOS } from './data/scenarios.js';
@@ -15,13 +15,15 @@ import { EndScreen, NewGameScreen, TitleScreen } from './screens/Menus.jsx';
 import Result from './screens/Result.jsx';
 import Story from './screens/Story.jsx';
 import { DEFAULT_PROFILE } from './screens/common.jsx';
+import { NarrationProvider, useQuietMode, useScore } from './screens/GameAudio.jsx';
 import './skybook.css';
 
 const SAVE_KEY = 'eg_skybook_save';
+const noop = () => {};
 export const DEFAULT_SAVE = {
   v: 1, profile: DEFAULT_PROFILE, difficulty: 'normal', step: 0,
   roster: {}, items: { herb: 2, tonic: 1 }, treasures: [], records: {}, flags: {}, missed: [], briefing: {}, suspended: null,
-  settings: { sfx: true, speed: 1, voice: true },
+  settings: { sfx: true, speed: 1, voice: true, narration: true, music: true, cinema: true },
 };
 
 export function loadSave() {
@@ -70,7 +72,7 @@ export function battleFor(save, id, { resume = true } = {}) {
 }
 
 export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps = {} }) {
-  const { V, speak = () => {}, stopSpeech = () => {}, loadExtraWords, fetchCloudVocab } = deps;
+  const { V, speak = noop, stopSpeech = noop, loadExtraWords, fetchCloudVocab } = deps;
   const [save, setSave] = useState(loadSave);
   const [view, setView] = useState('title');
   const [pool, setPool] = useState(() => buildRunePool(V?.[lv] || []));
@@ -80,6 +82,14 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   const root = useRef(null);
   const settings = save.settings;
   const entry = CAMPAIGN[save.step] || CAMPAIGN[0];
+  const kind = view === 'play' ? (entry.type === 'battle' && result ? 'result' : entry.type) : view;
+  const quiet = useQuietMode();
+  const duckMusic = useScore(kind === 'battle' ? 'march' : 'lanterns', settings.music && !quiet);
+  const narrate = useCallback(text => {
+    const release = () => duckMusic(false);
+    speak(text, 'zh-TW', 1, { apiTts: true, onstart: () => duckMusic(true), onend: release, oncancel: release, onerror: release });
+  }, [speak, duckMusic]);
+  useEffect(() => () => stopSpeech(), [kind, save.step, stopSpeech]);
 
   useEffect(() => { setSoundEnabled(settings.sfx); }, [settings.sfx]);
   useEffect(() => {
@@ -97,23 +107,32 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   }, [lv, V, loadExtraWords, fetchCloudVocab, stopSpeech]);
 
   // Keep the game framed under the app's navigation bar.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = root.current;
     if (!el || /jsdom/i.test(navigator.userAgent)) return;
-    const nav = document.querySelector('.eg-app-nav')?.getBoundingClientRect().height || 0;
-    el.style.setProperty('--sb-nav', `${nav}px`);
-    const top = el.getBoundingClientRect().top + window.scrollY - nav - 8;
-    if (Math.abs(window.scrollY - top) > 4) window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
-  }, [view, save.step, result]);
-  // On phones the battle fills the screen and the page must not scroll under a finger.
-  const inBattle = view === 'play' && entry.type === 'battle' && !result;
-  useEffect(() => {
-    if (!inBattle || typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 720px)').matches) return undefined;
-    const html = document.documentElement;
-    const previous = html.style.overflow;
-    html.style.overflow = 'hidden';
-    return () => { html.style.overflow = previous; };
-  }, [inBattle]);
+    const nav = document.querySelector('.eg-app-nav');
+    const viewport = window.visualViewport;
+    const fit = () => {
+      const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      const top = Math.ceil(Math.max(viewport?.offsetTop || 0, nav?.getBoundingClientRect().bottom || 0)) + 4;
+      el.style.setProperty('--sb-top', `${top}px`);
+      el.style.setProperty('--sb-h', `${Math.max(1, Math.floor(bottom - top - 6))}px`);
+    };
+    fit();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (nav) observer?.observe(nav);
+    window.addEventListener('resize', fit);
+    window.addEventListener('scroll', fit, { passive: true });
+    viewport?.addEventListener('resize', fit);
+    viewport?.addEventListener('scroll', fit);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', fit);
+      window.removeEventListener('scroll', fit);
+      viewport?.removeEventListener('resize', fit);
+      viewport?.removeEventListener('scroll', fit);
+    };
+  }, [kind]);
 
   // Enter a battle step with a battle ready.
   useEffect(() => {
@@ -185,7 +204,8 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   let screen;
   if (view === 'new') screen = <NewGameScreen hadSave={save.step > 0 || Boolean(save.suspended)} onStart={startNew} onBack={() => setView('title')}/>;
   else if (view === 'play') {
-    if (entry.type === 'story') screen = <Story key={`story-${save.step}`} id={entry.id} profile={save.profile} flags={save.flags} speak={speak} onDone={advance}/>;
+    if (entry.type === 'story') screen = <Story key={`story-${save.step}`} id={entry.id} profile={save.profile} flags={save.flags} speak={speak}
+      autoRead={settings.narration} onNarration={value => setSetting('narration', value)} onDone={advance}/>;
     else if (entry.type === 'camp') screen = <Camp key={`camp-${save.step}`} save={save} onEquip={equip} onEarnTreasure={earnTreasure} profile={save.profile} pool={pool} speak={speak} onDone={({ herbs, words }) => {
       for (const word of words) trackWeak?.(word.w, word.ok ? -1 : 1);
       setSave(previous => ({
@@ -203,6 +223,7 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
     } else screen = <EndScreen save={save} onEquip={equip} onTitle={() => setView('title')}/>;
   } else screen = <TitleScreen save={save} settings={settings} onSetting={setSetting} onBack={onBack} onNew={() => setView('new')} onContinue={() => { setBattle(null); setView('play'); }}/>;
 
-  const kind = view === 'play' ? (entry.type === 'battle' && result ? 'result' : entry.type) : view;
-  return <div ref={root} className={`sb-root is-${kind}`}>{screen}</div>;
+  return <NarrationProvider value={{ narrate, stop: stopSpeech, autoRead: settings.narration, quiet }}>
+    <div ref={root} className={`sb-root is-${kind}`}>{screen}</div>
+  </NarrationProvider>;
 }

@@ -3,6 +3,7 @@ import { CAMPAIGN, SEALS, STORY } from '../data/story.js';
 import { EQUIPS } from '../data/spells.js';
 import { AWAKENINGS } from '../data/progression.js';
 import { play } from '../sound.js';
+import { ReadLine } from './GameAudio.jsx';
 import { IMG, Portrait, fill, speakerOf, useAdvanceKey, useTypewriter } from './common.jsx';
 
 // Which conditional lines a scene keeps, from what happened in battle.
@@ -23,7 +24,7 @@ export function SealsPage({ lit = [] }) {
   </div>;
 }
 
-export default function Story({ id, profile, flags = {}, speak, onDone }) {
+export default function Story({ id, profile, flags = {}, speak, autoRead, onNarration, onDone }) {
   const steps = useMemo(() => (STORY[id] || []).filter(step => keep(step, flags)), [id, flags]);
   const [index, setIndex] = useState(0);
   const [bg, setBg] = useState(null);
@@ -35,6 +36,9 @@ export default function Story({ id, profile, flags = {}, speak, onDone }) {
   const isLine = Boolean(step?.who);
   const speaker = isLine ? speakerOf(step.who, profile) : null;
   const text = isLine ? fill(step.text, profile) : '';
+  const narration = text || (step?.book && !/^[A-Z]+$/.test(step.book) ? step.book : '') ||
+    (step?.seals ? SEALS.map(seal => seal.name + '。' + seal.text).join('。') : '') ||
+    (awakening ? `${awakening.event}。${awakening.name}，${awakening.label}永久增加${awakening.gain}點。` : step?.title && fill(step.title, profile));
   const typer = useTypewriter(text);
   const finished = useRef(false);
   const handlers = useRef({ onDone, speak });
@@ -99,6 +103,11 @@ export default function Story({ id, profile, flags = {}, speak, onDone }) {
       <p>{step.think ? `（${typer.shown}${typer.done ? '）' : ''}` : typer.shown}{typer.done && <i className="sb-next-mark" aria-hidden="true">▼</i>}</p>
     </div>}
 
+    <div className="sb-story-read"><ReadLine text={narration}/>
+      {onNarration && <button type="button" className="sb-read-line" aria-pressed={autoRead} onClick={event => {
+        event.stopPropagation(); onNarration(!autoRead);
+      }}>自動朗讀{autoRead ? '開' : '關'}</button>}
+    </div>
     <button type="button" className="sb-skip" onClick={event => { event.stopPropagation(); skip(); }}>跳過劇情 ≫</button>
   </div>;
 }

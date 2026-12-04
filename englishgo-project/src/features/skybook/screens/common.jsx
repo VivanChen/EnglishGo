@@ -89,7 +89,7 @@ export function useAdvanceKey(handler, active = true) {
   useEffect(() => {
     if (!active) return undefined;
     const onKey = event => {
-      if (event.target?.closest?.('input, textarea')) return;
+      if (event.target?.closest?.('input, textarea, button, select, summary')) return;
       if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); ref.current(); }
     };
     window.addEventListener('keydown', onKey);

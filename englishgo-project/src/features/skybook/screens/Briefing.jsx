@@ -3,6 +3,7 @@ import { SCENARIOS } from '../data/scenarios.js';
 import { play } from '../sound.js';
 import { IMG } from './common.jsx';
 import Treasury from './Treasury.jsx';
+import { ReadLine } from './GameAudio.jsx';
 
 // Splits a sentence into words and the gaps between them, so glossary words
 // can be tapped.
@@ -55,7 +56,7 @@ export default function Briefing({ id, save, onEquip, speak, onStart }) {
             ? <button type="button" key={k} className={`sb-gloss ${word === token.toLowerCase() ? 'is-on' : ''}`} onClick={() => { setWord(token.toLowerCase()); speak?.(token); }}>{token}</button>
             : <span key={k}>{token}</span>)}
             <button type="button" className="sb-say" onClick={() => speak?.(line.en)} aria-label="朗讀這一句">🔊</button></p>
-          {zh && <small>{line.zh}</small>}
+          {zh && <small>{line.zh} <ReadLine text={line.zh} automatic={false}/></small>}
         </li>)}</ol>
         <p className="sb-gloss-note">{word ? <><b lang="en">{word}</b>：{report.glossary[word]}</> : '點畫底線的單字可以看意思、聽發音。'}</p>
       </section>

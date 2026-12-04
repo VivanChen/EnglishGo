@@ -6,6 +6,7 @@ import { UNITS } from '../data/units.js';
 import { career, heroStageAt } from '../data/progression.js';
 import { baseStats } from '../engine/combat.js';
 import { play } from '../sound.js';
+import { ReadLine } from './GameAudio.jsx';
 import { KIND } from './Help.jsx';
 import WordPrompt from './WordPrompt.jsx';
 import Treasury from './Treasury.jsx';
@@ -43,6 +44,8 @@ export default function Camp({ save, profile, pool, speak, onEquip, onEarnTreasu
   };
 
   const prize = stage === 'done' && score === ROUNDS ? 'notes' : null;
+  const invitation = '軍師！你那個叫「英文」的咒語，教俺幾個字！答對一題，俺就分你一包傷藥。三題全對，這卷軍師筆札也歸你！';
+  const reply = score === ROUNDS ? '哈哈哈！全對！軍師果然厲害，這些傷藥全拿去！' : score ? `答對 ${score} 題！說好的，傷藥給你！` : '一題都沒對？哈哈，沒關係，明天俺再陪你練！';
   const leave = () => onDone({ herbs: stage === 'done' ? score : 0, words: answers.current });
 
   return <div className="sb-camp" style={{ backgroundImage: `url(${IMG}/scenes/peach.webp)` }}>
@@ -74,7 +77,7 @@ export default function Camp({ save, profile, pool, speak, onEquip, onEarnTreasu
         <Portrait id="zhangfei"/>
         <div>
           <b>張飛</b>
-          <p>軍師！你那個叫「英文」的咒語，教俺幾個字！答對一題，俺就分你一包傷藥。三題全對，這卷軍師筆札也歸你！</p>
+          <p>{invitation}</p><ReadLine text={invitation}/>
           <div className="sb-row">
             <button type="button" className="sb-btn is-primary" onClick={() => { play('pick'); setStage('quiz'); }}>好，來吧！（{ROUNDS} 題）</button>
             <button type="button" className="sb-btn is-ghost" onClick={leave}>今晚先休息</button>
@@ -87,7 +90,7 @@ export default function Camp({ save, profile, pool, speak, onEquip, onEarnTreasu
         <Portrait id="zhangfei"/>
         <div>
           <b>張飛</b>
-          <p>{score === ROUNDS ? '哈哈哈！全對！軍師果然厲害，這些傷藥全拿去！' : score ? `答對 ${score} 題！說好的，傷藥給你！` : '一題都沒對？哈哈，沒關係，明天俺再陪你練！'}</p>
+          <p>{reply}</p><ReadLine text={reply}/>
           {score > 0 && <p className="sb-reward">獲得 {ITEMS.herb.name} ×{score}</p>}
           {prize && <p className="sb-reward">獲得{EQUIPS[prize].name}，可在寶物庫裝備。</p>}
           <button type="button" className="sb-btn is-primary" onClick={leave}>出發</button>
@@ -95,7 +98,7 @@ export default function Camp({ save, profile, pool, speak, onEquip, onEarnTreasu
       </div>}
     </div>
 
-    {stage === 'quiz' && <WordPrompt key={round} pool={reviewPool} holder={holder} recent={roundRecent} speak={speak} modes={['choice']}
+    {stage === 'quiz' && <WordPrompt key={round} pool={reviewPool} holder={holder} recent={roundRecent} speak={speak} autoVoice={save.settings?.voice !== false} modes={['choice']}
       title={`張飛的考題 ${round + 1}／${ROUNDS}`} hint="答對一題，換一包傷藥。" okText="答對了！張飛拍手叫好！" badText="答錯了……記住它，下次就會了" actionLabel="下一題" onDone={answered}/>}
   </div>;
 }

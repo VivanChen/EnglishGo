@@ -11,11 +11,13 @@ import {
 import { LEVEL_EXP, canCast, effective, inRange, previewAttack, spellAmount } from '../engine/combat.js';
 import { key, living, terrainAt, tilesWithin, unitAt } from '../engine/grid.js';
 import { play } from '../sound.js';
+import { GameSettings, ReadLine } from './GameAudio.jsx';
 import Duel from './Duel.jsx';
+import CombatScene from './CombatScene.jsx';
 import Help, { KIND } from './Help.jsx';
 import WordPrompt from './WordPrompt.jsx';
 import { MapLegend, RangePicker, TroopArt, TroopList } from './BattleOrders.jsx';
-import { IMG, Portrait, SPEED_LABEL, UnitAbilities, fill, portraitOf, rangeText, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
+import { IMG, Portrait, UnitAbilities, fill, portraitOf, rangeText, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
 
 const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'bigtree']);
 const KIND_NAME = { foot: '步兵', horse: '騎兵', bow: '弓兵' };
@@ -61,9 +63,17 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const [levelup, setLevelup] = useState(null);
   const [prompt, setPrompt] = useState(null);
   const [duel, setDuel] = useState(null);
+  const [cinematic, setCinematic] = useState(null);
+  const sceneDone = useRef(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; sceneDone.current?.(); };
+  }, []);
   const [panel, setPanel] = useState(null);
   const [motion, setMotion] = useState({});
   const [tile, setTile] = useState(56);
+  const [zoomed, setZoomed] = useState(false);
   const scroller = useRef(null);
   const board = useRef(null);
   const sidebar = useRef(null);
@@ -91,15 +101,15 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     const el = scroller.current;
     if (!el) return undefined;
     const fit = () => {
-      const size = Math.floor(Math.min(el.clientWidth / state.map.w, el.clientHeight / state.map.h));
-      setTile(Math.max(44, Math.min(76, size || 56)));
+      const size = Math.floor(Math.min((el.clientWidth - 16) / state.map.w, (el.clientHeight - 16) / state.map.h));
+      if (size > 0) setTile(zoomed ? Math.max(48, Math.round(size * 1.5)) : size);
     };
     fit();
     if (typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver(fit);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [state.map.w, state.map.h]);
+  }, [state.map.w, state.map.h, zoomed]);
 
   const focus = useCallback(unit => {
     const el = scroller.current;
@@ -144,6 +154,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     const push = () => setShown(work.map(unit => ({ ...unit })));
     push();
     for (const fx of next.fx || []) {
+      if (!mounted.current) return;
       const unit = fx.uid ? find(fx.uid) : null;
       const target = fx.target ? find(fx.target) : null;
       switch (fx.type) {
@@ -167,6 +178,22 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         case 'hit': {
           if (!unit || !target) break;
           focus(target);
+          if (settings.cinema !== false && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && document.documentElement.dataset.egCalm !== 'true') {
+            await new Promise(resolve => {
+              const done = () => {
+                if (sceneDone.current !== done) return;
+                sceneDone.current = null;
+                if (mounted.current) setCinematic(null);
+                resolve();
+              };
+              sceneDone.current = done;
+              setCinematic({ attacker: { ...unit }, defender: { ...target }, fx, duration: 1700 / speedRef.current, onDone: done });
+            });
+            if (!mounted.current) return;
+            target.hp = Math.max(0, target.hp - fx.dmg);
+            push();
+            break;
+          }
           const dx = Math.sign(target.x - unit.x), dy = Math.sign(target.y - unit.y);
           setMotion({ [unit.uid]: { lunge: [dx, dy] } });
           await wait(fx.duel ? 260 : 150);
@@ -282,19 +309,20 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     setState(next);
     setShown(null);
     setMotion({});
-  }, [focus, float, burst, say, showTip, wait, profile]);
+  }, [focus, float, burst, say, showTip, wait, profile, settings.cinema]);
 
   const finishBattle = useCallback(async next => {
     const won = next.outcome === 'victory';
     play(won ? 'win' : 'lose');
     setBanner({ title: won ? '勝　利' : '敗　北', sub: next.reason, side: won ? 'win' : 'lose', big: true });
     await new Promise(resolve => setTimeout(resolve, 2200));
-    onEnd(next, log.current);
+    if (mounted.current) onEnd(next, log.current);
   }, [onEnd]);
 
   const run = useCallback(async next => {
     setBusy(true);
     await animate(next);
+    if (!mounted.current) return;
     if (next.outcome) { await finishBattle(next); return; }
     if (next.phase === 'player') onSuspend?.({ ...next, fx: [] });
     setBusy(false);
@@ -550,6 +578,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       <div className="sb-hud-title"><small>{scenario.chapter}</small><b>{scenario.title}</b></div>
       <div className="sb-hud-turn"><b>第 {state.turn}</b><small>/ {scenario.turnLimit} 回合</small></div>
       <div className="sb-hud-actions">
+        <button type="button" className={`sb-chip ${zoomed ? 'is-on' : ''}`} aria-pressed={zoomed} onClick={() => setZoomed(value => !value)}>{zoomed ? '全圖' : '放大棋盤'}</button>
         <button type="button" className={`sb-chip ${showThreat ? 'is-on' : ''}`} onClick={() => { play('select'); setShowThreat(value => !value); }} aria-pressed={showThreat}>敵軍範圍</button>
         <button type="button" className="sb-chip" onClick={() => setPanel('goals')}>戰況目標</button>
         <button type="button" className="sb-chip is-undo" onClick={undo} disabled={!canUndo} title="回到上一個行動之前">天命 <b>{undoLabel}</b></button>
@@ -631,9 +660,10 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     </div>
 
     {banner && <div className={`sb-banner is-${banner.side} ${banner.big ? 'is-big' : ''}`}><div><b>{banner.title}</b>{banner.sub && <small>{banner.sub}</small>}</div></div>}
+    {cinematic && <CombatScene key={cinematic.attacker.uid + ':' + cinematic.defender.uid} {...cinematic} background={scenario.bg || 'daxing'} profile={profile}/>}
     {dialog && <Dialog lines={dialog.lines} profile={profile} onDone={() => { const { resolve } = dialog; setDialog(null); resolve(); }}/>}
     {tip && <div className="sb-modal is-soft" onClick={() => { const { resolve } = tip; setTip(null); resolve(); }}>
-      <div className={`sb-tip is-${tip.kind}`}><small>{tip.kind === 'treasure' ? '寶物' : '軍師筆記'}</small><p>{tip.text}</p><button type="button" className="sb-btn is-small">知道了</button></div>
+      <div className={`sb-tip is-${tip.kind}`}><small>{tip.kind === 'treasure' ? '寶物' : '軍師筆記'}</small><p>{tip.text}</p><ReadLine text={tip.text}/><button type="button" className="sb-btn is-small">知道了</button></div>
     </div>}
     {levelup && <LevelUp data={levelup} profile={profile} onDone={() => { const { resolve } = levelup; setLevelup(null); resolve(); }}/>}
     {prompt && <WordPrompt pool={pool} holder={holder} recent={recent} speak={speak} autoVoice={settings.voice !== false}
@@ -661,9 +691,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     </div></div>}
     {panel === 'menu' && <div className="sb-modal" onClick={() => setPanel(null)}><div className="sb-sheet is-small" onClick={event => event.stopPropagation()}>
       <h3>軍帳</h3>
-      <div className="sb-setting"><span>動畫速度</span><div className="sb-seg">{[1, 2, 3].map(value => <button type="button" key={value} className={speed === value ? 'is-on' : ''} onClick={() => onSetting('speed', value)}>{SPEED_LABEL[value]}</button>)}</div></div>
-      <div className="sb-setting"><span>音效</span><div className="sb-seg">{[true, false].map(value => <button type="button" key={String(value)} className={settings.sfx === value ? 'is-on' : ''} onClick={() => onSetting('sfx', value)}>{value ? '開' : '關'}</button>)}</div></div>
-      <div className="sb-setting"><span>答題後唸出單字</span><div className="sb-seg">{[true, false].map(value => <button type="button" key={String(value)} className={(settings.voice !== false) === value ? 'is-on' : ''} onClick={() => onSetting('voice', value)}>{value ? '開' : '關'}</button>)}</div></div>
+      <GameSettings settings={settings} onSetting={onSetting}/>
       <div className="sb-col">
         <button type="button" className="sb-btn" onClick={() => setPanel('help')}>兵法要略</button>
         <button type="button" className="sb-btn" onClick={() => setPanel(null)}>回到戰場</button>
@@ -804,7 +832,7 @@ function Dialog({ lines, profile, onDone }) {
     else onDone();
   };
   useEffect(() => {
-    const onKey = event => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); next(); } };
+    const onKey = event => { if (!event.target?.closest?.('button') && (event.key === ' ' || event.key === 'Enter')) { event.preventDefault(); next(); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
@@ -813,6 +841,7 @@ function Dialog({ lines, profile, onDone }) {
       {speaker.portrait && <Portrait id={speaker.portrait} mirrored={speaker.side === 'right'}/>}
       <div className="sb-dialog-box">
         {speaker.name && <span className="sb-story-name">{line.think ? `${speaker.name}（心想）` : speaker.name}</span>}
+        <ReadLine text={fill(line.text, profile)}/>
         <p>{line.think ? `（${typer.shown}${typer.done ? '）' : ''}` : typer.shown}{typer.done && <i className="sb-next-mark" aria-hidden="true">▼</i>}</p>
       </div>
     </div>

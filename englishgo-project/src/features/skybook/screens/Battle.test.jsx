@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DAXING } from '../data/scenarios.js';
-import { createBattle, findUnit } from '../engine/battle.js';
+import { attackUnit, createBattle, findUnit } from '../engine/battle.js';
 import Battle from './Battle.jsx';
 import { DEFAULT_PROFILE } from './common.jsx';
 
@@ -17,6 +17,27 @@ function openBattle(change) {
 }
 
 const button = name => screen.getByRole('button', { name });
+
+it('plays both sides of an exchange and saves the same damage when the player skips the cut-ins', async () => {
+  const { state, save } = openBattle(state => {
+    Object.assign(findUnit(state, 'guanyu'), { x: 8, y: 8 });
+    Object.assign(findUnit(state, 'yt_rider'), { x: 8, y: 7 });
+  });
+  const ally = findUnit(state, 'guanyu'), foe = findUnit(state, 'yt_rider');
+  const expected = attackUnit(state, ally.uid, foe.uid);
+  fireEvent.click(button(/關羽/));
+  fireEvent.click(button('原地攻擊'));
+  fireEvent.click(button(/選擇目標/));
+  fireEvent.click(button(/黃巾騎兵/));
+  fireEvent.click(button('攻擊'));
+  for (const name of ['攻擊特寫', '反擊特寫']) {
+    const scene = await screen.findByRole('dialog', { name });
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(within(scene).getByRole('button', { name: '略過特寫' }));
+  }
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.calls[0][0].units).toEqual(expected.units);
+});
 
 it('locks an attack forecast without spending the turn and leaves the archer’s adjacent tiles out of its high-ground range', () => {
   const { save } = openBattle(state => {

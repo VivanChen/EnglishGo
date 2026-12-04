@@ -4,10 +4,11 @@ import { CAMPAIGN } from '../data/story.js';
 import { AWAKENINGS, career, heroStageAt } from '../data/progression.js';
 import { DIFFICULTY } from '../engine/combat.js';
 import { play } from '../sound.js';
+import { GameSettings, ReadLine } from './GameAudio.jsx';
 import Help from './Help.jsx';
 import { SealsPage } from './Story.jsx';
 import Treasury from './Treasury.jsx';
-import { DEFAULT_PROFILE, IMG, Portrait, SPEED_LABEL, UnitAbilities } from './common.jsx';
+import { DEFAULT_PROFILE, IMG, Portrait, UnitAbilities } from './common.jsx';
 
 const STEP_LABEL = {
   story: id => ({ opening: '序章・夢回漢末', oath: '序章・桃園之誓', march: '第一章・出征', aftermath: '第一章・戰後' }[id] || '劇情'),
@@ -46,9 +47,7 @@ export function TitleScreen({ save, onContinue, onNew, onBack, settings, onSetti
     {panel === 'help' && <Help onClose={() => setPanel(null)}/>}
     {panel === 'settings' && <div className="sb-modal" onClick={() => setPanel(null)}><div className="sb-sheet is-small" onClick={event => event.stopPropagation()}>
       <h3>設定</h3>
-      <div className="sb-setting"><span>動畫速度</span><div className="sb-seg">{[1, 2, 3].map(value => <button type="button" key={value} className={(settings.speed || 1) === value ? 'is-on' : ''} onClick={() => onSetting('speed', value)}>{SPEED_LABEL[value]}</button>)}</div></div>
-      <div className="sb-setting"><span>音效</span><div className="sb-seg">{[true, false].map(value => <button type="button" key={String(value)} className={settings.sfx === value ? 'is-on' : ''} onClick={() => onSetting('sfx', value)}>{value ? '開' : '關'}</button>)}</div></div>
-      <div className="sb-setting"><span>答題後唸出單字</span><div className="sb-seg">{[true, false].map(value => <button type="button" key={String(value)} className={(settings.voice !== false) === value ? 'is-on' : ''} onClick={() => onSetting('voice', value)}>{value ? '開' : '關'}</button>)}</div></div>
+      <GameSettings settings={settings} onSetting={onSetting}/>
       <button type="button" className="sb-btn" onClick={() => setPanel(null)}>完成</button>
     </div></div>}
   </div>;
@@ -105,6 +104,7 @@ export function EndScreen({ save, onEquip, onTitle }) {
     <div className="sb-sheet sb-end-sheet">
       <header><small>第一章　蒼天已死，漢祚未絕</small><h3>待　續</h3></header>
       <p>黃巾大將程遠志敗走，但張角仍據守廣宗。那張寫著 <b lang="en">FATE</b> 的符紙，究竟是誰寫的？</p>
+      <ReadLine text="黃巾大將程遠志敗走，但張角仍據守廣宗。那張寫著 FATE 的符紙，究竟是誰寫的？"/>
       <div className="sb-end-records">{['zhuo', 'daxing'].map(id => <div key={id}><small>{SCENARIOS[id].chapter}</small><b>{SCENARIOS[id].title}</b><span className={`sb-rank r-${records[id]?.rank || 'none'}`}>{records[id]?.rank || '—'}</span><em>{records[id] ? `${records[id].turns} 回合` : ''}</em></div>)}</div>
       <section className="sb-hero-record">
         <h4>{save.profile.name}・{career('sage', heroLevel, heroStage).name}</h4>

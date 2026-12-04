@@ -1,0 +1,74 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { SPEED_LABEL } from './common.jsx';
+
+const ChineseAudio = createContext({});
+export const NarrationProvider = ChineseAudio.Provider;
+
+// Delay until the page settles so a skipped line never starts a pending voice request.
+export function ReadLine({ text, automatic = true }) {
+  const { narrate, stop, autoRead, quiet } = useContext(ChineseAudio);
+  const timer = useRef(null);
+  useEffect(() => {
+    if (!text || !narrate) return undefined;
+    if (automatic && autoRead && !quiet) timer.current = setTimeout(() => narrate(text), 90);
+    return () => { clearTimeout(timer.current); stop?.(); };
+  }, [text, automatic, quiet, autoRead, narrate, stop]);
+  if (!text || !narrate) return null;
+  return <button type="button" className="sb-read-line" disabled={quiet} onClick={event => {
+    event.stopPropagation(); clearTimeout(timer.current); narrate(text);
+  }}>朗讀中文</button>;
+}
+
+export function useQuietMode() {
+  const read = () => document.documentElement.dataset.egQuiet === 'true';
+  const [quiet, setQuiet] = useState(read);
+  useEffect(() => {
+    const observer = new MutationObserver(() => setQuiet(read()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-eg-quiet'] });
+    setQuiet(read());
+    return () => observer.disconnect();
+  }, []);
+  return quiet;
+}
+
+export function useScore(track, enabled) {
+  const player = useRef(null);
+  useEffect(() => {
+    if (!enabled || !track) return undefined;
+    const audio = player.current || new Audio();
+    player.current = audio;
+    audio.src = `/audio/skybook/${track}.mp3`;
+    audio.loop = true;
+    audio.volume = 0.18;
+    const resume = () => {
+      if (!document.hidden && audio.paused) audio.play()?.catch(() => {});
+    };
+    const visibility = () => { if (document.hidden) audio.pause(); else resume(); };
+    resume();
+    // Safari can require the first gesture on this document before playing a score.
+    window.addEventListener('click', resume, true);
+    window.addEventListener('keydown', resume, true);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      window.removeEventListener('click', resume, true);
+      window.removeEventListener('keydown', resume, true);
+      document.removeEventListener('visibilitychange', visibility);
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+    };
+  }, [track, enabled]);
+  return useCallback(active => { if (player.current) player.current.volume = active ? 0.07 : 0.18; }, []);
+}
+
+export function GameSettings({ settings, onSetting }) {
+  return <>
+    <div className="sb-setting"><span>動畫速度</span><div className="sb-seg" role="group" aria-label="動畫速度">{[1, 2, 3].map(value =>
+      <button type="button" key={value} aria-pressed={(settings.speed || 1) === value} className={(settings.speed || 1) === value ? 'is-on' : ''} onClick={() => onSetting('speed', value)}>{SPEED_LABEL[value]}</button>)}</div></div>
+    {[['music', '背景音樂'], ['sfx', '戰場音效'], ['narration', '自動朗讀中文'], ['voice', '答題後唸出單字'], ['cinema', '攻防特寫']].map(([key, label]) =>
+      <div className="sb-setting" key={key}><span>{label}</span><div className="sb-seg" role="group" aria-label={label}>
+        {[true, false].map(value => <button type="button" key={String(value)} aria-pressed={(settings[key] !== false) === value}
+          className={(settings[key] !== false) === value ? 'is-on' : ''} onClick={() => onSetting(key, value)}>{value ? '開' : '關'}</button>)}
+      </div></div>)}
+  </>;
+}

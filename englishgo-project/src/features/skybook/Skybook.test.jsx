@@ -1,7 +1,27 @@
-import { expect, it } from 'vitest';
-import { battleFor } from './Skybook.jsx';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import Skybook, { battleFor } from './Skybook.jsx';
 import { ZHUO } from './data/scenarios.js';
 import { createBattle, findUnit } from './engine/battle.js';
+
+afterEach(() => { cleanup(); localStorage.removeItem('eg_skybook_save'); });
+
+it('sends the full Chinese line to the configured speech provider and replays it without advancing the story', async () => {
+  localStorage.setItem('eg_skybook_save', JSON.stringify({ step: 2, settings: { music: false, narration: true, sfx: false } }));
+  const speak = vi.fn(), stopSpeech = vi.fn();
+  render(<Skybook deps={{ speak, stopSpeech }}/>);
+  fireEvent.click(screen.getByRole('button', { name: /繼續征途/ }));
+  await waitFor(() => expect(speak).toHaveBeenCalled());
+  const [line, lang, rate, options] = speak.mock.calls[0];
+  expect(lang).toBe('zh-TW');
+  expect(rate).toBe(1);
+  expect(options.apiTts).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '朗讀中文' }));
+  expect(speak.mock.lastCall[0]).toBe(line);
+  fireEvent.click(screen.getByRole('button', { name: /跳過劇情/ }));
+  await waitFor(() => expect(speak.mock.lastCall[0]).toContain('三題全對'));
+  expect(stopSpeech).toHaveBeenCalled();
+});
 
 it('recalculates legacy suspended stats for both armies and keeps the position and resources', () => {
   const suspended = createBattle(ZHUO, { difficulty: 'hard', seed: 10 });
