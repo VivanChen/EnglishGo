@@ -111,3 +111,59 @@ it('allows spell range inspection at low SP and blocks casting from the post-mov
   expect(forecast.textContent).toContain('天書值 1，需要 5');
   expect(save).not.toHaveBeenCalled();
 });
+
+it('folds the orders under the map on an upright phone and opens them without shrinking the map', async () => {
+  let resize;
+  const realStyle = globalThis.getComputedStyle.bind(globalThis);
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  // The phone layout sets --sb-dock on the field; jsdom applies no stylesheet.
+  vi.stubGlobal('getComputedStyle', (el, ...rest) => {
+    const style = realStyle(el, ...rest);
+    if (!el.classList?.contains('sb-field')) return style;
+    return { getPropertyValue: name => (name === '--sb-dock' ? '1' : style.getPropertyValue(name)) };
+  });
+  try {
+    const { state } = openBattle(() => {});
+    const view = document.querySelector('.sb-scroller');
+    const board = view.querySelector('.sb-board');
+    const body = document.querySelector('.sb-side-body');
+    let opened = 0;
+    Object.defineProperties(view, {
+      offsetWidth: { value: state.map.w * 30 },
+      offsetHeight: { get: () => state.map.h * 30 - opened },
+    });
+    Object.defineProperty(body, 'offsetHeight', { get: () => (body.hidden ? 0 : opened) });
+    act(() => resize());
+    expect(board.style.width).toBe(`${state.map.w * 30}px`);
+    expect(body.hidden).toBe(true);
+
+    fireEvent.click(within(screen.getByRole('group', { name: /我軍部隊/ })).getByRole('button', { name: '關羽' }));
+    expect(screen.getByText('點藍格移動・點自己原地行動')).toBeTruthy();
+    expect(body.hidden).toBe(true);
+
+    // Tapping his own tile stands him in place, and the orders open by themselves.
+    const guanyu = findUnit(state, 'guanyu');
+    fireEvent(board, new MouseEvent('pointerup', { bubbles: true, clientX: (guanyu.x + 0.5) * 30, clientY: (guanyu.y + 0.5) * 30 }));
+    expect(body.hidden).toBe(false);
+    expect(button('待命')).toBeTruthy();
+    opened = 200;
+    act(() => resize());
+    expect(board.style.width).toBe(`${state.map.w * 30}px`);
+
+    fireEvent.click(button(/收合/));
+    expect(body.hidden).toBe(true);
+    fireEvent.click(button(/指令/));
+    expect(body.hidden).toBe(false);
+
+    // Once the order is given, the panel folds back as the player left it.
+    fireEvent.click(button('待命'));
+    await waitFor(() => expect(body.hidden).toBe(true));
+    expect(screen.getByRole('button', { name: '關羽（已行動）' })).toBeTruthy();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

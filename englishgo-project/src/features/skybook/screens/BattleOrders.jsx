@@ -20,6 +20,44 @@ export function TroopList({ units, profile, onSelect, busy }) {
   </section>;
 }
 
+// On a phone held upright the orders panel folds into this bar under the map.
+// Folded, it still names the selected unit or tile, or lets the player pick a
+// troop by portrait; the button opens the full panel above it.
+export function DockBar({ units, selected, hint, terrain, enemyPhase, busy, open, toggleLabel, profile, onSelect, onClose, onToggle }) {
+  const ready = units.filter(unit => !unit.acted).length;
+  let body;
+  if (enemyPhase) body = <p className="sb-dock-label is-enemy">敵軍行動中……</p>;
+  else if (selected) {
+    const pct = Math.max(0, Math.round((selected.hp / selected.stats.maxHp) * 100));
+    body = <div className={`sb-dock-unit side-${selected.side}`}>
+      <TroopArt unit={selected} profile={profile}/>
+      <span>
+        <b>{unitName(selected, profile)}<small>Lv {selected.lv}</small></b>
+        <i className="sb-dock-hp" aria-label={`兵力 ${selected.hp}/${selected.stats.maxHp}`}><em style={{ width: `${pct}%` }} className={pct < 35 ? 'is-low' : ''}/></i>
+        <small>{hint}</small>
+      </span>
+    </div>;
+  } else if (terrain) {
+    body = <p className="sb-dock-label"><b>{terrain.name}</b><small>{terrain.def ? `防禦 ${terrain.def > 0 ? '+' : ''}${Math.round(terrain.def * 100)}%` : '防禦 —'}{terrain.heal ? '・可恢復' : ''}{terrain.high ? '・高地' : ''}</small></p>;
+  } else if (open) body = <p className="sb-dock-label"><b>我軍部隊</b><small>{ready} 隊可行動</small></p>;
+  else {
+    body = <div className="sb-dock-troops" role="group" aria-label={`我軍部隊，${ready} 隊可行動`}>
+      <small className="sb-dock-count"><b>{ready}</b>/{units.length}</small>
+      {units.map(unit => <button type="button" key={unit.uid} disabled={busy} className={unit.acted ? 'is-spent' : ''}
+        aria-label={`${unitName(unit, profile)}${unit.acted ? '（已行動）' : ''}`} onClick={() => onSelect(unit)}>
+        <TroopArt unit={unit} profile={profile}/>
+      </button>)}
+    </div>;
+  }
+  return <div className="sb-dock">
+    {body}
+    {onClose && <button type="button" className="sb-dock-close" onClick={onClose} aria-label={selected ? '取消選取' : '收起地形'}>✕</button>}
+    <button type="button" className={`sb-dock-toggle${open ? ' is-open' : ''}`} aria-expanded={open} aria-controls="sb-side-body" onClick={onToggle}>
+      {open ? '收合' : toggleLabel}<i aria-hidden="true">{open ? '▾' : '▴'}</i>
+    </button>
+  </div>;
+}
+
 export function RangePicker({ unit, view, onView, reach, targets, actionable, onStand, onTarget }) {
   const spell = SPELLS[view];
   const choices = [{ id: 'move', label: '移動' }];

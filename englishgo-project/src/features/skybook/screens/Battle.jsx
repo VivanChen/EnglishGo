@@ -19,7 +19,7 @@ import CombatScene from './CombatScene.jsx';
 import { tileLooks } from './scenery.js';
 import Help, { KIND } from './Help.jsx';
 import WordPrompt from './WordPrompt.jsx';
-import { MapLegend, RangePicker, TroopArt, TroopList } from './BattleOrders.jsx';
+import { DockBar, MapLegend, RangePicker, TroopArt, TroopList } from './BattleOrders.jsx';
 import { IMG, Portrait, UnitAbilities, bannerOf, fill, portraitOf, rangeText, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
 
 const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'bigtree', 'wall', 'gate', 'grass', 'blaze', 'altar', 'brokenaltar']);
@@ -81,8 +81,13 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const [motion, setMotion] = useState({});
   const [tile, setTile] = useState(56);
   const [zoomed, setZoomed] = useState(false);
+  // Upright phones fold the orders panel under the map (see .sb-dock).
+  const [docked, setDocked] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [peek, setPeek] = useState(false);
   const scroller = useRef(null);
   const board = useRef(null);
+  const field = useRef(null);
   const sidebar = useRef(null);
   const beforeMove = useRef(null);
   const started = useRef(false);
@@ -108,8 +113,18 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     const el = scroller.current;
     if (!el) return undefined;
     const fit = () => {
+      const dock = Boolean(field.current) && getComputedStyle(field.current).getPropertyValue('--sb-dock').trim() === '1';
+      setDocked(dock);
       // Scrollbars and overhanging sprites must not change the size used to fit the map.
-      const size = Math.floor(Math.min((el.offsetWidth - 16) / state.map.w, (el.offsetHeight - 16) / state.map.h));
+      let width = el.offsetWidth - 16, height = el.offsetHeight - 16;
+      if (dock) {
+        // Fit the map to the space it has while the panel is folded, so opening
+        // the panel scrolls the map instead of shrinking it.
+        const pad = getComputedStyle(el), px = name => parseFloat(pad[name]) || 0;
+        width = el.offsetWidth - px('paddingLeft') - px('paddingRight');
+        height = el.offsetHeight + (sidebar.current?.offsetHeight || 0) - px('paddingTop') - px('paddingBottom');
+      }
+      const size = Math.floor(Math.min(width / state.map.w, height / state.map.h));
       if (size > 0) setTile(zoomed ? Math.max(48, Math.round(size * 1.5)) : size);
     };
     fit();
@@ -121,7 +136,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 
   const focus = useCallback(unit => {
     const el = scroller.current;
-    if (!zoomed || !el || !board.current || !unit) return;
+    if ((!zoomed && !docked) || !el || !board.current || !unit) return;
     const mapBox = board.current.getBoundingClientRect(), viewBox = el.getBoundingClientRect();
     const cx = mapBox.left - viewBox.left + (unit.x + 0.5) * tile;
     const cy = mapBox.top - viewBox.top + (unit.y + 0.5) * tile;
@@ -130,7 +145,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     if (cx < margin || cx > clientWidth - margin || cy < margin || cy > clientHeight - margin) {
       el.scrollTo?.({ left: el.scrollLeft + cx - clientWidth / 2, top: el.scrollTop + cy - clientHeight / 2, behavior: 'instant' });
     }
-  }, [tile, zoomed]);
+  }, [tile, zoomed, docked]);
 
   useEffect(() => {
     if (busy || cameraReady.current || state.phase !== 'player') return;
@@ -689,6 +704,20 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const goals = scenario.bonus || [];
   const undoLabel = state.undo === Infinity ? '∞' : state.undo;
 
+  // The folded panel opens by itself while orders are due; the player may fold
+  // it again to look at the map until the next step of the order.
+  const ordering = ['menu', 'attack', 'spell', 'item', 'recruit'].includes(mode) && !busy && !modal;
+  const sheetShown = !docked || (ordering ? !peek : sheetOpen);
+  useEffect(() => { setPeek(false); }, [mode, sub, aim]);
+  const toggleSheet = () => { play('select'); if (ordering) setPeek(value => !value); else setSheetOpen(value => !value); };
+  // When the panel opens over part of the map, keep the unit in play in view.
+  useLayoutEffect(() => {
+    if (docked && sheetShown) focus(aimUnit || selected);
+  }, [docked, sheetShown, mode, sub, aim, sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dockHint = !selected ? '' : state.phase !== 'player' ? '' : mode === 'select' ? '點藍格移動・點自己原地行動'
+    : planning ? (selected.side === 'enemy' ? '敵軍' : selected.acted ? '已行動' : '我軍')
+      : mode === 'menu' ? '下達指令' : '選擇目標';
+
   return <div className={`sb-battle phase-${state.phase}`} style={{ '--t': `${tile}px` }}>
     <header className="sb-hud">
       <div className="sb-hud-title"><small>{scenario.chapter}</small><b>{scenario.title}</b></div>
@@ -703,11 +732,11 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         <button type="button" className="sb-chip" onClick={() => setPanel('goals')}>戰況目標</button>
         <button type="button" className="sb-chip is-undo" onClick={undo} disabled={!canUndo} title="回到上一個行動之前">天命 <b>{undoLabel}</b></button>
         <button type="button" className="sb-chip" onClick={() => setPanel('menu')} aria-label="選單">☰</button>
-        <button type="button" className={`sb-end-turn ${!idle.length && !busy ? 'is-ready' : ''}`} onClick={() => endTurn(false)} disabled={busy || state.phase !== 'player' || Boolean(state.outcome)}>結束回合</button>
       </div>
+      <button type="button" className={`sb-end-turn ${!idle.length && !busy ? 'is-ready' : ''}`} onClick={() => endTurn(false)} disabled={busy || state.phase !== 'player' || Boolean(state.outcome)}>結束回合</button>
     </header>
 
-    <div className="sb-field">
+    <div className="sb-field" ref={field}>
       <div className="sb-map-pane">
       <div className={`sb-scroller${zoomed ? ' is-zoomed' : ''}`} ref={scroller}>
         <div className={`sb-board${scenario.night ? ' is-night' : ''}${scenario.gloom && altarsLeft.length ? ' is-gloom' : ''}`} ref={board} style={{ width: state.map.w * tile, height: state.map.h * tile }}
@@ -768,7 +797,13 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         target={targetTiles && rangeLabel} friendly={friendly} enemy={selected?.side === 'enemy'} hasTargets={targets.length > 0} threat={Boolean(threat)}
         smoke={smoke.length > 0}/>
       </div>
-      <aside className="sb-side" ref={sidebar} aria-label="部隊與指令">
+      <aside className={`sb-side${docked ? ' is-docked' : ''}`} aria-label="部隊與指令">
+        {docked && <DockBar units={living(state).filter(unit => unit.side === 'player')} selected={selected} hint={dockHint}
+          terrain={!selected && terrainSpot ? terrainAt(state.map, terrainSpot.x, terrainSpot.y) : null}
+          enemyPhase={state.phase === 'enemy'} busy={busy || modal || state.phase !== 'player'} open={sheetShown} profile={profile}
+          toggleLabel={ordering ? '指令' : selected || terrainSpot ? '詳情' : '展開'} onSelect={select} onToggle={toggleSheet}
+          onClose={selected ? (planning && !busy ? clear : null) : terrainSpot ? () => setTerrainSpot(null) : null}/>}
+        <div className="sb-side-body" id="sb-side-body" ref={sidebar} hidden={!sheetShown}>
         {selected ? <UnitCard key={selected.uid} unit={selected} state={state} profile={profile} onBack={planning && !busy ? clear : null}>
           {planning && !busy && !modal && <RangePicker unit={selected} view={rangeView} onView={setRangeView}
             reach={effective(state, selected).range} targets={targets} actionable={mode === 'select'}
@@ -792,6 +827,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           {!terrainSpot && hover && <TerrainCard state={state} spot={hover} threat={threat}/>}
         </>}
         {state.phase === 'enemy' && <p className="sb-hint is-enemy">敵軍行動中……</p>}
+        </div>
       </aside>
     </div>
 
