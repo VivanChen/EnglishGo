@@ -5,6 +5,11 @@
 //   guard   – like hold, but once awake never strays more than `leash`
 //             tiles from its post
 //   plunder – head for villages and burn them; fight whoever blocks the way
+//   flee    – run for the scenario's escape tiles (state.escape) and leave the
+//             field there. On the way, armed rebels hit whoever is in reach of
+//             where they stop, but they have no heart for it (panic). Once
+//             our troops close every way out they turn and fight to the death
+//             (desperate). Refugees only run.
 // Taoists heal wounded friends first whatever their behaviour, while their
 // charms last. Everyone keeps off ground the fire will take next. A unit with
 // `ai.prey` hunts that one target first (Zhang Jiao's riders after Dong Zhuo).
@@ -53,6 +58,13 @@ export function planTurn(state, unit) {
   if (!tiles.length) tiles = [{ x: unit.x, y: unit.y, steps: 0 }];
   const danger = state.fire?.wind ? fireDanger(state) : null;
 
+  if (awake && ai.type === 'flee') {
+    const plan = fleePlan(state, unit, tiles, foes, danger);
+    if (plan) return plan;
+    // Cornered: nothing left but to fight.
+    const fight = bestAttack(state, unit, tiles, foes, danger);
+    return { ...(fight || { to: approach(state, unit, tiles, foes, danger), act: null }), mood: 'desperate' };
+  }
   if (CLASSES[unit.cls].trait === 'talisman' && unit.charms > 0) {
     const heal = bestHeal(state, unit, awake ? tiles : tiles.slice(0, 1), foes, danger);
     if (heal) return heal;
@@ -153,6 +165,36 @@ function plunderPlan(state, unit, tiles, foes) {
   const placed = { ...unit, x: best.x, y: best.y, moveDist: best.steps || 0 };
   const target = foes.find(foe => inRange(state, placed, foe));
   return { to: { x: best.x, y: best.y }, act: target ? { type: 'attack', target: target.uid } : null };
+}
+
+// How far each tile is from the nearest open way out, walking around our
+// troops (rebels cannot pass them). Infinity everywhere means cornered.
+export function escapeField(state, unit) {
+  const blocked = new Set(living(state).filter(other => other.side !== unit.side).map(other => key(other.x, other.y)));
+  return distanceField(state.map, unit.move, state.escape || [], blocked);
+}
+
+export const isEscape = (state, tile) => (state.escape || []).some(spot => spot.x === tile.x && spot.y === tile.y);
+
+function fleePlan(state, unit, tiles, foes, danger) {
+  if (!state.escape?.length) return null;
+  const field = escapeField(state, unit);
+  if (!Number.isFinite(field[unit.y][unit.x])) return null;
+  const crowd = tile => foes.filter(foe => manhattan(foe, tile) <= 1).length;
+  let best = null;
+  for (const tile of tiles) {
+    const d = field[tile.y][tile.x];
+    if (!Number.isFinite(d)) continue;
+    const score = -d * 10 - crowd(tile) * 3 - scorched(danger, tile) + terrainAt(state.map, tile.x, tile.y).def;
+    if (!best || score > best.score) best = { score, tile };
+  }
+  if (!best) return null;
+  const to = { x: best.tile.x, y: best.tile.y };
+  if (isEscape(state, to)) return { to, act: { type: 'flee' }, mood: 'rout' };
+  // A parting blow at whoever stands in reach of where it stops; refugees only run.
+  const armed = CLASSES[unit.cls].trait !== 'surrender' && CLASSES[unit.cls].range[1] > 0;
+  const strike = armed ? bestAttack(state, unit, [best.tile], foes, danger) : null;
+  return { to, act: strike?.act || null, mood: 'rout' };
 }
 
 function approach(state, unit, tiles, foes, danger = null) {

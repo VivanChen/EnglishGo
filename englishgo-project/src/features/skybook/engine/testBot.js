@@ -1,7 +1,8 @@
 // A greedy stand-in player for tests and balance checks. It plays fair (same
 // actions as the screen) but knows no tactics beyond "hit what you can,
 // keep the leaders safe, walk villagers and guests out, wait for the wind,
-// keep out of the fire's way and break any altar it can reach".
+// keep out of the fire's way, break any altar it can reach, chase down a
+// leader who runs for the gap and send whoever can climb up to the gatehouse".
 import { CLASSES } from '../data/classes.js';
 import { SPELL_POWER } from '../data/spells.js';
 import {
@@ -15,6 +16,11 @@ import { burnable, fireDanger, firesArrows } from './fire.js';
 
 const byUid = (state, uid) => state.units.find(unit => unit.uid === uid);
 const careful = unit => unit.id === 'liubei' || unit.id === 'hero';
+// The enemy leader we must beat, if he is running for the gap.
+const runner = state => {
+  const goal = scenarioOf(state).win?.defeat;
+  return living(state).find(unit => unit.side === 'enemy' && unit.ai?.type === 'flee' && (unit.id === goal || unit.tag === goal)) || null;
+};
 
 function moveTo(state, unit, tile) {
   if (tile.x === unit.x && tile.y === unit.y) return state;
@@ -49,11 +55,15 @@ function bestStrike(state, unit) {
   const danger = scorching(state);
   const arrows = firesArrows(state, scenarioOf(state), unit);
   const altars = standingAltars(state);
+  // A leader about to slip away is worth walking into danger for.
+  const chased = runner(state);
   let best = null;
   for (const tile of reach) {
-    if ((threat.get(key(tile.x, tile.y)) || 0) > limit || danger.has(key(tile.x, tile.y))) continue;
+    const risk = threat.get(key(tile.x, tile.y)) || 0;
+    if (danger.has(key(tile.x, tile.y))) continue;
     const placed = { ...unit, x: tile.x, y: tile.y, moveDist: tile.steps };
     for (const foe of foes) {
+      if (risk > (chased?.uid === foe.uid && !careful(unit) ? limit + 3 : limit)) continue;
       if (!inRange(state, placed, foe)) continue;
       const preview = previewAttack(state, placed, foe);
       if (unit.trait === 'skybook' && !preview.sure) continue;
@@ -64,7 +74,8 @@ function bestStrike(state, unit) {
       const kindles = arrows && burnable(state.map, foe.x, foe.y) ? 15 : 0;
       // While altars stand, fight on the way to them rather than away from them.
       const pull = altars.length && !careful(unit) ? Math.min(...altars.map(altar => manhattan(altar, tile))) * 4 : 0;
-      const score = (preview.min + preview.max) / 2 + (preview.sure ? 40 : 0) + (foe.boss ? 10 : 0) + menace + kindles - counter * 0.6 - pull;
+      const chase = chased?.uid === foe.uid ? 60 : 0;
+      const score = (preview.min + preview.max) / 2 + (preview.sure ? 40 : 0) + (foe.boss ? 10 : 0) + menace + kindles + chase - counter * 0.6 - pull;
       if (!best || score > best.score) best = { score, tile, foe };
     }
   }
@@ -108,7 +119,8 @@ function act(state, unit, seed) {
   const signals = (scenario.signals || []).filter(signal => signal.who === unit.id && !signal.until?.some(id => state.fired.includes(id)));
   if (signals.length) {
     if (signals.some(signal => signal.x === unit.x && signal.y === unit.y)) return waitUnit(state, unit.uid);
-    return waitUnit(stepToward(state, unit, signals, true), unit.uid);
+    // Only the leaders tiptoe; a climber heads straight for the gatehouse.
+    return waitUnit(stepToward(state, unit, signals, careful(unit)), unit.uid);
   }
   if (unit.hp < unit.stats.maxHp * 0.35 && state.items.herb > 0) return useItem(state, unit.uid, 'herb', unit.uid);
   // Before the wind rises nobody stirs, so the camps sleep on.
@@ -172,9 +184,10 @@ function act(state, unit, seed) {
   // Advance as a line: toward the nearest fighting enemy, but not alone
   // into a crowd (the threat map steers it around kill zones).
   const foes = living(state).filter(other => other.side === 'enemy' && CLASSES[other.cls].trait !== 'surrender');
-  // While altars stand, they are the goal.
-  const goals = standingAltars(state).length ? standingAltars(state) : foes.length ? foes : living(state).filter(other => other.side === 'enemy');
-  return waitUnit(stepToward(state, unit, goals, unit.hp < unit.stats.maxHp * 0.8), unit.uid);
+  // While altars stand, they are the goal; a leader on the run comes first.
+  const fleeing = runner(state);
+  const goals = fleeing ? [fleeing] : standingAltars(state).length ? standingAltars(state) : foes.length ? foes : living(state).filter(other => other.side === 'enemy');
+  return waitUnit(stepToward(state, unit, goals, !fleeing && unit.hp < unit.stats.maxHp * 0.8), unit.uid);
 }
 
 // `extra` passes further createBattle options, such as a roster.

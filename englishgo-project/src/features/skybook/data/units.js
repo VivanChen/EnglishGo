@@ -162,6 +162,33 @@ export const UNITS = {
     abilities: { strength: 78, leadership: 50, intelligence: 30 },
     sprite: 'gaosheng', portrait: 'gaosheng',
   },
+  // The last Yellow Turban chiefs, holding Wancheng.
+  hanzhong: {
+    name: '韓忠', title: '黃巾渠帥', cls: 'infantry', lv: 13, general: true, boss: true, hpBonus: 28,
+    abilities: { strength: 74, leadership: 66, intelligence: 45 },
+    sprite: 'hanzhong', portrait: 'hanzhong',
+  },
+  zhaohong: {
+    name: '趙弘', title: '黃巾渠帥', cls: 'cavalry', lv: 15, general: true, boss: true, hpBonus: 34,
+    abilities: { strength: 84, leadership: 70, intelligence: 46 },
+    sprite: 'zhaohong', portrait: 'zhaohong',
+  },
+  sunzhong: {
+    name: '孫仲', title: '黃巾渠帥', cls: 'infantry', lv: 13, general: true, hpBonus: 12,
+    abilities: { strength: 70, leadership: 58, intelligence: 40 },
+    sprite: 'sunzhong', portrait: 'sunzhong',
+  },
+  // A guest at Wancheng: the Tiger of Jiangdong scales walls (move type 'climb').
+  sunjian: {
+    name: '孫堅', zi: '文臺', title: '佐軍司馬', cls: 'infantry', move: 'climb', trait: 'climb', lv: 14, hpBonus: 10,
+    abilities: { strength: 92, leadership: 90, intelligence: 75 },
+    sprite: 'sunjian', portrait: 'sunjian',
+  },
+  wu_soldier: {
+    name: '江東子弟', title: '步兵', generic: true, cls: 'infantry', lv: 11,
+    abilities: { strength: 60, leadership: 55, intelligence: 40 },
+    sprite: 'wu_soldier', portrait: 'wu_soldier',
+  },
   // Conjured at Zhang Bao's altars; they fall back into paper when their altar breaks.
   paper_soldier: {
     name: '紙人兵', title: '妖術', cls: 'infantry', trait: 'paper', hpBonus: -34,

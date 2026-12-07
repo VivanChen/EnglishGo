@@ -18,9 +18,11 @@ export const inside = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
 export const terrainKey = (map, x, y) => map.tiles[y]?.[x] || 'plain';
 export const terrainAt = (map, x, y) => TERRAIN[terrainKey(map, x, y)] || TERRAIN.plain;
 
+// A climber walks like foot troops, and can also scale what lists a `climb` cost.
 export function stepCost(map, x, y, move) {
   if (!inside(map, x, y)) return null;
-  return terrainAt(map, x, y).cost[move] ?? null;
+  const { cost } = terrainAt(map, x, y);
+  return (move === 'climb' ? cost.climb ?? cost.foot : cost[move]) ?? null;
 }
 
 export const living = state => state.units.filter(unit => !unit.out);
@@ -85,11 +87,12 @@ export function tilesWithin(map, x, y, min, max) {
 
 // Movement cost from every tile to the nearest of `targets`, by terrain
 // only. Enemies use it to march toward someone they cannot reach yet.
-export function distanceField(map, move, targets) {
+// Tiles in `blocked` (a Set of "x,y" keys) count as impassable.
+export function distanceField(map, move, targets, blocked = null) {
   const field = Array.from({ length: map.h }, () => Array(map.w).fill(Infinity));
   const queue = [];
   for (const target of targets) {
-    if (!inside(map, target.x, target.y)) continue;
+    if (!inside(map, target.x, target.y) || blocked?.has(key(target.x, target.y))) continue;
     field[target.y][target.x] = 0;
     queue.push({ x: target.x, y: target.y, cost: 0 });
   }
@@ -101,7 +104,7 @@ export function distanceField(map, move, targets) {
     for (const [dx, dy] of DIRS) {
       const x = current.x + dx, y = current.y + dy;
       // The cost of entering the current tile from (x, y).
-      if (!inside(map, x, y) || stepCost(map, x, y, move) == null) continue;
+      if (!inside(map, x, y) || stepCost(map, x, y, move) == null || blocked?.has(key(x, y))) continue;
       const enter = stepCost(map, current.x, current.y, move);
       if (enter == null) continue;
       const total = current.cost + enter;

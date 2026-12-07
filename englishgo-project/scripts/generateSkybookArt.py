@@ -98,6 +98,14 @@ ZHUJUN = ('Zhu Jun, a stern blunt Han imperial general in his late forties with 
           'touched with grey, a black helmet with a red tassel, dark iron and red lamellar armor, a no-nonsense look')
 GAOSHENG = ('Gao Sheng, a brash young Yellow Turban rebel officer with a yellow headband, a black topknot, a thin '
             'moustache, yellow and dark leather armor, a cocky grin')
+HANZHONG = ('Han Zhong, a weary desperate Yellow Turban rebel chief in his thirties with a yellow headband, a tired '
+            'gaunt face, a short scruffy beard, dented yellow and brown lamellar armor, eyes full of grim resolve')
+ZHAOHONG = ('Zhao Hong, a fierce proud Yellow Turban rebel warlord of about forty with a yellow cloth turban, a thick '
+            'black beard, heavy yellow-lacquered lamellar armor with a dark red cape, a scornful sneer')
+SUNZHONG = ('Sun Zhong, a sly nervous Yellow Turban rebel chief with a yellow headband over a balding head, a thin '
+            'drooping moustache, shifty eyes, a yellow quilted armor vest over brown clothes')
+SUNJIAN = ('Sun Jian, the bold handsome Tiger of Jiangdong in his late twenties, a strong jaw, a short neat beard, '
+           'a red headscarf tied under a bronze helmet, red and black lamellar armor with tiger-stripe trim, a fearless grin')
 
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
@@ -131,6 +139,12 @@ PORTRAITS = [
     ('portraits', 'zhangbao', ZHANGBAO + '.'),
     ('portraits', 'zhujun', ZHUJUN + '.'),
     ('portraits', 'gaosheng', GAOSHENG + '.'),
+    ('portraits', 'hanzhong', HANZHONG + '.'),
+    ('portraits', 'zhaohong', ZHAOHONG + '.'),
+    ('portraits', 'sunzhong', SUNZHONG + '.'),
+    ('portraits', 'sunjian', SUNJIAN + '.'),
+    ('portraits', 'wu_soldier', 'A young soldier from the lower Yangtze region in red and black leather armor with a '
+                                'red headscarf, sunburnt determined face.'),
 ]
 
 SPRITES = [
@@ -181,6 +195,13 @@ SPRITES = [
     ('units', 'gaosheng', GAOSHENG + ', riding a grey warhorse and holding a long curved saber.'),
     ('units', 'liang_rider', 'A frontier cavalryman of the far northwest in dark brown leather and iron scale armor '
                              'with a fur hat, riding a stocky shaggy steppe horse and holding a lance.'),
+    ('units', 'hanzhong', HANZHONG + ', on foot, holding a notched broad saber and a battered round shield.'),
+    ('units', 'zhaohong', ZHAOHONG + ', riding a big chestnut warhorse and holding a long spear.'),
+    ('units', 'sunzhong', SUNZHONG + ', on foot, holding a heavy curved saber.'),
+    ('units', 'sunjian', SUNJIAN + ', on foot, holding an old bronze-hilted saber high, a coiled climbing rope over one '
+                                   'shoulder.'),
+    ('units', 'wu_soldier', 'A soldier from the lower Yangtze region in red and black leather armor with a red '
+                            'headscarf, holding a round shield and a short spear.'),
     ('units', 'paper_soldier', 'A spooky but cute magic soldier cut and folded from yellow paper and straw, a flat '
                                'paper body with red ink talisman markings, a blank paper face with two painted dot '
                                'eyes, holding a paper sword, its paper edges fluttering.'),
@@ -206,6 +227,9 @@ DECOR = [
                        'and a wisp of dark smoke, no logs.'),
     ('decor', 'altar', 'A small square stone Taoist sorcery altar with a bronze incense burner pouring out swirling dark '
                        'purple smoke, three short poles with yellow paper talismans fluttering, a yellow cloth on top.'),
+    ('decor', 'shut', 'A Han-dynasty city gate shut tight: a short grey brick wall section with a big arched wooden gate '
+                      'door barred by a thick timber beam, iron studs, a small dark tiled gate-tower roof above it, one '
+                      'torn yellow rebel banner.'),
     ('decor', 'brokenaltar', 'A toppled broken small square stone Taoist altar, a knocked-over bronze incense burner, '
                              'snapped poles and torn yellow paper talismans scattered on the ground, no smoke.'),
 ]
@@ -242,6 +266,10 @@ SCENES = [
                             'broken imperial army camp with fallen red banners in the middle distance, a dusty road '
                             'and a small river with a wooden bridge, countless yellow rebel banners pouring out of the '
                             'far city gate under clouds of dust, no close-up people.'),
+    ('scenes', 'wancheng', 'A high-walled Han-dynasty city on a river plain at dusk: tall grey walls with a barred south '
+                           'gate and a gate tower flying yellow rebel banners, imperial red-banner camps with siege ladders '
+                           'and a battering ram on the plain, an open road leading away from the quiet east gate, smoke '
+                           'rising, no close-up people.'),
     ('scenes', 'quyang', 'A rocky valley in ancient China under a sky of swirling black clouds and purple lightning: a '
                          'Taoist altar with yellow banners on a hilltop, dark wind blowing sand and paper talismans '
                          'through the air, an eerie mood, a small imperial camp with red banners in the foreground, '

@@ -947,6 +947,368 @@ export const QUYANG = {
   },
 };
 
+// ─── 第三章 · 宛城・網開一面 ────────────────────────────────────────────────
+// Zhu Jun lifts the siege on the southeast and storms the northwest, so the
+// rebels pour out of the gate and run down the road for the gap in the
+// southeast corner. Strike the fleeing column from the hills and stop Han
+// Zhong before he slips away. Close every way out, and they fight to the death.
+const RUN = { type: 'flee' };
+export const OPENSIDE = {
+  id: 'openside',
+  chapter: '第三章',
+  title: '宛城・網開一面',
+  en: 'Leave One Side Open',
+  bg: 'wancheng',
+  map: [
+    'WWWWWW..h..mmm',
+    'W.cc.G..hh..mm',
+    'W.c..W......fm',
+    'W....G==.....h',
+    'WWGWWW.=..ff.h',
+    '.....f.=..f...',
+    '.hh....==..hh.',
+    '.hT..f..=..hh.',
+    '~~~~~~~~b~_..h',
+    '.f..f...=....f',
+    'ff......==....',
+    'fff..f...=====',
+  ],
+  // The gap Zhu Jun left open: rebels who reach it are gone.
+  escape: [{ x: 13, y: 9 }, { x: 13, y: 10 }, { x: 13, y: 11 }],
+  treasure: { x: 2, y: 7, item: 'strawSandals' },
+  ambush: [{ x: 6, y: 0 }, { x: 7, y: 0 }, { x: 9, y: 0 }],
+  deploy: [
+    // Lying in wait on the hills southeast of the city, beside the road.
+    { id: 'liubei', x: 12, y: 8, lv: 10, minLv: 10 },
+    { id: 'hero', x: 13, y: 7, lv: 10, minLv: 10 },
+    { id: 'guanyu', x: 12, y: 6, lv: 11, minLv: 11 },
+    { id: 'zhangfei', x: 11, y: 7, lv: 11, minLv: 11 },
+    { id: 'militia', x: 11, y: 8, lv: 8, minLv: 8 },
+    { id: 'militia_archer', x: 12, y: 7, lv: 8, minLv: 8 },
+    { id: 'han_archer', x: 11, y: 6, lv: 9, minLv: 9 },
+    // Zhu Jun lends his riders again.
+    { id: 'han_rider', x: 13, y: 6, lv: 9, minLv: 9 },
+  ],
+  enemies: [
+    // The vanguard is already out of the gates and running for the gap.
+    { id: 'yt_rider', x: 7, y: 5, lv: 10, ai: RUN },
+    { id: 'yt_soldier', x: 7, y: 4, lv: 10, ai: RUN },
+    { id: 'refugee', x: 6, y: 5, lv: 6, ai: RUN },
+    { id: 'refugee', x: 2, y: 5, lv: 6, ai: RUN },
+    { id: 'yt_soldier', x: 6, y: 3, lv: 10, ai: RUN },
+    { id: 'yt_archer', x: 6, y: 1, lv: 10, notEasy: true, ai: RUN },
+    { id: 'yt_rider', x: 8, y: 3, lv: 11, hardOnly: true, ai: RUN },
+    // Han Zhong and his guard wait inside until the way is clear.
+    { id: 'hanzhong', x: 2, y: 2, ai: { type: 'flee', wakeTurn: 2 } },
+    { id: 'yt_brute', x: 3, y: 2, lv: 11, ai: { type: 'flee', wakeTurn: 2 } },
+    { id: 'yt_archer', x: 2, y: 1, lv: 10, ai: { type: 'flee', wakeTurn: 2 } },
+    { id: 'yt_soldier', x: 3, y: 3, lv: 10, ai: { type: 'flee', wakeTurn: 2 } },
+    { id: 'yt_taoist', x: 1, y: 2, lv: 10, notEasy: true, ai: { type: 'flee', wakeTurn: 2 } },
+    { id: 'yt_brute', x: 4, y: 1, lv: 11, hardOnly: true, ai: { type: 'flee', wakeTurn: 2 } },
+    // The last of the townsfolk.
+    { id: 'refugee', x: 1, y: 1, lv: 6, ai: { type: 'flee', wakeTurn: 3 } },
+    { id: 'refugee', x: 4, y: 3, lv: 6, ai: { type: 'flee', wakeTurn: 3 } },
+  ],
+  win: { defeat: 'hanzhong', text: '擊退黃巾渠帥韓忠' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 12,
+  par: 7,
+  objectives: {
+    win: '擊退黃巾渠帥 韓忠',
+    lose: '劉備或軍師撤退／韓忠逃出東南缺口／超過 12 回合',
+  },
+  bonus: [
+    { id: 'gap', text: '網開一面：沒有把任何敵軍逼入「死戰」', check: state => state.stats.cornered === 0 },
+    { id: 'mercy', text: '願降者不殺：沒有擊倒任何流民', check: state => state.stats.refugeesDown === 0 },
+    { id: 'duel', text: '關羽在單挑中擊敗韓忠', check: state => state.stats.duelsWon > 0 },
+    { id: 'treasure', text: '找到河邊古樹下的千里草鞋', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '7 回合內獲勝', check: state => state.turn <= 7 },
+  ],
+  duels: [
+    {
+      hero: 'guanyu', foe: 'hanzhong',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * 0.6,
+      locked: '韓忠：「讓開！我沒空跟你耗！」（讓韓忠兵力低於 60% 後才能單挑）',
+      intro: [T('hanzhong', '紅臉的，讓開！我只想帶弟兄們活著出去！'), T('guanyu', '關某奉命在此。韓忠，下馬受縛，可保你部下性命。'), T('hanzhong', '朱儁連降都不讓降，還要我信你？看刀！')],
+      win: [{ who: 'narrator', text: '青龍偃月刀一閃——韓忠的大刀脫手飛出，翻身落馬。' }, T('guanyu', '（撫鬚）放下兵器的人，關某不殺。')],
+      lose: [T('hanzhong', '想抓我？沒那麼容易！'), T('guanyu', '……拚了命的人，刀法竟如此兇狠。')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('天書……好重……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    hanzhong: [T('hanzhong', '我……只是想讓弟兄們活下去……'), T('rebel', '韓將軍倒下了！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
+    militia: [T('militia', '對不住，俺撐不住了！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '西北方殺聲震天。朱儁親率大軍猛攻宛城西北角，東南的圍兵卻悄悄撤走了。' },
+          T('rebel', '東南沒有官軍！快開城門，往東南跑啊！'),
+          T('liubei', '雲長、翼德，別急著攔路。讓他們跑，從側面打！'),
+          think('韓忠一定會混在逃兵裡出城……絕對不能讓他逃出東南的缺口！'),
+        ] },
+        { tip: '黃巾兵正往東南角發紅光的「退路」逃走，走到那裡就會離開戰場。逃跑中的敵軍無心戀戰，陷入「混亂」（攻擊、防禦 −20%）；但若我軍把每一條退路都堵死，他們會陷入「死戰」，攻擊 +25%。小兵跑掉沒關係——韓忠逃走就敗北！' },
+      ],
+    },
+    {
+      id: 'hanzhong-out', when: { turn: 2, phase: 'player' }, do: [
+        { say: [T('hanzhong', '前面的弟兄已經衝出去了！跟上，過了河就是生路！'), think('韓忠出城了！先削弱他，再讓雲長去會會他。')] },
+        { tip: '韓忠帶著親兵出城了。等韓忠兵力低於 60%，關羽攻擊他時就能「單挑」。' },
+      ],
+    },
+    {
+      id: 'cornered', when: { cornered: true }, do: [
+        { say: [T('rebel', '沒路了……橫豎是死，跟他們拚了！'), T('liubei', '{zi}，賊兵被逼急了！留一條路給他們！')] },
+      ],
+    },
+    {
+      id: 'first-fled', when: { fled: true }, do: [
+        { say: [T('zhangfei', '喂！跑掉一個了！'), think('沒關係，放走的是不想再打的人。要攔的，只有韓忠一個。')] },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 3, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'yt_rider', side: 'enemy', x: 6, y: 0, lv: 10, tag: 'ambush' },
+          { id: 'yt_soldier', side: 'enemy', x: 7, y: 0, lv: 10, tag: 'ambush' },
+          { id: 'yt_rider', side: 'enemy', x: 9, y: 0, lv: 10, tag: 'ambush', notEasy: true },
+          { id: 'yt_brute', side: 'enemy', x: 10, y: 0, lv: 11, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [T('rebel', '趙將軍有令，接應韓將軍！'), think('北邊……天書說的援兵！')] },
+      ],
+    },
+    { id: 'hanzhong-hurt', when: { hpBelow: ['hanzhong', 0.5] }, do: [{ say: [T('hanzhong', '可惡……朝廷不肯受降，你們也不肯放過我們嗎？！')] }] },
+    { id: 'first-recruit', when: { recruited: true }, do: [{ say: [T('rebel', '我們……真的可以不打了嗎？'), T('liubei', '放下鋤頭，回家去吧。')] }] },
+    { id: 'hanzhong-down', when: { defeated: 'hanzhong' }, do: [{ surrender: true }] },
+  ],
+  report: {
+    title: 'Scout Report · Wancheng',
+    lines: [
+      { en: 'Han Zhong, the rebel chief, is inside the city. He wants to run away.', zh: '黃巾渠帥韓忠在城裡，他想逃走。' },
+      { en: 'General Zhu Jun will attack the northwest wall and leave the southeast open.', zh: '朱儁將軍會猛攻西北城牆，把東南方留空。' },
+      { en: 'The rebels will run out of the gate and down the road to the southeast.', zh: '黃巾兵會衝出城門，沿著大路往東南方逃。' },
+      { en: 'Do not close every way out, or they will fight to the death.', zh: '不要把每一條退路都堵死，否則他們會拚死一戰。' },
+      { en: 'Later, riders will come from the north to help them.', zh: '稍後，會有騎兵從北方趕來接應他們。' },
+      { en: 'A farmer hid a pair of fine straw sandals in the old tree by the river.', zh: '一位農夫把一雙上好的草鞋藏在河邊的古樹裡。' },
+    ],
+    glossary: {
+      rebel: '叛軍的', chief: '首領', inside: '在……裡面', city: '城', wants: '想要', run: '跑', away: '離開',
+      general: '將軍', attack: '攻擊', northwest: '西北方', wall: '城牆', leave: '留下', southeast: '東南方', open: '開著的',
+      rebels: '叛軍', out: '出去', gate: '城門', road: '道路', close: '關上', every: '每一個', way: '路',
+      fight: '戰鬥', death: '死亡', later: '稍後', riders: '騎兵', north: '北方', help: '幫助',
+      farmer: '農夫', hid: '藏（hide 的過去式）', pair: '一雙', fine: '上好的', straw: '稻草', sandals: '涼鞋；草鞋',
+      old: '老的', tree: '樹', river: '河',
+    },
+    questions: [
+      {
+        q: '根據軍情，草鞋藏在哪裡？', options: ['河邊的古樹裡', '城裡的營寨', '北邊的山上', '東南的大路旁'], answer: 0,
+        reward: 'treasure', rewardText: '天書在地圖上標出了古樹的位置！',
+      },
+      {
+        q: '稍後，接應的騎兵會從哪個方向來？', options: ['南方', '東南方', '北方', '西方'], answer: 2,
+        reward: 'ambush', rewardText: '援兵的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第三章 · 宛城之戰 ──────────────────────────────────────────────────────
+// Zhao Hong has taken Wancheng back. The south gate is barred and archers line
+// the wall, but Sun Jian can climb: once one of ours stands on the gatehouse
+// beside the gate, it opens. The east gate is left open on purpose, and when
+// the walls fall Sun Zhong runs for it.
+const OPEN_SOUTH = { open: [{ x: 6, y: 6 }] };
+const RUNNERS = { type: 'flee', wakeTurn: 99 };
+export const WANCHENG = {
+  id: 'wancheng',
+  chapter: '第三章',
+  title: '宛城之戰',
+  en: 'The Battle of Wancheng',
+  bg: 'wancheng',
+  map: [
+    'hWWWWWWWWWWWWh',
+    '.W.c......c.W.',
+    '.W..cc=cc...W.',
+    '.W.v..=...v.G.',
+    '.W....=.....W.',
+    'fW..f.=.f...Wf',
+    'fWWWWWSWWWWWWf',
+    '......=.....f.',
+    '.hf...=....h..',
+    'f.....=..f...f',
+    'ff..h.=.......',
+    'fff...=....fff',
+  ],
+  // Out through the east gate, which nobody besieges.
+  escape: [{ x: 13, y: 2 }, { x: 13, y: 3 }, { x: 13, y: 4 }],
+  treasure: { x: 10, y: 1, item: 'tigerHelm' },
+  ambush: [{ x: 13, y: 7 }, { x: 13, y: 8 }, { x: 12, y: 8 }],
+  // The gatehouse on either side of the barred south gate.
+  signals: [
+    { x: 5, y: 6, label: '開門', who: 'sunjian', until: ['gate', 'ram'] },
+    { x: 7, y: 6, label: '開門', who: 'sunjian', until: ['gate', 'ram'] },
+  ],
+  deploy: [
+    { id: 'liubei', x: 6, y: 10, lv: 11, minLv: 11 },
+    { id: 'hero', x: 5, y: 11, lv: 11, minLv: 11 },
+    { id: 'guanyu', x: 7, y: 10, lv: 12, minLv: 12 },
+    { id: 'zhangfei', x: 6, y: 9, lv: 12, minLv: 12 },
+    { id: 'militia', x: 5, y: 9, lv: 9, minLv: 9 },
+    { id: 'militia_archer', x: 4, y: 10, lv: 9, minLv: 9 },
+    { id: 'han_archer', x: 8, y: 10, lv: 10, minLv: 10 },
+    // The guests: Sun Jian and his Jiangdong men, ours to command for this battle.
+    { id: 'sunjian', x: 11, y: 10 },
+    { id: 'wu_soldier', x: 12, y: 10, lv: 11 },
+    { id: 'wu_soldier', x: 12, y: 9, lv: 11 },
+  ],
+  enemies: [
+    // Zhao Hong waits in the hall until the walls fall, then holds the square before it.
+    { id: 'zhaohong', x: 6, y: 2, ai: { type: 'guard', leash: 3, radius: 2, prey: 'sunjian', wakeTurn: 99 } },
+    { id: 'yt_brute', x: 5, y: 2, lv: 12, ai: { type: 'guard', leash: 2, radius: 2 } },
+    { id: 'yt_taoist', x: 7, y: 2, lv: 11, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'yt_brute', x: 8, y: 2, lv: 12, hardOnly: true, ai: { type: 'guard', leash: 2, radius: 2 } },
+    { id: 'yt_taoist', x: 4, y: 2, lv: 12, hardOnly: true, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'yt_soldier', x: 6, y: 3, lv: 12, notEasy: true, ai: { type: 'guard', leash: 2, radius: 2 } },
+    // Sun Zhong and his men, ready to bolt for the east gate.
+    { id: 'sunzhong', x: 3, y: 1, ai: RUNNERS },
+    { id: 'yt_soldier', x: 2, y: 2, lv: 11, tag: 'runners', ai: RUNNERS },
+    { id: 'yt_archer', x: 4, y: 1, lv: 11, tag: 'runners', ai: RUNNERS },
+    { id: 'yt_rider', x: 2, y: 3, lv: 11, tag: 'runners', notEasy: true, ai: RUNNERS },
+    // Archers on the wall, and the guard behind the gate.
+    { id: 'yt_archer', x: 3, y: 6, lv: 11, ai: { type: 'guard', leash: 0, radius: 5 } },
+    { id: 'yt_archer', x: 10, y: 6, lv: 11, ai: { type: 'guard', leash: 0, radius: 5 } },
+    { id: 'yt_archer', x: 12, y: 6, lv: 11, hardOnly: true, ai: { type: 'guard', leash: 0, radius: 5 } },
+    { id: 'yt_soldier', x: 6, y: 5, lv: 11, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'yt_soldier', x: 9, y: 4, lv: 11, notEasy: true, ai: { type: 'guard', leash: 2, radius: 2 } },
+    { id: 'refugee', x: 3, y: 4, lv: 7, ai: { type: 'guard', leash: 1, radius: 1 } },
+    { id: 'refugee', x: 10, y: 4, lv: 7, ai: { type: 'guard', leash: 1, radius: 1 } },
+    // A picket outside the south gate.
+    { id: 'yt_soldier', x: 5, y: 7, lv: 11, ai: { type: 'hold', radius: 3, wakeTurn: 2 } },
+    { id: 'yt_rider', x: 8, y: 7, lv: 11, ai: { type: 'hold', radius: 3, wakeTurn: 2 } },
+    { id: 'yt_soldier', x: 3, y: 8, lv: 11, notEasy: true, ai: { type: 'hold', radius: 3, wakeTurn: 2 } },
+    { id: 'yt_rider', x: 10, y: 8, lv: 12, hardOnly: true, ai: { type: 'hold', radius: 3, wakeTurn: 2 } },
+  ],
+  win: { defeat: 'zhaohong', text: '擊退黃巾渠帥趙弘，收復宛城' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 18,
+  par: 11,
+  objectives: {
+    win: '擊退黃巾渠帥 趙弘',
+    lose: '劉備或軍師撤退／超過 18 回合',
+  },
+  bonus: [
+    { id: 'first', text: '孫堅先登：從城頭上打開南門', check: state => state.fired.includes('gate') },
+    { id: 'sunzhong', text: '沒讓孫仲從東門逃走', check: state => !state.stats.fled.includes('sunzhong') },
+    { id: 'duel', text: '孫堅在單挑中擊敗趙弘', check: state => state.stats.duelsWon > 0 },
+    { id: 'treasure', text: '找到府庫裡的虎頭盔', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '11 回合內獲勝', check: state => state.turn <= 11 },
+  ],
+  duels: [
+    {
+      hero: 'sunjian', foe: 'zhaohong',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * 0.6,
+      locked: '趙弘：「江東蠻子，先過我親兵這一關！」（讓趙弘兵力低於 60% 後才能單挑）',
+      intro: [T('zhaohong', '哪來的江東蠻子，也敢爬我的城牆！'), T('sunjian', '吳郡孫文臺在此！趙弘，你的城，我收下了！'), T('zhaohong', '好大的口氣！看槍！')],
+      win: [{ who: 'narrator', text: '孫堅一把奪過趙弘刺來的長槍，反手一槍——趙弘翻身落馬！' }, T('sunjian', '哈哈哈！這匹好馬，孫某就不客氣了！')],
+      lose: [T('zhaohong', '江東之虎？我看是病貓！'), T('sunjian', '……好槍法。再來！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('城牆好高……天書……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    zhaohong: [T('zhaohong', '江東之虎……名不虛傳……'), T('rebel', '趙將軍倒了！快逃啊！')],
+    sunzhong: [T('sunzhong', '可惡……差一步就出城了……')],
+    sunjian: [T('sunjian', '孫某先退一步，玄德公保重！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
+    militia: [T('militia', '對不住，俺撐不住了！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          T('zhaohong', '哈哈哈！宛城又是我的了！朱儁老兒，有本事再打進來啊！'),
+          T('sunjian', '玄德公，城門交給孫某。我爬上城頭，從裡面把門打開！'),
+          T('liubei', '有勞孫將軍！弟兄們，先掃清城外的賊兵，等城門一開就殺進去！'),
+          think('東門沒有圍……就是天書說的 leave a way out。孫仲多半會往那裡跑。'),
+        ] },
+        { tip: '南門緊閉，只有「先登」的孫堅能攀爬城牆（每格移動力 2）。讓孫堅站上南門兩旁發光的「開門」處結束行動，就能從城頭打開南門。孫堅撤退不會敗北，拖到第 6 回合，朱儁的衝車也會撞開城門。' },
+      ],
+    },
+    {
+      id: 'gate', when: { enter: { rect: [5, 6, 7, 6] } }, if: state => state.map.tiles[6][6] === 'shut', do: [
+        OPEN_SOUTH,
+        { say: [
+          T('sunjian', '江東孫文臺在此！開城門——！'),
+          { who: 'narrator', text: '孫堅砍翻守門的賊兵，拉起門閂。南門轟然洞開！' },
+          T('zhaohong', '什麼？！誰放他上來的！'),
+          T('sunzhong', '城破了……快，從東門走！'),
+        ] },
+        { wake: 'zhaohong' }, { wake: 'sunzhong' }, { wake: 'runners' },
+        { tip: '南門開了！趙弘守在府衙前的廣場上；等他兵力低於 60%，孫堅攻擊他時就能「單挑」。孫仲正往東門外發紅光的「退路」逃走——攔下他能達成額外目標。' },
+      ],
+    },
+    {
+      id: 'ram', when: { turn: 6, phase: 'player' }, if: state => state.map.tiles[6][6] === 'shut', do: [
+        OPEN_SOUTH,
+        { say: [
+          T('zhujun', '衝車準備——撞！'),
+          { who: 'narrator', text: '轟的一聲，南門被撞開了。' },
+          T('zhaohong', '可惡，城門破了！'),
+          T('sunzhong', '守不住了……從東門走！'),
+        ] },
+        { wake: 'zhaohong' }, { wake: 'sunzhong' }, { wake: 'runners' },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 4, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'yt_rider', side: 'enemy', x: 13, y: 8, lv: 11, tag: 'ambush' },
+          { id: 'yt_soldier', side: 'enemy', x: 13, y: 7, lv: 11, tag: 'ambush' },
+          { id: 'yt_soldier', side: 'enemy', x: 12, y: 8, lv: 11, tag: 'ambush', notEasy: true },
+          { id: 'yt_brute', side: 'enemy', x: 13, y: 9, lv: 12, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [T('rebel', '從東門繞出去，抄他們的側面！'), think('東門……天書說的那支伏兵！')] },
+      ],
+    },
+    { id: 'sunzhong-fled', when: { fled: 'sunzhong' }, do: [{ say: [T('sunzhong', '哈哈！出城了！後會無期！'), T('zhangfei', '可惡，讓他跑了！')] }] },
+    { id: 'zhaohong-hurt', when: { hpBelow: ['zhaohong', 0.5] }, do: [{ say: [T('zhaohong', '韓忠死了，我也逃不掉了嗎……')] }] },
+    { id: 'first-recruit', when: { recruited: true }, do: [{ say: [T('rebel', '城破了……我們會被殺嗎？'), T('liubei', '不會。放下鋤頭，就是百姓。')] }] },
+    { id: 'zhaohong-down', when: { defeated: 'zhaohong' }, do: [{ surrender: true }] },
+  ],
+  report: {
+    title: 'Scout Report · Wancheng Gates',
+    lines: [
+      { en: 'Zhao Hong has taken the city back. He waits in the hall in the middle of the city.', zh: '趙弘奪回了宛城，他守在城中央的府衙裡。' },
+      { en: 'The south gate is shut, and archers stand on the wall.', zh: '南門緊閉，城牆上站著弓箭手。' },
+      { en: 'Sun Jian can climb the wall. Let him open the gate from the top.', zh: '孫堅能爬上城牆，讓他從城頭上打開城門。' },
+      { en: 'The east gate is left open. Sun Zhong will try to run out that way.', zh: '東門故意留著沒圍，孫仲會想從那裡逃走。' },
+      { en: 'Later, rebels will come out of the east gate to attack our side.', zh: '稍後，黃巾兵會從東門出來，攻擊我軍的側面。' },
+      { en: 'A tiger helmet is kept in the storehouse in the northeast of the city.', zh: '一頂虎頭盔收在城東北的府庫裡。' },
+    ],
+    glossary: {
+      taken: '奪取（take 的過去分詞）', city: '城', back: '回來', waits: '等待', hall: '大廳；府衙', middle: '中央',
+      south: '南方', gate: '城門', shut: '關閉的', archers: '弓箭手', stand: '站', wall: '城牆', climb: '攀爬',
+      open: '打開；開著的', top: '頂端', east: '東方', left: '留下（leave 的過去分詞）', try: '嘗試', run: '跑',
+      way: '路；方向', later: '稍後', rebels: '叛軍', attack: '攻擊', side: '側面', tiger: '老虎', helmet: '頭盔',
+      kept: '存放（keep 的過去分詞）', storehouse: '倉庫', northeast: '東北方',
+    },
+    questions: [
+      {
+        q: '根據軍情，虎頭盔收在哪裡？', options: ['城東北的府庫', '南門的城樓', '西邊的樹林', '城中央的府衙'], answer: 0,
+        reward: 'treasure', rewardText: '天書在地圖上標出了府庫的位置！',
+      },
+      {
+        q: '稍後，黃巾兵會從哪裡出來攻擊我軍？', options: ['北門', '南門', '東門', '西門'], answer: 2,
+        reward: 'ambush', rewardText: '伏兵的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
 export const SCENARIOS = {
   zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU, yingchuan: YINGCHUAN, guangzong: GUANGZONG, quyang: QUYANG,
+  openside: OPENSIDE, wancheng: WANCHENG,
 };

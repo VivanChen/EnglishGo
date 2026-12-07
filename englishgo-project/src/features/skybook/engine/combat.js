@@ -11,6 +11,8 @@ export const LEVEL_EXP = 100;
 export const WORD_EXP = 1.5;
 // Troops caught in an ambush fight and guard this much worse until it wears off.
 export const PANIC = 0.2;
+// Rebels with no way left to run fight to the death: attack up this much.
+export const DESPERATE = 0.25;
 export const MAX_LEVEL = 20;
 const K = 28; // defence softening: damage × K / (K + defence)
 // While any of a sorcerer's altars stands, the sorcerer (unit.ward) takes only
@@ -96,6 +98,7 @@ export function effective(state, unit) {
     if (buff.type === 'rally') atkScale += buff.amount;
     if (buff.type === 'shaken') atkScale -= 0.1;
     if (buff.type === 'panic') { atkScale -= PANIC; defScale -= PANIC; }
+    if (buff.type === 'desperate') atkScale += DESPERATE;
   }
   if (unit.trait === 'roar' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.25;
   if (unit.trait === 'tyrant' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.15;

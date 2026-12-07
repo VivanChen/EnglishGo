@@ -42,6 +42,14 @@ export const EQUIPS = {
     name: '桃木護符', en: 'Peachwood Charm', text: '用老桃樹的木頭刻成，專破邪術。防禦 +2，受到符咒妖術的傷害減半。',
     source: '在曲陽西邊的老桃樹下結束行動', def: 2, charmWard: 0.5,
   },
+  strawSandals: {
+    name: '千里草鞋', en: 'Straw Sandals', text: '一雙編得又密又韌的草鞋——玄德公看了直點頭，說比他當年賣的還好。移動力 +1、防禦 +1。',
+    source: '在宛城東南河邊的古樹下結束行動', mov: 1, def: 1,
+  },
+  tigerHelm: {
+    name: '虎頭盔', en: 'Tiger Helm', text: '宛城府庫裡的一頂鐵盔，額上鑄著一隻咆哮的猛虎。攻擊 +1、防禦 +3。',
+    source: '在宛城東北的府庫結束行動', atk: 1, def: 3,
+  },
 };
 
 export const learnedSpells = lv => Object.entries(SPELLS).filter(([, spell]) => spell.learn <= lv).map(([id]) => id);

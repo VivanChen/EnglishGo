@@ -1185,3 +1185,21 @@ html[data-eg-calm=true] .sb-decor.d-altar { animation: none; }
   .sb-side-body { max-height: 38dvh; border-top: 1px solid #4d3c27; }
   .sb-side.is-docked .sb-troops > header { display: none; }
 }
+
+/* ── Chapter 3: the gap left open, rebels fighting to the death, barred gates, lit seals ── */
+.sb-mark.is-escape { background: radial-gradient(circle, rgba(255, 120, 90, .4), rgba(220, 70, 40, .1) 70%); box-shadow: inset 0 0 0 2px rgba(255, 150, 120, .8); animation: sb-glow-soft 1.5s ease-in-out infinite alternate; }
+.sb-mark.is-escape span { align-self: start; margin-top: 2px; padding: 0 4px; border-radius: 4px; background: #8a2a14; color: #ffe6dc; }
+.sb-unit-buff.is-desperate { padding: 0 2px; border-radius: 3px; background: #9a1414; color: #ffe1d6; font-family: var(--sb-kai); font-weight: 900; text-shadow: none; box-shadow: 0 0 6px rgba(255, 90, 60, .9); }
+.sb-tile.t-shut { background: linear-gradient(180deg, #8f8b80, #6f6b62 55%, #6b4a2a 56%, #5a3d22); }
+.sb-decor.d-shut { left: calc(var(--x) * var(--t) - var(--t) * .2); top: calc(var(--y) * var(--t) - var(--t) * .45); width: calc(var(--t) * 1.4); height: calc(var(--t) * 1.4); filter: brightness(.8) saturate(.85); }
+.sb-decor.d-shut.is-flip { transform: none; }
+.sb-swatch.t-shut { background: #6b4a2a; }
+.sb-seals li.is-lit { border-style: solid; border-color: var(--sb-red); background: rgba(255, 236, 200, .55); }
+.sb-seals li.is-fresh { animation: sb-seal-flare 1.6s ease-out both; }
+.sb-seals li.is-fresh .sb-seal-mark { animation: sb-seal-flare 1.6s ease-out both; }
+@keyframes sb-seal-flare {
+  0% { box-shadow: 0 0 0 0 rgba(255, 210, 120, 0); transform: scale(1); }
+  35% { box-shadow: 0 0 22px 6px rgba(255, 210, 120, .9); transform: scale(1.04); }
+  100% { box-shadow: 0 0 8px 1px rgba(255, 200, 110, .45); transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .sb-seals li.is-fresh, .sb-seals li.is-fresh .sb-seal-mark { animation: none; } }

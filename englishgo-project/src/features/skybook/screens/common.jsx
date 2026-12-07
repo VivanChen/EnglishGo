@@ -38,8 +38,8 @@ export function speakerOf(who, profile) {
   if (who === 'hero') return { name: profile.name, portrait: heroArt(profile), side: 'left' };
   const unit = UNITS[who];
   if (unit) {
-    // Rebels, and Cao Cao, who is no sworn friend, speak from the right.
-    const enemy = /^(yt_|refugee|leihu|dengmao|cheng|guanhai|bocai|zhangliang|caocao|dongzhuo|zhangjiao|zhangbao|gaosheng|paper_)/.test(who);
+    // Rebels, and Cao Cao and Sun Jian, who are no sworn friends, speak from the right.
+    const enemy = /^(yt_|refugee|leihu|dengmao|cheng|guanhai|bocai|zhangliang|caocao|dongzhuo|zhangjiao|zhangbao|gaosheng|paper_|hanzhong|zhaohong|sunzhong|sunjian|wu_)/.test(who);
     return { name: fill(unit.name, profile), portrait: unit.portrait, side: enemy ? 'right' : 'left' };
   }
   const speaker = SPEAKERS[who] || SPEAKERS.narrator;

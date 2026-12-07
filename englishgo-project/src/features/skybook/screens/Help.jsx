@@ -96,7 +96,8 @@ export default function Help({ onClose }) {
           <tbody>{Object.entries(TERRAIN).map(([id, t]) => {
             return <tr key={id}><td><i className={`sb-swatch t-${id}`}/>{t.name}</td><td>{t.cost.foot ?? '✕'}</td><td>{t.cost.horse ?? '✕'}</td><td>{t.def ? `${t.def > 0 ? '+' : ''}${Math.round(t.def * 100)}%` : '—'}</td>
               <td>{[t.heal && `回合開始恢復 ${Math.round(t.heal * 100)}%`, t.high && '弓兵射程 +1', t.fire > 1 && '怕火', t.burn && '火攻時會延燒',
-                t.cost.foot == null && '無法通行', id === 'blaze' && '燒完變成焦土'].filter(Boolean).join('・')}</td></tr>;
+                t.cost.foot == null && (t.cost.climb != null ? `只有先登部隊能攀爬（移動 ${t.cost.climb}）` : '無法通行'), id === 'shut' && '要有人從城頭打開',
+                id === 'blaze' && '燒完變成焦土'].filter(Boolean).join('・')}</td></tr>;
           })}</tbody></table>
       </section>}
 
@@ -112,6 +113,7 @@ export default function Help({ onClose }) {
           <li>頭上有「主」「師」標記的劉備和主角撤退就會敗北。主角每場第一次受到致命傷時，天書會護主一次，留下 1 點兵力。</li>
           <li>評價只計算有名武將的撤退；鄉勇、弓手等士兵撤退不扣評價。</li>
           <li>劉備站在旁邊的友軍，每回合恢復 10% 兵力；村莊與營寨也能療傷。</li>
+          <li>逃跑中的敵軍會往發紅光的「退路」跑，走到那裡就離開戰場；他們無心戀戰，陷入「混亂」。若把每一條退路都堵死，他們會陷入「死戰」（頭上「死」），攻擊 +25%。</li>
         </ul>
       </section>}
     </div>

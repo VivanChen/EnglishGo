@@ -9,7 +9,7 @@ import {
   attackUnit, canAct, canEvacuate, cancelMove, castSpell, duelEntry, duelFor, endPlayerPhase, enemyStep, escorted, evacuateUnit,
   itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, useItem, waitUnit,
 } from '../engine/battle.js';
-import { LEVEL_EXP, PANIC, WARD, canCast, effective, inRange, previewAttack, spellAmount, warded } from '../engine/combat.js';
+import { DESPERATE, LEVEL_EXP, PANIC, WARD, canCast, effective, inRange, previewAttack, spellAmount, warded } from '../engine/combat.js';
 import { key, living, terrainAt, terrainKey, tilesWithin, unitAt } from '../engine/grid.js';
 import { HEADING, WIND_ARROWS, WIND_NAMES, burnable, fireDanger, firesArrows } from '../engine/fire.js';
 import { play } from '../sound.js';
@@ -22,7 +22,7 @@ import WordPrompt from './WordPrompt.jsx';
 import { DockBar, MapLegend, RangePicker, TroopArt, TroopList } from './BattleOrders.jsx';
 import { IMG, Portrait, UnitAbilities, bannerOf, fill, portraitOf, rangeText, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
 
-const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'bigtree', 'wall', 'gate', 'grass', 'blaze', 'altar', 'brokenaltar']);
+const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'bigtree', 'wall', 'gate', 'shut', 'grass', 'blaze', 'altar', 'brokenaltar']);
 const KIND_NAME = { foot: '步兵', horse: '騎兵', bow: '弓兵' };
 const byUid = (state, uid) => state.units.find(unit => unit.uid === uid) || null;
 
@@ -359,6 +359,36 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           unit.out = true;
           push();
           break;
+        case 'flee':
+          if (!unit) break;
+          focus(unit);
+          float(unit, '逃走了', 'debuff');
+          unit.fading = true;
+          push();
+          play('retreat');
+          await wait(650);
+          unit.out = true;
+          push();
+          break;
+        case 'desperate':
+          if (!unit) break;
+          focus(unit);
+          unit.buffs = [...(unit.buffs || []).filter(buff => buff.type !== 'panic' && buff.type !== 'desperate'), { type: 'desperate', turns: 1 }];
+          burst(unit.x, unit.y, 'smoke');
+          float(unit, '死戰', 'dmg');
+          push();
+          play('enemy');
+          await wait(800);
+          break;
+        case 'open':
+          focus(fx.tiles[0]);
+          paint(fx.tiles, 'gate');
+          for (const spot of fx.tiles) burst(spot.x, spot.y, 'smoke');
+          play('gong');
+          setBanner({ title: '城門大開', sub: '大軍可以從城門殺進去了', side: 'player' });
+          await wait(1300);
+          setBanner(null);
+          break;
         case 'plunder':
           burst(fx.x, fx.y, 'burn');
           play('burn');
@@ -694,6 +724,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const looks = useMemo(() => tileLooks({ tiles }), [tiles]);
   // Exits glow while anyone we must lead out is still on the field.
   const escortLeft = living(state).some(unit => escorted(state, unit));
+  // The gap left open glows while anyone is still running for it.
+  const runnersLeft = living(state).some(unit => unit.side === 'enemy' && unit.ai?.type === 'flee');
   // Read from the drawn tiles, so an altar's mark goes as soon as it breaks on screen.
   const altarsLeft = standingAltars(state).filter(altar => tiles[altar.y]?.[altar.x] === 'altar');
   const ambushPending = state.marks?.ambush && !state.fired.includes('ambush') && scenario.ambush;
@@ -748,6 +780,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           {tiles.map((row, y) => row.map((terrain, x) => DECOR.has(terrain) && <img key={`d${x},${y}:${terrain}`} className={`sb-decor d-${terrain} ${(x * 7 + y * 3) % 3 === 0 ? 'is-flip' : ''}`} src={`${IMG}/decor/${terrain}.webp`} alt="" draggable="false" style={tileStyle(x, y, { zIndex: 10 + y * 10 + 1 })}/>))}
 
           {escortLeft && (scenario.exits || []).map(exit => <div key={`x${exit.x},${exit.y}`} className="sb-mark is-exit" style={tileStyle(exit.x, exit.y)}><span>撤離</span></div>)}
+          {runnersLeft && (state.escape || []).map(spot => <div key={`e${spot.x},${spot.y}`} className="sb-mark is-escape" style={tileStyle(spot.x, spot.y)}><span>退路</span></div>)}
           {altarsLeft.map(altar => <div key={`p${altar.x},${altar.y}`} className="sb-mark is-altar" style={tileStyle(altar.x, altar.y)}><span>法壇</span></div>)}
           {ambushPending && scenario.ambush.map(spot => <div key={`a${spot.x},${spot.y}`} className="sb-mark is-ambush" style={tileStyle(spot.x, spot.y)}><span>伏</span></div>)}
           {showTreasure && <div className="sb-mark is-treasure" style={tileStyle(state.treasure.x, state.treasure.y)}><span>寶</span></div>}
@@ -783,6 +816,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
               {asleep && <span className="sb-unit-sleep" title="守備中">守</span>}
               {unit.buffs?.some(buff => buff.type === 'rally') && <span className="sb-unit-buff" title="鼓舞">▲</span>}
               {unit.buffs?.some(buff => buff.type === 'panic') && <span className="sb-unit-buff is-down" title="混亂">亂</span>}
+              {unit.buffs?.some(buff => buff.type === 'desperate') && <span className="sb-unit-buff is-desperate" title="死戰">死</span>}
               {warded(state, unit) && <span className="sb-unit-buff is-ward" title="妖術護體">護</span>}
               <span className="sb-unit-hp"><i style={{ width: `${pct}%` }} className={pct < 35 ? 'is-low' : ''}/></span>
             </div>;
@@ -970,6 +1004,13 @@ function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDue
 
 const WardNote = () => <p className="sb-fc-fire is-ward">妖術護體：法壇還立著，只能造成約 {Math.round(WARD * 100)}% 的傷害。先去破壞法壇！</p>;
 
+function buffText(buff) {
+  if (buff.type === 'rally') return `鼓舞・攻擊 +${Math.round(buff.amount * 100)}%`;
+  if (buff.type === 'panic') return `混亂・攻擊、防禦 −${Math.round(PANIC * 100)}%`;
+  if (buff.type === 'desperate') return `死戰・退路被堵死，攻擊 +${Math.round(DESPERATE * 100)}%`;
+  return '動搖・攻擊 −10%';
+}
+
 function UnitCard({ unit, state, profile, onBack, children }) {
   const cls = CLASSES[unit.cls];
   const e = effective(state, unit);
@@ -996,6 +1037,7 @@ function UnitCard({ unit, state, profile, onBack, children }) {
     {cls.kind !== 'civ' && state.outcome == null && escorted(state, unit) && <p className="sb-card-line is-vital">護送中：走到南邊發光的「撤離」處，選「撤離」就能平安脫身</p>}
     {warded(state, unit) && <p className="sb-card-line is-buff">妖術護體：法壇還立著，受到的傷害只剩約 {Math.round(WARD * 100)}%</p>}
     {unit.trait === 'paper' && <p className="sb-card-line is-buff">紙人：召喚它的法壇一破，就會變回廢紙</p>}
+    {unit.side === 'enemy' && unit.ai?.type === 'flee' && !asleep && <p className="sb-card-line is-buff">{unit.cornered ? '退路被堵死，只能拚命了' : '正往發紅光的「退路」逃走，走到那裡就會離開戰場'}</p>}
     {weapon && <p className="sb-card-line is-weapon"><b>【{weapon.name}】</b>{weapon.text}</p>}
     {children}
     {beats && <p className="sb-card-line">剋制 <b>{KIND_NAME[beats]}</b>・受制於 <b>{KIND_NAME[fears]}</b></p>}
@@ -1006,7 +1048,7 @@ function UnitCard({ unit, state, profile, onBack, children }) {
       <div><dt>射程</dt><dd>{e.range[0] === e.range[1] ? e.range[0] : `${e.range[0]}–${e.range[1]}`}</dd></div>
       <div><dt>地形</dt><dd>{e.terrain.name}{e.terrain.def ? ` ${e.terrain.def > 0 ? '+' : ''}${Math.round(e.terrain.def * 100)}%` : ''}</dd></div>
     </dl>}
-    {unit.buffs?.map(buff => <p key={buff.type} className="sb-card-line is-buff">{buff.type === 'rally' ? `鼓舞・攻擊 +${Math.round(buff.amount * 100)}%` : buff.type === 'panic' ? `混亂・攻擊、防禦 −${Math.round(PANIC * 100)}%` : '動搖・攻擊 −10%'}</p>)}
+    {unit.buffs?.map(buff => <p key={buff.type} className="sb-card-line is-buff">{buffText(buff)}</p>)}
     <details className="sb-unit-details"><summary>兵種特性與養成</summary>
     <UnitAbilities id={unit.id} lv={unit.lv} heroStage={unit.heroStage}/>
     {[trait, classTrait].filter(Boolean).map(item => <p key={item.name} className="sb-card-line"><b>【{item.name}】</b>{item.text}</p>)}
@@ -1020,7 +1062,7 @@ function TerrainCard({ state, spot, threat, onClose }) {
   const t = terrainAt(state.map, spot.x, spot.y);
   return <div className="sb-card is-terrain">
     <header><b>{t.name} <small lang="en">{t.en}</small></b>{onClose && <button type="button" className="sb-order-back" onClick={onClose}>收起地形</button>}</header>
-    <p>移動消耗 · 步兵 {t.cost.foot ?? '無法通行'}・騎兵 {t.cost.horse ?? '無法通行'}</p>
+    <p>移動消耗 · 步兵 {t.cost.foot ?? '無法通行'}・騎兵 {t.cost.horse ?? '無法通行'}{t.cost.climb != null && t.cost.foot == null ? `・先登 ${t.cost.climb}` : ''}</p>
     <p>防禦 {t.def ? `${t.def > 0 ? '+' : ''}${Math.round(t.def * 100)}%` : '—'}{t.heal ? `・每回合恢復 ${Math.round(t.heal * 100)}%` : ''}{t.high ? '・弓兵射程 +1' : ''}</p>
     {t.fire !== 1 && <p>烈火威力 ×{t.fire}</p>}
     {state.fire && t.burn && <p>乾燥易燃・起風後火勢會延燒過來</p>}
@@ -1028,6 +1070,9 @@ function TerrainCard({ state, spot, threat, onClose }) {
     {state.fire?.wind && fireDanger(state).has(key(spot.x, spot.y)) && <p className="is-warn">冒煙中：下次延燒就會起火！</p>}
     {terrainKey(state.map, spot.x, spot.y) === 'altar' && <p className="is-warn">張寶的法壇：每回合變出紙人兵。我軍在這裡結束行動，就能潑血破壇！</p>}
     {terrainKey(state.map, spot.x, spot.y) === 'brokenaltar' && <p>被狗血潑過的法壇，妖術已經失效了</p>}
+    {terrainKey(state.map, spot.x, spot.y) === 'shut' && <p className="is-warn">城門緊閉，誰都過不去。要有人從城頭上把它打開。</p>}
+    {terrainKey(state.map, spot.x, spot.y) === 'wall' && t.cost.climb != null && <p>只有具備「先登」的部隊能攀上城牆，站在城頭上弓兵射程 +1</p>}
+    {state.escape?.some(exit => exit.x === spot.x && exit.y === spot.y) && <p className="is-warn">退路：逃跑的敵軍走到這裡，就會離開戰場</p>}
     {threat && <p>可威脅此格的敵軍 · {threat.get(key(spot.x, spot.y)) || 0} 隊</p>}
   </div>;
 }

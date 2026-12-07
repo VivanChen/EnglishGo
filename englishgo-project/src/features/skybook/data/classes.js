@@ -18,8 +18,11 @@ export const TERRAIN = {
   ruins: { name: '廢墟', en: 'Ruins', cost: { foot: 1, horse: 1 }, def: 0.05, fire: 1 },
   camp: { name: '營寨', en: 'Camp', cost: { foot: 1, horse: 1 }, def: 0.2, fire: 1, heal: 0.15, burn: true },
   bigtree: { name: '古樹', en: 'Old Tree', cost: { foot: 2, horse: 3 }, def: 0.2, fire: 1.3, high: true, burn: true },
-  wall: { name: '城牆', en: 'City Wall', cost: { foot: null, horse: null }, def: 0, fire: 0.5 },
+  // Only a climber (move type 'climb', such as Sun Jian) can scale a wall; troops on top can see far.
+  wall: { name: '城牆', en: 'City Wall', cost: { foot: null, horse: null, climb: 2 }, def: 0.25, fire: 0.5, high: true },
   gate: { name: '城門', en: 'City Gate', cost: { foot: 1, horse: 1 }, def: 0.25, fire: 0.8, heal: 0.15 },
+  // A gate barred shut: nobody passes until a scenario step opens it (it becomes a gate).
+  shut: { name: '城門（緊閉）', en: 'Barred Gate', cost: { foot: null, horse: null }, def: 0.25, fire: 0.8 },
   grass: { name: '草叢', en: 'Tall Grass', cost: { foot: 1, horse: 2 }, def: 0.1, fire: 1.3, burn: true },
   blaze: { name: '烈焰', en: 'Blaze', cost: { foot: null, horse: null }, def: 0, fire: 1 },
   ashes: { name: '焦土', en: 'Ashes', cost: { foot: 1, horse: 1 }, def: 0, fire: 0.5 },
@@ -31,7 +34,7 @@ export const TERRAIN = {
 // One character per tile in a scenario's map rows.
 export const MAP_KEYS = {
   '.': 'plain', '=': 'road', f: 'forest', h: 'hill', m: 'mountain', '~': 'river', _: 'ford',
-  b: 'bridge', v: 'village', r: 'ruins', c: 'camp', T: 'bigtree', W: 'wall', G: 'gate',
+  b: 'bridge', v: 'village', r: 'ruins', c: 'camp', T: 'bigtree', W: 'wall', G: 'gate', S: 'shut',
   g: 'grass', '*': 'blaze', a: 'ashes', A: 'altar', x: 'brokenaltar',
 };
 
@@ -102,4 +105,5 @@ export const TRAITS = {
   roar: { name: '燕人怒吼', en: 'Roar', text: '兵力低於一半時，攻擊 +25%。' },
   tyrant: { name: '西涼霸氣', en: 'Overlord', text: '驕橫的邊關猛將。受傷時仍然出手兇狠，兵力低於一半時攻擊 +15%。' },
   paper: { name: '紙人', en: 'Paper Soldier', text: '張寶用妖術變出來的紙人。召喚它的法壇一被破壞，就會變回一張紙落在地上。' },
+  climb: { name: '先登', en: 'First up the Wall', text: '江東猛虎，攻城總是第一個爬上城頭。能攀爬城牆（每格移動力 2），站在城頭上防禦 +25%。' },
 };

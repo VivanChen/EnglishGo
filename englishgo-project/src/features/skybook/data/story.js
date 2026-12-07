@@ -2,7 +2,8 @@
 // Steps: { bg } changes the backdrop; { title, en } shows a chapter card;
 // { who, text, think? } is a line; { fx: 'flash' | 'white' | 'shake' };
 // { book: '…' } shows a page of the Skybook; { seals: true } shows the six
-// Seals of Defiance; { weapons: true } shows the weapons forged in this scene
+// Seals of Defiance, with those lit so far; { seals: 'light' } shows them as
+// this scene lights its own; { weapons: true } shows the weapons forged in this scene
 // (data/weapons.js); { if: 'recruited' | '!recruited' | … } guards a line.
 // Text may use {name}, {zi} (知遠) and {xd} (小兄弟 / 姑娘).
 
@@ -11,8 +12,9 @@ const N = text => ({ who: 'narrator', text });
 const H = text => ({ who: 'hero', text });
 const think = text => ({ who: 'hero', text, think: true });
 
+// `scene` is the story scene that lights a seal, once it is rewritten.
 export const SEALS = [
-  { id: 'people', name: '蒼生之願', text: '平定黃巾之亂，阻止無辜百姓遭到屠戮' },
+  { id: 'people', name: '蒼生之願', text: '平定黃巾之亂，阻止無辜百姓遭到屠戮', scene: 'pacified' },
   { id: 'xuzhou', name: '徐州不落', text: '識破呂布與陳宮的計策，保住徐州' },
   { id: 'changban', name: '長坂無殤', text: '護送長坂坡百姓與劉備家眷' },
   { id: 'phoenix', name: '鳳雛不墜', text: '改寫落鳳坡之戰，救下龐統' },
@@ -330,6 +332,86 @@ export const STORY = {
     think('FATE、WAIT、HOME、SORRY。寫字的人想回家，卻回不去了……他在跟誰道歉？'),
     { title: '第二章　完', en: 'End of Chapter 2' },
   ],
+
+  wancheng: [
+    { bg: 'tent' },
+    N('張寶死後，朱儁移師南陽。黃巾餘黨趙弘、韓忠、孫仲聚眾數萬，佔據了宛城。'),
+    { title: '第三章　網開一面', en: 'Chapter 3 · Leave One Side Open' },
+    { bg: 'wancheng' },
+    N('官軍把宛城圍得像一只鐵桶。城中糧盡，韓忠派人出城乞降。'),
+    L('zhujun', '不准！黃巾作亂，降了又反。今日受降，天下人都要學著造反！'),
+    L('liubei', '將軍，昔日高祖得天下，靠的正是招降納順。何必拒絕韓忠？'),
+    L('zhujun', '此一時，彼一時。秦末天下無主，才要招降；如今海內一統，唯有黃巾作亂。容他投降，豈不是鼓勵為惡？'),
+    think('朱儁說的也有道理。可是城裡那些人……不是每一個都想造反。'),
+    N('一連幾天，官軍四面攻城，卻一次比一次死傷更重。城上的黃巾兵像不要命似的往下砸石頭。'),
+    L('zhangfei', '怪了！昨天還喊著要投降，今天怎麼打得比誰都兇？'),
+    N('天書微微發燙，浮現一行英文。'),
+    { book: 'A trapped animal fights hardest. Leave it a way out.' },
+    think('被困住的野獸最拚命……給牠留一條退路。'),
+    H('朱將軍。四面圍得像鐵桶，賊兵求降不得，就只剩死戰一條路。萬人一心尚且難擋，何況城中有數萬拚死的人？'),
+    H('不如撤去東南的兵馬，只攻西北。賊兵見有路可逃，必然棄城而走，無心戀戰——那時再出兵截擊，一戰可定。'),
+    L('zhujun', '……'),
+    L('zhujun', '好，就照你說的辦！傳令，撤去東南兵馬！'),
+    L('zhangfei', '撤兵？那不是放他們跑嗎？'),
+    L('guanyu', '三弟，放走的是無心再戰的人。要攔的，只有韓忠一個。'),
+    L('liubei', '雲長說得是。我軍埋伏在東南大路旁的山坡上，等韓忠出城！'),
+    think('這一次，不用把所有人都殺光。'),
+    N('天書又翻過一頁，浮現一段英文軍情。'),
+  ],
+
+  retaken: [
+    { bg: 'wancheng' },
+    N('韓忠一倒，出城的黃巾兵四散奔逃。許多人丟下兵器，跪在路旁。'),
+    { if: 'recruited', who: 'liubei', text: '放下鋤頭的，都是百姓。分他們一口飯吃吧。' },
+    L('zhujun', '哈哈哈！賊兵果然棄城而走！玄德，你這位軍師，又立一功。'),
+    N('可是第二天一早，城頭上又插滿了黃旗。'),
+    L('messenger', '報——！趙弘、孫仲帶著殘兵連夜殺回，又把宛城奪回去了！'),
+    L('zhangfei', '什麼？！昨天才空出來的城，一個晚上就丟了？'),
+    L('zhujun', '可惡……我軍連日攻城，人困馬乏，竟被他們鑽了空子。'),
+    N('朱儁退兵十里紮營。正一籌莫展，東邊來了一支人馬，旗上寫著一個大大的「孫」字。'),
+    L('sunjian', '吳郡富春人孫堅，字文臺！率鄉中子弟與淮泗精兵一千五百人，前來助戰！'),
+    think('孫堅……江東之虎！孫策、孫權的父親。'),
+    L('zhujun', '文臺來得正好！可趙弘緊閉南門，城牆又高又厚……'),
+    L('sunjian', '城牆再高，孫某也爬得上去。將軍只管看著，我從城頭上把南門打開！'),
+    L('zhangfei', '好漢子！俺喜歡！'),
+    L('liubei', '孫將軍若能登城開門，我軍便從南門殺入。'),
+    H('朱將軍，這一次也請圍住南、北、西三面，東門……'),
+    L('zhujun', '東門留著，讓賊兵有路可逃。——這一招，老夫學會了。'),
+    think('孫仲……演義裡，他從北門逃出來，被玄德公一箭射倒。這一次，他多半會往東門跑。'),
+    N('天書翻開，浮現一段英文軍情。'),
+  ],
+
+  pacified: [
+    { bg: 'wancheng' },
+    N('孫堅第一個殺上城頭，宛城南門大開。官軍一擁而入，趙弘倒在府衙前。'),
+    N('城中的黃巾兵紛紛丟下兵器。宛城的黃巾餘黨，就此平定。'),
+    L('sunjian', '劉玄德，你帳下這位軍師，年紀輕輕，卻懂得「圍師必闕」的道理。'),
+    L('liubei', '孫將軍先登破城，才是首功。'),
+    L('sunjian', '哈哈！他日若到江東，孫某請二位喝酒！'),
+    think('孫堅……演義裡，幾年後他會死在峴山的亂箭之下。'),
+    N('黃巾之亂，至此平息。朝廷論功行賞，朱儁、孫堅都升了官。'),
+    N('可是劉備的名字，不在名單上。'),
+    L('zhangfei', '什麼？！俺們打了這麼多仗，大哥連個小官都沒有？！'),
+    L('liubei', '朝中無人說話……也罷。'),
+    L('guanyu', '大哥……'),
+    N('城外，放下兵器的百姓扶老攜幼，一隊一隊地回鄉去了。有人回過頭，朝劉備的營寨深深一拜。'),
+    H('玄德公，你看。'),
+    L('liubei', '……能看到這一幕，備有沒有官做，又有什麼要緊。'),
+    N('那天夜裡，天書自己翻到了最後幾頁。'),
+    { fx: 'flash' },
+    N('第一道印記——「蒼生之願」，亮了起來。'),
+    { seals: 'light' },
+    think('改寫了……真的可以改寫。'),
+    think('演義裡，宛城的人求降不得，最後死傷無數。可是這一次，他們回家了。'),
+    N('印記旁邊，浮現一行小字。這一次不是英文，是一手工整的楷書——'),
+    { book: '執天書者，非汝一人。' },
+    think('不是只有我一個……張角也說過一樣的話。'),
+    L('zhangfei', '軍師！趙弘的府衙裡搜到這個！'),
+    N('又是一張黃色的符紙，上面只有一個英文字——SOON。'),
+    H('Soon……「快了」。'),
+    think('FATE、WAIT、HOME、SORRY、SOON。快了……什麼快了？'),
+    { title: '第三章　完', en: 'End of Chapter 3' },
+  ],
 };
 
 // The campaign in order. Battles carry their roster forward.
@@ -357,5 +439,24 @@ export const CAMPAIGN = [
   { type: 'briefing', id: 'quyang' },
   { type: 'battle', id: 'quyang' },
   { type: 'story', id: 'yangcheng' },
-  { type: 'end', id: 'chapter2' },
+  { type: 'story', id: 'wancheng' },
+  { type: 'briefing', id: 'openside' },
+  { type: 'battle', id: 'openside' },
+  { type: 'story', id: 'retaken' },
+  { type: 'briefing', id: 'wancheng' },
+  { type: 'battle', id: 'wancheng' },
+  { type: 'story', id: 'pacified' },
+  { type: 'end', id: 'chapter3' },
 ];
+
+// The seals lit by the stories finished before campaign `step`.
+export function sealsLitAt(step) {
+  const finished = CAMPAIGN.slice(0, Math.max(0, step || 0));
+  return SEALS.filter(seal => finished.some(entry => entry.type === 'story' && entry.id === seal.scene)).map(seal => seal.id);
+}
+
+// The seals lit once story `id` is over, and which of them it lights itself.
+export function sealsLitBy(id) {
+  const step = CAMPAIGN.findIndex(entry => entry.type === 'story' && entry.id === id);
+  return { lit: sealsLitAt(step + 1), fresh: SEALS.filter(seal => seal.scene === id).map(seal => seal.id) };
+}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SCENARIOS } from '../data/scenarios.js';
-import { CAMPAIGN } from '../data/story.js';
+import { CAMPAIGN, SEALS, sealsLitAt } from '../data/story.js';
 import { AWAKENINGS, career, heroStageAt } from '../data/progression.js';
 import { DIFFICULTY } from '../engine/combat.js';
 import { play } from '../sound.js';
@@ -15,11 +15,12 @@ const STEP_LABEL = {
     opening: '序章・夢回漢末', oath: '序章・桃園之誓', march: '第一章・出征', aftermath: '第一章・戰後', plea: '第一章・青州告急',
     relief: '第一章・解圍之後', guangzong: '第二章・廣宗大營', afterfire: '第二章・火攻之後',
     pursuit: '第二章・天公將軍', snub: '第二章・救駕之後', yangcheng: '第二章・黃巾敗亡',
+    wancheng: '第三章・圍城之策', retaken: '第三章・宛城復失', pacified: '第三章・黃巾平定',
   }[id] || '劇情'),
   battle: id => `${SCENARIOS[id]?.chapter || ''}・${SCENARIOS[id]?.title || ''}`,
   camp: () => '序章・營中夜談',
   briefing: id => `${SCENARIOS[id]?.chapter || ''}・出陣準備`,
-  end: () => '第二章・完',
+  end: () => '第三章・完',
 };
 // Every battle so far, in campaign order, for the records on the end screen.
 const BATTLES = CAMPAIGN.filter(entry => entry.type === 'battle').map(entry => entry.id);
@@ -105,12 +106,14 @@ export function EndScreen({ save, onEquip, onTitle }) {
   const records = save.records || {};
   const heroStage = heroStageAt(save.step);
   const heroLevel = save.roster?.hero?.lv || 1;
-  return <div className="sb-end" style={{ backgroundImage: `url(${IMG}/scenes/daxing.webp)` }}>
+  const lit = sealsLitAt(save.step);
+  const story = '網開一面、先登破城——宛城的百姓活著回家了，第一道逆命印記「蒼生之願」也亮了起來。可是印記旁那行「執天書者，非汝一人」，還有寫著 FATE、WAIT、HOME、SORRY、SOON 的五張符紙，究竟是誰留下的？';
+  return <div className="sb-end" style={{ backgroundImage: `url(${IMG}/scenes/wancheng.webp)` }}>
     <div className="sb-title-shade"/>
     <div className="sb-sheet sb-end-sheet">
-      <header><small>第二章　風起潁川</small><h3>完</h3></header>
-      <p>火燒潁川、救出董卓、破了張寶的妖術——黃巾三兄弟都倒下了。可是張寶法壇下那本空白的《太平要術》，還有寫著 <b lang="en">FATE</b>、<b lang="en">WAIT</b>、<b lang="en">HOME</b>、<b lang="en">SORRY</b> 的符紙，究竟是誰留下的？</p>
-      <ReadLine text="火燒潁川、救出董卓、破了張寶的妖術——黃巾三兄弟都倒下了。可是張寶法壇下那本空白的《太平要術》，還有寫著 FATE、WAIT、HOME、SORRY 的符紙，究竟是誰留下的？"/>
+      <header><small>第三章　網開一面</small><h3>完</h3></header>
+      <p>網開一面、先登破城——宛城的百姓活著回家了，第一道逆命印記「蒼生之願」也亮了起來。可是印記旁那行「執天書者，非汝一人」，還有寫著 {['FATE', 'WAIT', 'HOME', 'SORRY', 'SOON'].map((word, i) => <span key={word}>{i ? '、' : ''}<b lang="en">{word}</b></span>)} 的五張符紙，究竟是誰留下的？</p>
+      <ReadLine text={story}/>
       <div className="sb-end-records">{BATTLES.map(id => <div key={id}><small>{SCENARIOS[id].chapter}</small><b>{SCENARIOS[id].title}</b><span className={`sb-rank r-${records[id]?.rank || 'none'}`}>{records[id]?.rank || '—'}</span><em>{records[id] ? `${records[id].turns} 回合` : ''}</em></div>)}</div>
       <section className="sb-hero-record">
         <h4>{save.profile.name}・{career('sage', heroLevel, heroStage).name}</h4>
@@ -118,8 +121,8 @@ export function EndScreen({ save, onEquip, onTitle }) {
         <UnitAbilities id="hero" lv={heroLevel} heroStage={heroStage}/>
       </section>
       <Treasury save={save} onEquip={onEquip}/>
-      <SealsPage/>
-      <p className="sb-muted">逆命印記 0／6。下一戰「宛城之戰」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
+      <SealsPage lit={lit}/>
+      <p className="sb-muted">逆命印記 {lit.length}／{SEALS.length}。下一章「怒鞭督郵」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
       <button type="button" className="sb-btn is-primary" onClick={onTitle}>回到標題</button>
     </div>
   </div>;

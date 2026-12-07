@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CAMPAIGN, SEALS, STORY } from '../data/story.js';
+import { CAMPAIGN, SEALS, STORY, sealsLitBy } from '../data/story.js';
 import { EQUIPS } from '../data/spells.js';
 import { AWAKENINGS } from '../data/progression.js';
 import { UNITS } from '../data/units.js';
@@ -16,10 +16,11 @@ function keep(step, flags) {
   return negate ? !value : value;
 }
 
-export function SealsPage({ lit = [] }) {
+// `fresh` marks the seals this very scene lights, so they flare up.
+export function SealsPage({ lit = [], fresh = [] }) {
   return <div className="sb-seals">
     <div className="sb-seals-head"><small>無字天書・末頁</small><h3>六道逆命印記</h3><p>天書記著六件遺憾。改寫一件，便點亮一道印記。</p></div>
-    <ol>{SEALS.map((seal, i) => <li key={seal.id} className={lit.includes(seal.id) ? 'is-lit' : ''}>
+    <ol>{SEALS.map((seal, i) => <li key={seal.id} className={`${lit.includes(seal.id) ? 'is-lit' : ''}${fresh.includes(seal.id) ? ' is-fresh' : ''}`}>
       <span className="sb-seal-mark" aria-hidden="true">{'壹貳參肆伍陸'[i]}</span>
       <span><b>{seal.name}</b><small>{seal.text}</small></span>
     </li>)}</ol>
@@ -36,13 +37,15 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
   const awakening = step?.awakening && AWAKENINGS.find(reward => reward.scene === id);
   const gift = awakening && EQUIPS[CAMPAIGN.find(entry => entry.type === 'story' && entry.id === id)?.treasure];
   const forged = step?.weapons ? Object.values(WEAPONS).filter(weapon => weapon.scene === id) : [];
+  const seals = step?.seals === 'light' ? sealsLitBy(id) : { lit: [], fresh: [] };
   const isLine = Boolean(step?.who);
   const speaker = isLine ? speakerOf(step.who, profile) : null;
   const text = isLine ? fill(step.text, profile) : '';
   // A page in English is read aloud in English; a page in Chinese is narrated.
   const english = Boolean(step?.book && /^[A-Za-z][A-Za-z .,'!?-]*$/.test(step.book));
   const narration = text || (step?.book && !english ? step.book : '') ||
-    (step?.seals ? SEALS.map(seal => seal.name + '。' + seal.text).join('。') : '') ||
+    (step?.seals ? (seals.fresh.length ? SEALS.filter(seal => seals.fresh.includes(seal.id)).map(seal => `逆命印記「${seal.name}」點亮了。${seal.text}`).join('。')
+      : SEALS.map(seal => seal.name + '。' + seal.text).join('。')) : '') ||
     forged.map(weapon => `${UNITS[weapon.owner].name}的${weapon.name}。${weapon.text}`).join('') ||
     (awakening ? `${awakening.event}。${awakening.name}，${awakening.label}永久增加${awakening.gain}點。` : step?.title && fill(step.title, profile));
   const typer = useTypewriter(text);
@@ -68,7 +71,7 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
     if (step.book) play('page');
     if (step.title) play('phase');
     if (step.awakening) play('levelup');
-    if (step.weapons) play('treasure');
+    if (step.weapons || step.seals === 'light') play('treasure');
     if (english) handlers.current.speak?.(/^[A-Z]+$/.test(step.book) ? step.book.toLowerCase() : step.book);
     return undefined;
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -98,7 +101,7 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
 
     {step?.title && <div className="sb-chapter-card"><div><h2>{fill(step.title, profile)}</h2>{step.en && <p lang="en">{step.en}</p>}<small>點一下繼續</small></div></div>}
     {step?.book && <div className="sb-book-page"><div className={/^[A-Z]+$/.test(step.book) ? 'is-word' : english ? 'is-english' : ''}><small>無字天書</small><p lang={english ? 'en' : undefined}>{step.book}</p><em>點一下繼續</em></div></div>}
-    {step?.seals && <div className="sb-book-page is-seals"><div><SealsPage/><em>點一下繼續</em></div></div>}
+    {step?.seals && <div className="sb-book-page is-seals"><div><SealsPage lit={seals.lit} fresh={seals.fresh}/><em>點一下繼續</em></div></div>}
     {forged.length > 0 && <div className="sb-book-page is-forge"><div>
       <small>神兵鍛成</small>
       <ul className="sb-forge">{forged.map(weapon => <li key={weapon.name}>

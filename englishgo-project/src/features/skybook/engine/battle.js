@@ -11,7 +11,7 @@ import { WEAPONS, weaponOf, weaponsForBattle } from '../data/weapons.js';
 import { collectTreasures } from './treasures.js';
 import { burnable, firesArrows, spreadTargets } from './fire.js';
 import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount } from './combat.js';
-import { planTurn } from './ai.js';
+import { escapeField, planTurn } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, tilesWithin, unitAt } from './grid.js';
 
 const extraScenarios = {};
@@ -36,7 +36,7 @@ export function createBattle(scenario, {
     outcome: null, reason: '', bonus: [], undo: DIFFICULTY[difficulty]?.undo ?? 3, marks: { ...marks },
     stats: {
       retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, lured: 0,
-      struckEarly: false, alliesBurned: 0, altarsDown: null, mvp: {},
+      struckEarly: false, alliesBurned: 0, altarsDown: null, mvp: {}, fled: [], cornered: 0,
     },
     treasure: scenario.treasure ? { ...scenario.treasure, found: false } : null,
     // `tiles` maps each blazing tile to how many ticks it has left and who lit it;
@@ -44,6 +44,8 @@ export function createBattle(scenario, {
     fire: scenario.fire ? { wind: null, tiles: {}, caught: [], lit: false } : null,
     // A sorcerer's altars, in the order the scenario lists them.
     altars: scenario.sorcery ? scenario.sorcery.altars.map(spot => ({ x: spot.x, y: spot.y, broken: false })) : null,
+    // The gap left open for fleeing rebels (ai type 'flee'): they leave the field there.
+    escape: scenario.escape ? scenario.escape.map(spot => ({ x: spot.x, y: spot.y })) : null,
     nextUid: 1,
   };
   for (const deploy of scenario.deploy) {
@@ -95,10 +97,10 @@ function addUnit(state, entry) {
   const lv = deployLevel(entry);
   const heroStage = entry.heroStage || 0;
   const stats = battleStats(entry.id, lv, entry.side, state.difficulty, heroStage);
-  const spot = unitAt(state, entry.x, entry.y) ? freeTileNear(state, entry.x, entry.y, cls.move) : { x: entry.x, y: entry.y };
+  const spot = unitAt(state, entry.x, entry.y) ? freeTileNear(state, entry.x, entry.y, template.move || cls.move) : { x: entry.x, y: entry.y };
   const unit = {
     uid: `u${state.nextUid++}`, id: entry.id, tag: entry.tag || entry.id, side: entry.side,
-    cls: template.cls, move: cls.move, trait: template.trait || null, heroStage,
+    cls: template.cls, move: template.move || cls.move, trait: template.trait || null, heroStage,
     name: template.name, title: template.title || cls.name, lv, exp: entry.exp || 0,
     // `wounded` starts a unit with that share of its troops (a routed general).
     stats, hp: entry.wounded ? Math.max(1, Math.round(stats.maxHp * entry.wounded)) : stats.maxHp, sp: stats.maxSp, x: spot.x, y: spot.y,
@@ -133,6 +135,8 @@ function matches(state, when, trigger) {
   if (when.plundered) return Boolean(trigger.plundered);
   if (when.recruited) return Boolean(trigger.recruited);
   if (when.evacuated) return when.evacuated === true ? Boolean(trigger.evacuated) : trigger.evacuated === when.evacuated;
+  if (when.fled) return when.fled === true ? Boolean(trigger.fled) : trigger.fled === when.fled;
+  if (when.cornered) return Boolean(trigger.cornered);
   if (when.flag) return trigger.flag === when.flag;
   if (when.ignited) return Boolean(trigger.ignited);
   if (when.broken != null) return trigger.broken === when.broken;
@@ -190,6 +194,12 @@ function applyStep(state, step) {
     state.fire.wind = scenarioOf(state).fire.wind;
     state.fx.push({ type: 'wind', wind: state.fire.wind });
   }
+  // Throws barred gates open: each listed tile becomes an open gate.
+  if (step.open) {
+    const opened = step.open.filter(spot => state.map.tiles[spot.y]?.[spot.x] === 'shut');
+    for (const spot of opened) state.map.tiles[spot.y][spot.x] = 'gate';
+    if (opened.length) state.fx.push({ type: 'open', tiles: opened.map(({ x, y }) => ({ x, y })) });
+  }
   if (step.flag) { state.flags[step.flag] = true; runEvents(state, { flag: step.flag }); }
   if (step.win) setOutcome(state, 'victory', step.win === true ? '' : step.win);
   if (step.lose) setOutcome(state, 'defeat', step.lose === true ? '' : step.lose);
@@ -215,6 +225,8 @@ function checkOutcome(state) {
   const { win } = scenario;
   if (win.defeat) {
     const targets = state.units.filter(unit => unit.tag === win.defeat || unit.id === win.defeat);
+    const gone = targets.find(unit => unit.fled);
+    if (gone) return setOutcome(state, 'defeat', `${displayName(gone)}逃走了`);
     if (targets.length && targets.every(unit => unit.out)) return setOutcome(state, 'victory', win.text || '');
   }
   if (win.rout && state.units.filter(unit => unit.side === 'enemy').every(unit => unit.out)) setOutcome(state, 'victory', win.text || '');
@@ -238,6 +250,26 @@ function knockOut(state, unit, by) {
   runEvents(state, { defeated: unit.tag });
   if (unit.tag !== unit.id) runEvents(state, { defeated: unit.id });
   checkOutcome(state);
+}
+
+// A fleeing rebel slips out through the gap and leaves the field.
+function escape(state, unit) {
+  unit.out = true;
+  unit.fled = true;
+  unit.buffs = [];
+  state.stats.fled.push(unit.id);
+  state.fx.push({ type: 'flee', uid: unit.uid });
+  runEvents(state, { fled: unit.tag });
+  if (unit.tag !== unit.id) runEvents(state, { fled: unit.id });
+  checkOutcome(state);
+}
+
+// How a fleeing rebel feels this turn: running (panic) or cornered (desperate).
+function setMood(unit, mood) {
+  if (!mood) return;
+  unit.buffs = unit.buffs.filter(buff => buff.type !== 'panic' && buff.type !== 'desperate');
+  if (mood === 'desperate') unit.buffs.push({ type: 'desperate', turns: 1 });
+  else if (CLASSES[unit.cls].trait !== 'surrender') unit.buffs.push({ type: 'panic', turns: 1 });
 }
 
 function giveExp(state, unit, amount) {
@@ -689,12 +721,21 @@ export function endPlayerPhase(input) {
 }
 
 // Healers go first so they can patch up last turn's wounds; then whoever is
-// closest to the player's units.
+// closest to the player's units. Fleeing rebels run first, the front of the
+// column before the rear, so they do not trip over each other.
 function enemyOrder(state) {
   const players = living(state).filter(unit => unit.side === 'player');
   const near = unit => Math.min(...players.map(player => manhattan(player, unit)), 99);
+  const running = unit => Boolean(unit.ai?.type === 'flee' && state.escape?.length);
+  const fields = new Map();
+  const toExit = unit => {
+    if (!fields.has(unit.move)) fields.set(unit.move, escapeField(state, unit));
+    const d = fields.get(unit.move)[unit.y][unit.x];
+    return Number.isFinite(d) ? d : 999;
+  };
   return living(state).filter(unit => unit.side === 'enemy')
-    .sort((a, b) => (CLASSES[b.cls].trait === 'talisman') - (CLASSES[a.cls].trait === 'talisman') || near(a) - near(b))
+    .sort((a, b) => running(b) - running(a) || (running(a) ? toExit(a) - toExit(b) : 0)
+      || (CLASSES[b.cls].trait === 'talisman') - (CLASSES[a.cls].trait === 'talisman') || near(a) - near(b))
     .map(unit => unit.uid);
 }
 
@@ -710,6 +751,14 @@ export function enemyStep(input) {
   }
   if (!unit) return startPlayerTurn(state);
   const plan = planTurn(state, unit);
+  setMood(unit, plan.mood);
+  // The first time a rebel finds every way out closed, it turns to fight.
+  if (plan.mood === 'desperate' && !unit.cornered) {
+    unit.cornered = true;
+    state.stats.cornered += 1;
+    state.fx.push({ type: 'desperate', uid: unit.uid });
+    runEvents(state, { cornered: true });
+  }
   if (plan.to && (plan.to.x !== unit.x || plan.to.y !== unit.y)) {
     const reach = moveRange(state, unit);
     const path = pathTo(reach, plan.to.x, plan.to.y);
@@ -730,6 +779,8 @@ export function enemyStep(input) {
       target.hp += healed;
       state.fx.push({ type: 'spell', spell: 'talisman', uid: unit.uid, target: target.uid, amount: healed, power: 1 });
     }
+  } else if (act?.type === 'flee' && state.escape?.some(spot => spot.x === unit.x && spot.y === unit.y)) {
+    escape(state, unit);
   } else if (act?.type === 'plunder' && terrainKey(state.map, unit.x, unit.y) === 'village') {
     state.map.tiles[unit.y][unit.x] = 'ruins';
     state.stats.plundered += 1;

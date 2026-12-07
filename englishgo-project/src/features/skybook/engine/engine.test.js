@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DAXING, GUANGZONG, QINGZHOU, QUYANG, YINGCHUAN, ZHUO } from '../data/scenarios.js';
-import { CAMPAIGN } from '../data/story.js';
-import { TERRAIN } from '../data/classes.js';
+import { DAXING, GUANGZONG, OPENSIDE, QINGZHOU, QUYANG, WANCHENG, YINGCHUAN, ZHUO } from '../data/scenarios.js';
+import { CAMPAIGN, SEALS, sealsLitAt, sealsLitBy } from '../data/story.js';
+import { CLASSES, TERRAIN } from '../data/classes.js';
 import { UNITS } from '../data/units.js';
 import { career, heroStageAt, personalAbilities } from '../data/progression.js';
 import { WEAPONS, weaponsAt, weaponsForBattle } from '../data/weapons.js';
@@ -14,7 +14,7 @@ import {
   LEVEL_EXP, MAX_LEVEL, addExp, advantage, baseStats, battleStats, canCounter, effective, growthRates, inRange, previewAttack, warded,
 } from './combat.js';
 import { enemyMoveRange, planTurn, threatMap } from './ai.js';
-import { key, parseMap, reachable } from './grid.js';
+import { key, parseMap, reachable, stepCost } from './grid.js';
 import { autoPlay } from './testBot.js';
 import { fireDanger } from './fire.js';
 
@@ -516,25 +516,32 @@ describe('qingzhou', () => {
     expect(state.units.filter(unit => unit.id === 'zhangfei')).toHaveLength(1);
   });
 
-  it('follows Daxing with Qingzhou, then Yingchuan, Guangzong and Quyang to the end of Chapter 2', () => {
+  it('follows Daxing with Qingzhou, then Yingchuan, Guangzong, Quyang and the two Wancheng battles to the end of Chapter 3', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
     expect(ids.slice(ids.indexOf('story:aftermath'))).toEqual([
       'story:aftermath', 'story:plea', 'briefing:qingzhou', 'battle:qingzhou', 'story:relief',
       'story:guangzong', 'briefing:yingchuan', 'battle:yingchuan', 'story:afterfire',
       'story:pursuit', 'briefing:guangzong', 'battle:guangzong', 'story:snub',
-      'briefing:quyang', 'battle:quyang', 'story:yangcheng', 'end:chapter2',
+      'briefing:quyang', 'battle:quyang', 'story:yangcheng',
+      'story:wancheng', 'briefing:openside', 'battle:openside', 'story:retaken',
+      'briefing:wancheng', 'battle:wancheng', 'story:pacified', 'end:chapter3',
     ]);
     expect(weaponsForBattle('qingzhou')).toHaveLength(3);
     expect(heroStageAt(ids.indexOf('battle:qingzhou'))).toBe(2);
   });
 
   it('keeps every scenario’s units and marked tiles valid', () => {
-    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG]) {
+    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG]) {
       const map = parseMap(scenario.map);
       const spawns = scenario.events.flatMap(event => event.do.flatMap(step => step.spawn || []));
       for (const entry of [...scenario.deploy, ...scenario.enemies, ...(scenario.reserve || []), ...spawns]) expect(UNITS[entry.id], entry.id).toBeTruthy();
-      const marks = [...(scenario.signals || []), ...(scenario.exits || []), ...(scenario.ambush || []), ...(scenario.treasure ? [scenario.treasure] : [])];
+      const marks = [...(scenario.exits || []), ...(scenario.ambush || []), ...(scenario.escape || []), ...(scenario.treasure ? [scenario.treasure] : [])];
       for (const spot of marks) expect(TERRAIN[map.tiles[spot.y][spot.x]].cost.foot, `${scenario.id} ${spot.x},${spot.y}`).not.toBeNull();
+      // A signal only needs to be reachable for whoever it waits for (Sun Jian climbs to the gatehouse).
+      for (const signal of scenario.signals || []) {
+        const move = signal.who ? UNITS[signal.who].move || CLASSES[UNITS[signal.who].cls].move : 'foot';
+        expect(stepCost(map, signal.x, signal.y, move), `${scenario.id} signal ${signal.x},${signal.y}`).not.toBeNull();
+      }
       for (const question of scenario.report?.questions || []) expect(question.answer).toBeLessThan(question.options.length);
       for (const altar of scenario.sorcery?.altars || []) expect(map.tiles[altar.y][altar.x], `${scenario.id} altar`).toBe('altar');
       for (const id of scenario.escort || []) expect(scenario.deploy.some(entry => entry.id === id), id).toBe(true);
@@ -711,6 +718,102 @@ describe('chapter 2', () => {
   });
 });
 
+describe('chapter 3', () => {
+  // A road running east to a gap at the far end; one rebel runs for it.
+  const road = (extra = {}) => tiny({
+    id: 'road', map: ['............', '............', '............'], escape: [{ x: 11, y: 1 }],
+    deploy: [{ id: 'liubei', x: 0, y: 0 }, { id: 'hero', x: 0, y: 2 }],
+    enemies: [{ id: 'yt_soldier', x: 2, y: 1, lv: 5, ai: { type: 'flee' } }],
+    win: { defeat: 'yt_soldier' }, ...extra,
+  });
+  const toPlayer = state => { while (state.phase === 'enemy' && !state.outcome) state = enemyStep(state); return state; };
+
+  it('sends a fleeing rebel down the road with no heart to fight, and lets it leave at the gap', () => {
+    let state = toPlayer(endPlayerPhase(createBattle(road())));
+    const runner = findUnit(state, 'yt_soldier');
+    expect(runner).toMatchObject({ y: 1, out: false });
+    expect(runner.x).toBeGreaterThan(4);
+    expect(runner.buffs).toContainEqual({ type: 'panic', turns: 1 });
+    for (let turn = 0; turn < 3 && !state.outcome; turn++) state = toPlayer(endPlayerPhase(state));
+    expect(findUnit(state, 'yt_soldier')).toMatchObject({ out: true, fled: true });
+    expect(state.stats.fled).toEqual(['yt_soldier']);
+    expect(state.fx.some(fx => fx.type === 'flee')).toBe(true);
+    // Our goal ran away: that is a defeat, not a victory.
+    expect(state.outcome).toBe('defeat');
+    expect(state.reason).toBe('黃巾兵逃走了');
+  });
+
+  it('turns a rebel with every way out closed into a desperate fighter, once', () => {
+    let state = createBattle(road({
+      map: ['W...........', '............', 'W...........'],
+      deploy: [{ id: 'liubei', x: 1, y: 1 }, { id: 'hero', x: 6, y: 2 }, { id: 'guanyu', x: 0, y: 0 }],
+      enemies: [{ id: 'yt_soldier', x: 0, y: 1, lv: 5, ai: { type: 'flee' } }],
+      events: [{ id: 'cornered', when: { cornered: true }, do: [{ flag: 'cornered' }] }],
+    }));
+    const bare = previewAttack(state, findUnit(state, 'yt_soldier'), findUnit(state, 'liubei')).max;
+    state = toPlayer(endPlayerPhase(state));
+    const rebel = findUnit(state, 'yt_soldier');
+    expect(rebel.buffs).toContainEqual({ type: 'desperate', turns: 1 });
+    expect(rebel.x).toBe(0);
+    expect(state.stats.cornered).toBe(1);
+    expect(state.fired).toContain('cornered');
+    expect(previewAttack(state, rebel, findUnit(state, 'liubei')).max).toBeGreaterThan(bare);
+    // Cornered again next turn still counts as one.
+    state = toPlayer(endPlayerPhase(state));
+    expect(state.stats.cornered).toBe(1);
+  });
+
+  it('never has a refugee strike on its way out', () => {
+    const state = endPlayerPhase(createBattle(road({
+      deploy: [{ id: 'liubei', x: 3, y: 0 }, { id: 'hero', x: 0, y: 2 }],
+      enemies: [{ id: 'refugee', x: 2, y: 1, lv: 5, ai: { type: 'flee' } }],
+      win: { rout: true },
+    })));
+    const after = enemyStep(state);
+    expect(after.fx.some(fx => fx.type === 'hit')).toBe(false);
+    expect(findUnit(after, 'refugee').x).toBeGreaterThan(2);
+  });
+
+  it('lets only a climber cross the city wall, and opens a barred gate from the gatehouse', () => {
+    let state = createBattle(tiny({
+      id: 'walls', map: ['.....', 'WWSWW', '.....'],
+      deploy: [{ id: 'liubei', x: 0, y: 2 }, { id: 'hero', x: 4, y: 2 }, { id: 'sunjian', x: 1, y: 2 }],
+      enemies: [{ id: 'yt_soldier', x: 2, y: 0, lv: 1, ai: { type: 'hold', radius: 0 } }],
+      events: [{ id: 'gate', when: { enter: { rect: [1, 1, 1, 1] } }, do: [{ open: [{ x: 2, y: 1 }] }] }],
+    }));
+    const sunjian = findUnit(state, 'sunjian');
+    expect(sunjian.move).toBe('climb');
+    expect(moveRange(state, sunjian).has('1,1')).toBe(true);
+    expect(moveRange(state, findUnit(state, 'liubei')).has('0,1')).toBe(false);
+    expect(moveRange(state, findUnit(state, 'liubei')).has('2,1')).toBe(false);
+    state = moveUnit(state, sunjian.uid, 1, 1);
+    state = waitUnit(state, sunjian.uid);
+    expect(state.map.tiles[1][2]).toBe('gate');
+    expect(state.fx.find(fx => fx.type === 'open')).toEqual({ type: 'open', tiles: [{ x: 2, y: 1 }] });
+    state = toPlayer(endPlayerPhase(state));
+    expect(moveRange(state, findUnit(state, 'liubei')).has('2,1')).toBe(true);
+  });
+
+  it('wins Openside by stopping Han Zhong, and loses it if he slips through the gap', () => {
+    let state = createBattle(OPENSIDE);
+    expect(state.escape).toHaveLength(3);
+    const hanzhong = findUnit(state, 'hanzhong');
+    Object.assign(hanzhong, { x: 12, y: 10, ai: { ...hanzhong.ai, awake: true } });
+    state.units = state.units.filter(unit => unit.side === 'player' || unit.id === 'hanzhong');
+    state = toPlayer(endPlayerPhase(state));
+    expect(state.outcome).toBe('defeat');
+    expect(state.reason).toBe('韓忠逃走了');
+  });
+
+  it('lights the first seal once Wancheng is pacified', () => {
+    const at = id => CAMPAIGN.findIndex(entry => entry.type === 'story' && entry.id === id);
+    expect(sealsLitAt(at('pacified'))).toEqual([]);
+    expect(sealsLitAt(at('pacified') + 1)).toEqual(['people']);
+    expect(sealsLitBy('pacified')).toEqual({ lit: ['people'], fresh: ['people'] });
+    expect(SEALS.every(seal => !seal.scene || at(seal.scene) >= 0)).toBe(true);
+  });
+});
+
 // A greedy bot plays both battles. It has no undo, no foresight and walks
 // into kill zones, so its win rate is a floor for a real player. These
 // floors keep balance changes honest: the tutorial must stay winnable and
@@ -719,8 +822,9 @@ describe('balance', () => {
   const FLOOR = {
     zhuo: { easy: 5, normal: 4, hard: 0 }, daxing: { easy: 5, normal: 2, hard: 0 }, qingzhou: { easy: 4, normal: 2, hard: 0 },
     yingchuan: { easy: 5, normal: 3, hard: 0 }, guangzong: { easy: 5, normal: 4, hard: 0 }, quyang: { easy: 5, normal: 3, hard: 0 },
+    openside: { easy: 5, normal: 3, hard: 0 }, wancheng: { easy: 5, normal: 4, hard: 0 },
   };
-  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG]) {
+  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG]) {
     for (const difficulty of ['easy', 'normal', 'hard']) {
       it(`${scenario.id} on ${difficulty} ends cleanly`, () => {
         const runs = [100, 107, 114, 121, 128, 135].map(seed => autoPlay(scenario, { difficulty, seed }));
