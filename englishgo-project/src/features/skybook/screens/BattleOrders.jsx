@@ -14,7 +14,7 @@ export function TroopList({ units, profile, onSelect, busy }) {
     <div className="sb-troop-list">{units.map(unit => <button type="button" key={unit.uid} disabled={busy}
       className={unit.acted ? 'is-spent' : ''} onClick={() => onSelect(unit)}>
       <TroopArt unit={unit} profile={profile}/>
-      <span><b>{unitName(unit, profile)}</b><small>{career(unit.cls, unit.lv, unit.heroStage).name}</small></span>
+      <span><b>{unitName(unit, profile)}</b><small>{career(unit.cls, unit.lv, unit.heroStage, unit.id).name}</small></span>
       {unit.acted && <em>已行動</em>}
     </button>)}</div>
   </section>;

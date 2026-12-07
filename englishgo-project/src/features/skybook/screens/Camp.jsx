@@ -4,6 +4,7 @@ import { CLASSES, TRAITS } from '../data/classes.js';
 import { EQUIPS, ITEMS } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
 import { career, heroStageAt } from '../data/progression.js';
+import { WEAPONS, weaponOf, weaponsAt } from '../data/weapons.js';
 import { baseStats } from '../engine/combat.js';
 import { play } from '../sound.js';
 import { ReadLine } from './GameAudio.jsx';
@@ -63,10 +64,11 @@ export default function Camp({ save, profile, pool, speak, onEquip, onEarnTreasu
           <Portrait id={id === 'hero' ? heroArt(profile) : UNITS[id].portrait}/>
           <div>
             <b>{id === 'hero' ? profile.name : fill(UNITS[id].name, profile)}</b>
-            <small><span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {career(UNITS[id].cls, lv, heroStage).name}・Lv {lv}</small>
+            <small><span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {career(UNITS[id].cls, lv, heroStage, id).name}・Lv {lv}</small>
             <small>兵力 {stats.maxHp}・攻 {stats.atk}・防 {stats.def + (equipment?.def || 0)}・策略力 {stats.int + (equipment?.int || 0)}</small>
             {trait && <small className="sb-trait">【{trait.name}】{trait.text}</small>}
             {equipment && <small>寶物・{equipment.name}</small>}
+            {weaponsAt(save.step).includes(weaponOf(id)) && <small>專屬武器・{WEAPONS[weaponOf(id)].name}</small>}
           </div>
           <UnitAbilities id={id} lv={lv} heroStage={heroStage}/>
         </article>;

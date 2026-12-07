@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CAMPAIGN, SEALS, STORY } from '../data/story.js';
 import { EQUIPS } from '../data/spells.js';
 import { AWAKENINGS } from '../data/progression.js';
+import { UNITS } from '../data/units.js';
+import { WEAPONS } from '../data/weapons.js';
 import { play } from '../sound.js';
 import { ReadLine } from './GameAudio.jsx';
 import { IMG, Portrait, fill, speakerOf, useAdvanceKey, useTypewriter } from './common.jsx';
@@ -33,11 +35,13 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
   const step = steps[index];
   const awakening = step?.awakening && AWAKENINGS.find(reward => reward.scene === id);
   const gift = awakening && EQUIPS[CAMPAIGN.find(entry => entry.type === 'story' && entry.id === id)?.treasure];
+  const forged = step?.weapons ? Object.values(WEAPONS).filter(weapon => weapon.scene === id) : [];
   const isLine = Boolean(step?.who);
   const speaker = isLine ? speakerOf(step.who, profile) : null;
   const text = isLine ? fill(step.text, profile) : '';
   const narration = text || (step?.book && !/^[A-Z]+$/.test(step.book) ? step.book : '') ||
     (step?.seals ? SEALS.map(seal => seal.name + '。' + seal.text).join('。') : '') ||
+    forged.map(weapon => `${UNITS[weapon.owner].name}的${weapon.name}。${weapon.text}`).join('') ||
     (awakening ? `${awakening.event}。${awakening.name}，${awakening.label}永久增加${awakening.gain}點。` : step?.title && fill(step.title, profile));
   const typer = useTypewriter(text);
   const finished = useRef(false);
@@ -62,6 +66,7 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
     if (step.book) play('page');
     if (step.title) play('phase');
     if (step.awakening) play('levelup');
+    if (step.weapons) play('treasure');
     if (step.book && /^[A-Z]+$/.test(step.book)) handlers.current.speak?.(step.book.toLowerCase());
     return undefined;
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -92,6 +97,14 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
     {step?.title && <div className="sb-chapter-card"><div><h2>{fill(step.title, profile)}</h2>{step.en && <p lang="en">{step.en}</p>}<small>點一下繼續</small></div></div>}
     {step?.book && <div className="sb-book-page"><div className={/^[A-Z]+$/.test(step.book) ? 'is-word' : ''}><small>無字天書</small><p>{step.book}</p><em>點一下繼續</em></div></div>}
     {step?.seals && <div className="sb-book-page is-seals"><div><SealsPage/><em>點一下繼續</em></div></div>}
+    {forged.length > 0 && <div className="sb-book-page is-forge"><div>
+      <small>神兵鍛成</small>
+      <ul className="sb-forge">{forged.map(weapon => <li key={weapon.name}>
+        <Portrait id={UNITS[weapon.owner].portrait}/>
+        <span><b>{weapon.name}</b><i lang="en">{weapon.en}</i><strong>{UNITS[weapon.owner].name}專屬</strong><span>{weapon.text}</span></span>
+      </li>)}</ul>
+      <em>點一下繼續</em>
+    </div></div>}
     {awakening && <div className="sb-book-page"><div>
       <small>天書覺醒・{awakening.event}</small><p>{awakening.name}</p>
       <strong>{profile.name}的{awakening.label}永久 +{awakening.gain}</strong>

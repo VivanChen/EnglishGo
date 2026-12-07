@@ -7,6 +7,7 @@ import { SCENARIOS } from '../data/scenarios.js';
 import { EQUIPS, ITEMS, SPELLS } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
 import { heroStageForBattle } from '../data/progression.js';
+import { WEAPONS, weaponOf, weaponsForBattle } from '../data/weapons.js';
 import { collectTreasures } from './treasures.js';
 import { DIFFICULTY, MAX_LEVEL, addExp, battleStats, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount } from './combat.js';
 import { planTurn } from './ai.js';
@@ -20,7 +21,11 @@ const clone = value => (typeof structuredClone === 'function' ? structuredClone(
 const byUid = (state, uid) => state.units.find(unit => unit.uid === uid);
 export const findUnit = (state, idOrTag) => state.units.find(unit => unit.id === idOrTag || unit.tag === idOrTag) || null;
 
-export function createBattle(scenario, { roster = {}, difficulty = 'normal', items = {}, treasures = [], seed = 1, marks = {}, heroStage = heroStageForBattle(scenario.id) } = {}) {
+// `weapons` lists the named weapons forged so far (data/weapons.js).
+export function createBattle(scenario, {
+  roster = {}, difficulty = 'normal', items = {}, treasures = [], seed = 1, marks = {},
+  heroStage = heroStageForBattle(scenario.id), weapons = weaponsForBattle(scenario.id),
+} = {}) {
   if (!SCENARIOS[scenario.id]) registerScenario(scenario);
   const state = {
     id: scenario.id, turn: 1, phase: 'player', rng: seed >>> 0, difficulty,
@@ -32,9 +37,13 @@ export function createBattle(scenario, { roster = {}, difficulty = 'normal', ite
     treasure: scenario.treasure ? { ...scenario.treasure, found: false } : null,
     nextUid: 1,
   };
-  for (const deploy of scenario.deploy) addUnit(state, {
-    ...deploy, side: 'player', ...(roster[deploy.id] || {}), heroStage: deploy.id === 'hero' ? heroStage : 0,
-  });
+  for (const deploy of scenario.deploy) {
+    const weapon = weaponOf(deploy.id);
+    addUnit(state, {
+      ...deploy, side: 'player', ...(roster[deploy.id] || {}), heroStage: deploy.id === 'hero' ? heroStage : 0,
+      weapon: weapons.includes(weapon) ? weapon : null,
+    });
+  }
   for (const enemy of scenario.enemies) if (allowed(enemy, difficulty)) addUnit(state, { ...enemy, side: 'enemy' });
   runEvents(state, { start: true });
   runEvents(state, { turn: 1, phase: 'player' });
@@ -79,7 +88,7 @@ function addUnit(state, entry) {
     stats, hp: stats.maxHp, sp: stats.maxSp, x: spot.x, y: spot.y,
     moved: false, acted: false, moveDist: 0, from: null,
     ai: entry.side === 'enemy' ? { type: 'charge', ...(entry.ai || {}), post: { x: spot.x, y: spot.y } } : null,
-    buffs: [], equip: entry.equip || null, general: Boolean(template.general), boss: Boolean(template.boss), out: false,
+    buffs: [], equip: entry.equip || null, weapon: entry.weapon || null, general: Boolean(template.general), boss: Boolean(template.boss), out: false,
     ...(cls.magic ? { charms: charmsFor(state.difficulty), maxCharms: charmsFor(state.difficulty) } : {}),
   };
   state.units.push(unit);
@@ -201,8 +210,9 @@ function giveExp(state, unit, amount) {
   for (const up of ups) state.fx.push({ type: 'levelup', uid: unit.uid, ...up });
 }
 
-function strike(state, attacker, defender, counter = false) {
-  const { dmg, crit } = rollDamage(state, attacker, defender, { counter });
+// `follow` is the share of a weapon's second blow (see WEAPONS.follow).
+function strike(state, attacker, defender, { counter = false, follow = 0 } = {}) {
+  const { dmg, crit } = rollDamage(state, attacker, defender, { counter, scale: follow || 1 });
   if (CLASSES[attacker.cls].magic && !counter && attacker.charms > 0) attacker.charms -= 1;
   let dealt = Math.min(defender.hp, dmg);
   // Our soldiers pull their blows when a starving refugee swings at them.
@@ -211,18 +221,26 @@ function strike(state, attacker, defender, counter = false) {
   if (spared || guarded) dealt = Math.max(0, defender.hp - 1);
   if (guarded) defender.guardUsed = true;
   defender.hp -= dealt;
-  state.fx.push({ type: 'hit', uid: attacker.uid, target: defender.uid, dmg: spared || guarded ? dealt : dmg, crit, counter, ...(spared ? { spared: true } : {}) });
+  state.fx.push({
+    type: 'hit', uid: attacker.uid, target: defender.uid, dmg: spared || guarded ? dealt : dmg, crit, counter,
+    ...(follow ? { follow: true } : {}), ...(spared ? { spared: true } : {}),
+  });
   if (guarded) state.fx.push({ type: 'guard', uid: defender.uid });
   const killed = defender.hp <= 0;
-  giveExp(state, attacker, expFor(attacker, defender, killed) * (counter ? 0.5 : 1));
+  // A follow-up blow earns only what finishing the foe adds.
+  const exp = follow ? (killed ? expFor(attacker, defender, true) - expFor(attacker, defender, false) : 0)
+    : expFor(attacker, defender, killed) * (counter ? 0.5 : 1);
+  giveExp(state, attacker, exp);
   if (killed) knockOut(state, defender, attacker);
   else runEvents(state, { damaged: true });
   return killed;
 }
 
 function resolveAttack(state, attacker, defender) {
-  const killed = strike(state, attacker, defender);
-  if (!killed && !state.outcome && !attacker.out && canCounter(state, defender, attacker)) strike(state, defender, attacker, true);
+  let killed = strike(state, attacker, defender);
+  const follow = WEAPONS[attacker.weapon]?.follow;
+  if (follow && !killed && !state.outcome && !attacker.out) killed = strike(state, attacker, defender, { follow });
+  if (!killed && !state.outcome && !attacker.out && canCounter(state, defender, attacker)) strike(state, defender, attacker, { counter: true });
 }
 
 function finishAction(state, unit) {

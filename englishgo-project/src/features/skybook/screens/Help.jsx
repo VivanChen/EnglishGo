@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { CLASSES, TERRAIN, TRAITS } from '../data/classes.js';
 import { SPELLS } from '../data/spells.js';
-import { AWAKENINGS, PROMOTIONS, PROMOTION_LEVELS } from '../data/progression.js';
+import { AWAKENINGS, PROMOTIONS, PROMOTION_LEVELS, gainText, hasOwnLine } from '../data/progression.js';
+import { UNITS } from '../data/units.js';
+import { weaponLine, weaponOf } from '../data/weapons.js';
 import { rangeText } from './common.jsx';
+
+// Named heroes who follow promotion lines of their own.
+const NAMED = Object.keys(UNITS).filter(hasOwnLine);
 
 export const KIND = { foot: '步', horse: '騎', bow: '弓', mage: '策', civ: '民' };
 const SHOWN = ['lord', 'infantry', 'cavalry', 'archer', 'sage', 'taoist', 'brute', 'peasant', 'civilian'];
@@ -30,6 +35,8 @@ function ClassGuide() {
       </div>
       {trait && <p><strong>{trait.name}</strong>　{trait.text}</p>}
       {PROMOTIONS[id] && <p><strong>進階</strong>　{PROMOTIONS[id].map((tier, i) => `Lv ${PROMOTION_LEVELS[i]} ${tier.name}`).join(' → ')}</p>}
+      {NAMED.filter(hero => UNITS[hero].cls === id).map(hero => <p key={hero}><strong>{UNITS[hero].name}專屬</strong>　{
+        UNITS[hero].promotions.map((tier, i) => `Lv ${PROMOTION_LEVELS[i]} ${tier.name}`).join(' → ')}</p>)}
       {id === 'sage' && <p><strong>劇情進階</strong>　{AWAKENINGS.map(stage => stage.name).join(' → ')}</p>}
       {cls.kind !== 'civ' && <p><strong>每級基礎成長</strong>　兵力 +{cls.grow.hp}、攻擊 +{cls.grow.atk}、防禦 +{cls.grow.def}、策略力 +{cls.grow.int}</p>}
     </article>
@@ -67,6 +74,13 @@ export default function Help({ onClose }) {
         <p>章節之間的操練會讓部隊直接升級，而且加在你已經練出來的等級上，戰鬥中多拿的經驗不會白費。</p>
         <p>一般作戰部隊在 {PROMOTION_LEVELS[0]} 級與 {PROMOTION_LEVELS[1]} 級自動進階，當級獲得兵種加成。進階後每級的攻擊、防禦和策略力成長分別比初階快一成、兩成。百姓與流民保留原兵種。</p>
         <p>主角由天書引領進階。{AWAKENINGS.map(reward => `${reward.event}後成為${reward.name}，永久增加${reward.gain}點${reward.label}。`).join('')}</p>
+        <h4>名將專屬</h4>
+        <p>劉備、關羽、張飛不走一般兵種的進階，而是各有專屬路線，每次進階得到的加成比一般部隊多。三人出征大興山前各自打造了專屬武器：不佔寶物欄，也不能轉交他人。</p>
+        <ul className="sb-help-named">{NAMED.map(hero => <li key={hero}>
+          <b>{UNITS[hero].name}</b>
+          <span>{UNITS[hero].promotions.map((tier, i) => `Lv ${PROMOTION_LEVELS[i]} ${tier.name}（${gainText(tier.gains)}）`).join(' → ')}</span>
+          {weaponOf(hero) && <span>{weaponLine(weaponOf(hero))}</span>}
+        </li>)}</ul>
       </section>}
 
       {topic === '策略' && <section>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SCENARIOS } from '../data/scenarios.js';
 import { UNITS } from '../data/units.js';
+import { career } from '../data/progression.js';
 import { drillGains } from '../engine/battle.js';
 import { play } from '../sound.js';
 import { IMG, fill } from './common.jsx';
@@ -49,8 +50,12 @@ export default function Briefing({ id, save, onEquip, speak, onStart }) {
         <p><b className="is-win">勝利</b>{scenario.objectives.win}</p>
         <p><b className="is-lose">敗北</b>{scenario.objectives.lose}</p>
         <p className="sb-muted">額外目標：{scenario.bonus.map(goal => goal.text).join('・')}</p>
-        {drilled.length > 0 && <p className="sb-brief-drill"><b className="is-win">操練</b>數週苦練，全軍升級：{drilled.map(gain =>
-          `${gain.id === 'hero' ? save?.profile?.name || '軍師' : fill(UNITS[gain.id].name, save?.profile)} Lv ${gain.from}→${gain.to}`).join('・')}</p>}
+        {drilled.length > 0 && <p className="sb-brief-drill"><b className="is-win">操練</b>數週苦練，全軍升級：{drilled.map(gain => {
+          const name = gain.id === 'hero' ? save?.profile?.name || '軍師' : fill(UNITS[gain.id].name, save?.profile);
+          const job = lv => career(UNITS[gain.id].cls, lv, 0, gain.id).name;
+          const promoted = gain.id !== 'hero' && job(gain.to) !== job(gain.from) ? `（晉升${job(gain.to)}）` : '';
+          return `${name} Lv ${gain.from}→${gain.to}${promoted}`;
+        }).join('・')}</p>}
       </div>
 
       <section className="sb-report">

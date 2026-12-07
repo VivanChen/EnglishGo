@@ -144,7 +144,7 @@ export const DAXING = {
     { id: 'refugee', x: 10, y: 6, lv: 2, ai: { type: 'guard', leash: 1, radius: 1 } },
     { id: 'yt_rider', x: 11, y: 1, lv: 3, tag: 'raiders', ai: { type: 'plunder', wakeTurn: 3 } },
     { id: 'yt_rider', x: 11, y: 2, lv: 3, tag: 'raiders', ai: { type: 'plunder', wakeTurn: 3 } },
-    { id: 'yt_rider', x: 2, y: 2, lv: 4, hardOnly: true, ai: { type: 'charge', wakeTurn: 3 } },
+    { id: 'yt_rider', x: 2, y: 2, lv: 4, notEasy: true, ai: { type: 'charge', wakeTurn: 3 } },
     { id: 'yt_brute', x: 9, y: 2, lv: 5, hardOnly: true, ai: { type: 'guard', leash: 4, radius: 4 } },
   ],
   win: { defeat: 'cheng', text: '擊退黃巾大將程遠志' },

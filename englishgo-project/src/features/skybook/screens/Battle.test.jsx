@@ -53,7 +53,9 @@ it('keeps the fitted map stable when scrollbars appear and refits when the viewp
 it('plays both sides of an exchange and saves the same damage when the player skips the cut-ins', async () => {
   const { state, save } = openBattle(state => {
     Object.assign(findUnit(state, 'guanyu'), { x: 8, y: 8 });
-    Object.assign(findUnit(state, 'yt_rider'), { x: 8, y: 7 });
+    // Sturdy enough to live through a Green Dragon critical and answer it.
+    const rider = findUnit(state, 'yt_rider');
+    Object.assign(rider, { x: 8, y: 7, hp: 120, stats: { ...rider.stats, maxHp: 120 } });
   });
   const ally = findUnit(state, 'guanyu'), foe = findUnit(state, 'yt_rider');
   const expected = attackUnit(state, ally.uid, foe.uid);

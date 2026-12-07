@@ -14,7 +14,7 @@ export function UnitAbilities({ id, lv, heroStage = 0 }) {
   const unit = UNITS[id];
   const abilities = personalAbilities(unit, heroStage);
   const growth = growthRates(unit, classRank(unit.cls, lv), heroStage);
-  const { next } = career(unit.cls, lv, heroStage);
+  const { next } = career(unit.cls, lv, heroStage, id);
   return <table className="sb-abilities">
     {next && <caption>{next}</caption>}
     <thead><tr><th scope="col">個人能力</th><th scope="col">每級基礎成長</th></tr></thead>

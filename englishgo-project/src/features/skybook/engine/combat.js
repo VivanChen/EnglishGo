@@ -2,7 +2,8 @@ import { rnd } from '../../doodle-brawl/engine/rng.js';
 import { ADVANTAGE, CLASSES } from '../data/classes.js';
 import { EQUIPS, SPELLS, learnedSpells } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
-import { classRank, personalAbilities, PROMOTIONS, PROMOTION_LEVELS } from '../data/progression.js';
+import { WEAPONS } from '../data/weapons.js';
+import { classRank, personalAbilities, promotionPath, PROMOTION_LEVELS } from '../data/progression.js';
 import { living, manhattan, terrainAt } from './grid.js';
 
 export const LEVEL_EXP = 100;
@@ -47,8 +48,7 @@ export function baseStats(id, lv, heroStage = 0) {
     const rates = growthRates(unit, tier, heroStage);
     for (const key of Object.keys(stats)) stats[key] += rates[key] * (to - from);
     if (tier > 0) {
-      const promotion = PROMOTIONS[cls][tier - 1];
-      stats[promotion.stat] += promotion.gain;
+      for (const [stat, gain] of Object.entries(promotionPath(cls, id)[tier - 1].gains)) stats[stat] += gain;
     }
   }
   return {
@@ -71,13 +71,16 @@ export function battleStats(id, lv, side, difficulty, heroStage = 0) {
   };
 }
 
+export const weaponOf = unit => (unit.weapon ? WEAPONS[unit.weapon] : null);
+
 // Stats a unit fights with right now: equipment, buffs, traits and the
 // terrain it stands on. Pass a copy with other x/y to ask "what if it stood there".
 export function effective(state, unit) {
   const cls = CLASSES[unit.cls];
   const terrain = terrainAt(state.map, unit.x, unit.y);
   const equip = unit.equip ? EQUIPS[unit.equip] : null;
-  let atk = unit.stats.atk + (equip?.atk || 0);
+  const weapon = weaponOf(unit);
+  let atk = unit.stats.atk + (equip?.atk || 0) + (weapon?.atk || 0);
   let def = unit.stats.def + (equip?.def || 0);
   const int = unit.stats.int + (equip?.int || 0);
   let atkScale = 1;
@@ -95,6 +98,7 @@ export function effective(state, unit) {
   const range = [...cls.range];
   // Out of charms, a Taoist can only swing a staff at the tile next to it.
   if (cls.magic && !(unit.charms > 0)) range[1] = 1;
+  if (weapon?.reach) range[1] = Math.max(range[1], weapon.reach);
   if (cls.trait === 'highground' && terrain.high) range[1] += 1;
   return { atk, def, int, mov: cls.mov + (equip?.mov || 0), range, terrain };
 }
@@ -122,7 +126,8 @@ export function canCounter(state, defender, attacker) {
 // The Skybook saves its bearer from the first blow that would knock them out.
 export const skybookGuards = unit => unit.trait === 'skybook' && !unit.guardUsed && unit.hp > 1;
 
-function rawDamage(state, attacker, defender, { counter = false } = {}) {
+// `scale` shrinks a follow-up blow (see WEAPONS.follow).
+function rawDamage(state, attacker, defender, { counter = false, scale = 1 } = {}) {
   const a = effective(state, attacker), d = effective(state, defender);
   const cls = CLASSES[attacker.cls];
   let damage;
@@ -135,21 +140,26 @@ function rawDamage(state, attacker, defender, { counter = false } = {}) {
     damage = power * K / (K + d.def) * (1 - d.terrain.def);
   }
   if (counter) damage *= 0.7;
-  return Math.max(1, damage);
+  return Math.max(1, damage * scale);
 }
 
 export function critChance(attacker, defender) {
-  if (attacker.trait === 'slayer') return defender.general ? 0.2 : 0.1;
-  return 0.05;
+  const base = attacker.trait === 'slayer' ? (defender.general ? 0.2 : 0.1) : 0.05;
+  return base + (weaponOf(attacker)?.crit || 0);
 }
 
 const spread = value => [Math.max(1, Math.round(value * 0.93)), Math.max(1, Math.round(value * 1.07))];
 
-// What the attack panel shows before committing: damage range, whether it
-// can finish the target, and the counterattack that would follow.
+// What the attack panel shows before committing: damage range (both blows
+// of a follow-up together), whether it can finish the target, and the
+// counterattack that would follow.
 export function previewAttack(state, attacker, defender, from = attacker) {
   const placed = { ...attacker, x: from.x, y: from.y };
-  const [min, max] = spread(rawDamage(state, placed, defender));
+  const [first, top] = spread(rawDamage(state, placed, defender));
+  const share = weaponOf(placed)?.follow;
+  const follow = share ? spread(rawDamage(state, placed, defender, { scale: share })) : null;
+  const min = first + (follow && first < defender.hp ? follow[0] : 0);
+  const max = top + (follow && top < defender.hp ? follow[1] : 0);
   const guarded = skybookGuards(defender);
   const survives = min < defender.hp || guarded;
   let counter = null;
@@ -159,7 +169,7 @@ export function previewAttack(state, attacker, defender, from = attacker) {
   }
   return {
     min, max, kill: max >= defender.hp && !guarded, sure: min >= defender.hp && !guarded, guarded,
-    crit: critChance(placed, defender), adv: advantage(placed, defender), counter,
+    crit: critChance(placed, defender), adv: advantage(placed, defender), counter, follow: Boolean(follow),
   };
 }
 
@@ -213,7 +223,7 @@ export function addExp(unit, amount) {
     unit.sp = Math.min(unit.stats.maxSp, unit.sp + gains.maxSp);
     const learned = unit.trait === 'skybook' ? learnedSpells(unit.lv).filter(id => !spellsBefore.includes(id)) : [];
     const rank = classRank(unit.cls, unit.lv);
-    const promotion = rank > previousRank ? PROMOTIONS[unit.cls][rank - 1].name : null;
+    const promotion = rank > previousRank ? promotionPath(unit.cls, unit.id)[rank - 1].name : null;
     ups.push({ lv: unit.lv, gains, learned, promotion });
   }
   if (unit.lv >= MAX_LEVEL) unit.exp = 0;

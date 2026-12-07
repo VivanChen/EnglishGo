@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DAXING, ZHUO } from '../data/scenarios.js';
 import { UNITS } from '../data/units.js';
 import { career, heroStageAt, personalAbilities } from '../data/progression.js';
+import { WEAPONS, weaponsAt } from '../data/weapons.js';
 import { assignTreasure, ownedTreasures } from './treasures.js';
 import {
   attackUnit, battleRank, cancelMove, castSpell, createBattle, drillGains, endPlayerPhase, enemyStep, evacuateUnit,
@@ -117,15 +118,33 @@ describe('combat', () => {
   });
 
   it('promotes cavalry at both thresholds, grants its bonus once and applies faster growth only going forward', () => {
-    const guanyu = findUnit(createBattle(ZHUO), 'guanyu');
-    const promotions = addExp(guanyu, 7 * LEVEL_EXP).filter(up => up.promotion);
+    const scenario = tiny({ deploy: [{ id: 'liubei', x: 0, y: 0 }, { id: 'hero', x: 1, y: 0 }, { id: 'zoujing', x: 2, y: 0, lv: 5 }] });
+    const zoujing = findUnit(createBattle(scenario), 'zoujing');
+    const promotions = addExp(zoujing, 7 * LEVEL_EXP).filter(up => up.promotion);
     expect(promotions.map(up => [up.lv, up.promotion])).toEqual([[6, '重騎兵'], [12, '驍騎兵']]);
-    expect(guanyu.stats).toEqual(baseStats('guanyu', 12));
-    expect(guanyu.stats.atk).toBe(Math.round(21 + 5 * 2.36 + 6 * 2.6 + 3));
-    expect(baseStats('guanyu', 6).def).toBe(Math.round(13 + 5 * 1.38 + 2));
+    expect(zoujing.stats).toEqual(baseStats('zoujing', 12));
+    const [plain, promoted] = [0, 1].map(rank => growthRates(UNITS.zoujing, rank));
+    const start = baseStats('zoujing', 1);
+    expect(zoujing.stats.atk).toBe(Math.round(start.atk + 5 * plain.atk + 6 * promoted.atk + 3));
+    expect(baseStats('zoujing', 6).def).toBe(Math.round(start.def + 5 * plain.def + 2));
     expect(career('cavalry', 5).name).toBe('騎兵');
     expect(career('cavalry', 11).name).toBe('重騎兵');
     expect(career('civilian', MAX_LEVEL).name).toBe('百姓');
+  });
+
+  it('takes the sworn brothers down promotion lines of their own with bigger bonuses', () => {
+    const guanyu = findUnit(createBattle(ZHUO), 'guanyu');
+    const promotions = addExp(guanyu, 7 * LEVEL_EXP).filter(up => up.promotion);
+    expect(promotions.map(up => [up.lv, up.promotion])).toEqual([[6, '偃月騎將'], [12, '武聖']]);
+    expect(guanyu.stats).toEqual(baseStats('guanyu', 12));
+    const [plain, promoted] = [0, 1].map(rank => growthRates(UNITS.guanyu, rank));
+    const start = baseStats('guanyu', 1);
+    expect(guanyu.stats.atk).toBe(Math.round(start.atk + 5 * plain.atk + 6 * promoted.atk + 2 + 3));
+    expect(guanyu.stats.def).toBe(Math.round(start.def + 5 * plain.def + 6 * promoted.def + 1 + 2));
+    expect(career('cavalry', 11, 0, 'guanyu').name).toBe('偃月騎將');
+    expect(career('infantry', 12, 0, 'zhangfei').name).toBe('萬人敵');
+    expect(career('lord', 6, 0, 'liubei').next).toBe('Lv 12 → 仁德之君（防禦 +1、策略力 +3）');
+    expect(career('infantry', 12, 0, 'militia').name).toBe('近衛步兵');
   });
 
   it('awards the strategist each story bonus once and uses the awakened stats through later level-ups', () => {
@@ -393,6 +412,51 @@ describe('battle', () => {
     expect(battleRank(state)).toBe(clean);
     state.stats.retreated = ['militia', 'zhangfei'];
     expect(battleRank(state)).not.toBe(clean);
+  });
+
+  it('forges the brothers’ weapons in the march scene, before Daxing', () => {
+    expect([1, 4, 5].map(step => weaponsAt(step).length)).toEqual([0, 0, 3]);
+    expect(createBattle(ZHUO).units.filter(unit => unit.weapon)).toEqual([]);
+    const daxing = createBattle(DAXING);
+    expect(['liubei', 'guanyu', 'zhangfei', 'hero'].map(id => findUnit(daxing, id).weapon))
+      .toEqual(['twinSwords', 'qinglong', 'serpent', null]);
+    const guanyu = findUnit(daxing, 'guanyu');
+    expect(effective(daxing, guanyu).atk).toBe(guanyu.stats.atk + WEAPONS.qinglong.atk);
+    expect(previewAttack(daxing, guanyu, findUnit(daxing, 'yt_soldier')).crit).toBeCloseTo(0.2);
+    // A weapon is the hero's own: it never lands in the roster or the treasure chest.
+    expect(rosterAfter(daxing).guanyu).toEqual({ lv: guanyu.lv, exp: guanyu.exp, equip: null });
+  });
+
+  it('lets Zhang Fei’s spear strike and answer from two tiles away', () => {
+    const scenario = tiny({ id: 'spear', map: ['.....'], deploy: [{ id: 'zhangfei', x: 2, y: 0 }, { id: 'liubei', x: 4, y: 0 }, { id: 'hero', x: 3, y: 0 }],
+      enemies: [{ id: 'yt_archer', x: 0, y: 0, ai: { type: 'hold', radius: 0 } }] });
+    const bare = createBattle(scenario);
+    const armed = createBattle(scenario, { weapons: ['serpent'] });
+    const archer = unit => findUnit(unit, 'yt_archer'), zhangfei = unit => findUnit(unit, 'zhangfei');
+    expect(effective(armed, zhangfei(armed)).range).toEqual([1, 2]);
+    expect(canCounter(bare, zhangfei(bare), archer(bare))).toBe(false);
+    expect(canCounter(armed, zhangfei(armed), archer(armed))).toBe(true);
+    expect(inRange(armed, zhangfei(armed), archer(armed))).toBe(true);
+  });
+
+  it('lets Liu Bei follow up with a half-strength second sword, earning experience once', () => {
+    const scenario = tiny({ id: 'swords', map: ['.....'], deploy: [{ id: 'liubei', x: 1, y: 0 }, { id: 'hero', x: 4, y: 0 }],
+      enemies: [{ id: 'leihu', x: 2, y: 0, ai: { type: 'hold', radius: 0 } }] });
+    const state = createBattle(scenario, { weapons: ['twinSwords'], seed: 9 });
+    const liubei = findUnit(state, 'liubei'), leihu = findUnit(state, 'leihu');
+    leihu.hp = leihu.stats.maxHp = 400;
+    const single = previewAttack(state, { ...liubei, weapon: null }, leihu);
+    const double = previewAttack(state, liubei, leihu);
+    expect(double.follow).toBe(true);
+    expect(double.min).toBeGreaterThan(single.min * 1.4);
+    const next = attackUnit(state, liubei.uid, leihu.uid);
+    const blows = next.fx.filter(fx => fx.type === 'hit' && fx.uid === liubei.uid);
+    expect(blows.map(fx => Boolean(fx.follow))).toEqual([false, true]);
+    expect(blows[1].dmg).toBeLessThan(blows[0].dmg);
+    expect(next.fx.filter(fx => fx.type === 'exp' && fx.uid === liubei.uid)).toHaveLength(1);
+    // The counter still comes, after both blows.
+    const counter = next.fx.findIndex(fx => fx.type === 'hit' && fx.counter);
+    expect(counter).toBeGreaterThan(next.fx.indexOf(blows[1]));
   });
 });
 

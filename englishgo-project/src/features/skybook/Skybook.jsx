@@ -4,6 +4,7 @@ import { buildRunePool } from '../echo-archive/chant.js';
 import { SCENARIOS } from './data/scenarios.js';
 import { CAMPAIGN } from './data/story.js';
 import { heroStageAt, heroStageForBattle } from './data/progression.js';
+import { weaponOf, weaponsAt, weaponsForBattle } from './data/weapons.js';
 import { CLASSES } from './data/classes.js';
 import { battleRank, charmsFor, createBattle, rosterAfter } from './engine/battle.js';
 import { battleStats } from './engine/combat.js';
@@ -49,6 +50,7 @@ const better = (a, b) => (RANK_ORDER.indexOf(a) >= RANK_ORDER.indexOf(b) ? a : b
 // A fresh battle for the campaign step, or the one the player left mid-fight.
 export function battleFor(save, id, { resume = true } = {}) {
   const stage = save.step == null ? heroStageForBattle(id) : heroStageAt(save.step);
+  const weapons = save.step == null ? weaponsForBattle(id) : weaponsAt(save.step);
   if (resume && save.suspended?.id === id) {
     const state = save.suspended;
     // Older saves cache class-only stats. Recover the current ratings without
@@ -57,7 +59,10 @@ export function battleFor(save, id, { resume = true } = {}) {
       const heroStage = unit.id === 'hero' ? stage : 0;
       // Taoists saved before charms existed get a full set.
       const charms = CLASSES[unit.cls].magic && unit.charms == null ? { charms: charmsFor(state.difficulty), maxCharms: charmsFor(state.difficulty) } : {};
-      return { ...unit, ...charms, heroStage, stats: battleStats(unit.id, unit.lv, unit.side, state.difficulty, heroStage) };
+      // Battles saved before named weapons existed: arm the brothers who have forged theirs.
+      const own = weaponOf(unit.id);
+      const weapon = unit.side === 'player' && unit.weapon === undefined ? { weapon: weapons.includes(own) ? own : null } : {};
+      return { ...unit, ...charms, ...weapon, heroStage, stats: battleStats(unit.id, unit.lv, unit.side, state.difficulty, heroStage) };
     });
     const collected = state.treasure?.found ? [state.treasure.item] : [];
     const treasures = collectTreasures(ownedTreasures(save), state.treasures, collected, units.map(unit => unit.equip));
@@ -68,7 +73,7 @@ export function battleFor(save, id, { resume = true } = {}) {
   const marks = id === 'zhuo' ? { ambush: true } : { ...(brief.marks || {}) };
   const state = createBattle(SCENARIOS[id], {
     roster: save.roster, difficulty: save.difficulty, items: save.items, treasures: ownedTreasures(save),
-    seed: makeSeed(), marks, heroStage: stage,
+    seed: makeSeed(), marks, heroStage: stage, weapons,
   });
   if (brief.undo && Number.isFinite(state.undo)) state.undo += brief.undo;
   return state;

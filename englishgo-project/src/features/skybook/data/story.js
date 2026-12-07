@@ -2,7 +2,8 @@
 // Steps: { bg } changes the backdrop; { title, en } shows a chapter card;
 // { who, text, think? } is a line; { fx: 'flash' | 'white' | 'shake' };
 // { book: '…' } shows a page of the Skybook; { seals: true } shows the six
-// Seals of Defiance; { if: 'recruited' | '!recruited' | … } guards a line.
+// Seals of Defiance; { weapons: true } shows the weapons forged in this scene
+// (data/weapons.js); { if: 'recruited' | '!recruited' | … } guards a line.
 // Text may use {name}, {zi} (知遠) and {xd} (小兄弟 / 姑娘).
 
 const L = (who, text) => ({ who, text });
@@ -111,6 +112,8 @@ export const STORY = {
     { bg: 'tent' },
     N('劉關張招募鄉勇五百餘人。商人張世平、蘇雙敬佩三人義氣，贈送良馬與鑌鐵。'),
     N('關羽打造青龍偃月刀，張飛打造丈八蛇矛，劉備打造雙股劍，一同投奔幽州太守劉焉。'),
+    L('zhangfei', '丈八長的蛇矛！隔著一個人也搠得到，看哪個反賊敢近俺身！'),
+    { weapons: true },
     { title: '第一章　蒼天已死，漢祚未絕', en: 'Chapter 1 · The Blue Sky Is Dead' },
     L('zoujing', '我乃校尉鄒靖。黃巾賊將程遠志率眾五萬，已到大興山下！'),
     L('liubei', '玄德願為前部，迎擊賊兵。'),

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { makeSeed } from '../../doodle-brawl/engine/rng.js';
 import { ADVANTAGE, CLASSES, TRAITS } from '../data/classes.js';
-import { career } from '../data/progression.js';
+import { career, hasOwnLine } from '../data/progression.js';
+import { WEAPONS } from '../data/weapons.js';
 import { EQUIPS, ITEMS, SPELLS, SPELL_POWER, learnedSpells } from '../data/spells.js';
 import { enemyMoveRange, isAwake, threatMap } from '../engine/ai.js';
 import {
@@ -188,7 +189,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
                 resolve();
               };
               sceneDone.current = done;
-              setCinematic({ attacker: { ...unit }, defender: { ...target }, fx, duration: 1700 / speedRef.current, onDone: done });
+              setCinematic({ attacker: { ...unit }, defender: { ...target }, fx, duration: (fx.follow ? 1150 : 1700) / speedRef.current, onDone: done });
             });
             if (!mounted.current) return;
             target.hp = Math.max(0, target.hp - fx.dmg);
@@ -204,6 +205,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           setMotion({ [unit.uid]: { lunge: [dx, dy] }, [target.uid]: { hurt: true } });
           float(target, fx.crit ? `${fx.dmg}!` : `${fx.dmg}`, fx.crit ? 'crit' : 'dmg');
           if (fx.counter) float(unit, fx.spared ? '手下留情' : '反擊', 'note');
+          if (fx.follow) float(unit, '連斬', 'note');
           if (fx.crit) burst(target.x, target.y, 'slash');
           play(fx.duel || fx.crit ? 'crit' : 'hit');
           await wait(fx.counter ? 430 : 520);
@@ -772,6 +774,7 @@ function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDue
       {adv && <span className={`is-${adv}`}>{adv === 'up' ? '▲ 兵種有利' : '▼ 兵種不利'}</span>}
       {tEffect.terrain.def > 0 && <span>地形防禦 {Math.round(tEffect.terrain.def * 100)}%</span>}
       <span>暴擊 {Math.round(preview.crit * 100)}%</span>
+      {preview.follow && <span className="is-up">{WEAPONS[unit.weapon].name}・連斬兩次</span>}
     </p>
     <p className="sb-fc-counter">{preview.counter ? `反擊：${preview.counter.min}–${preview.counter.max}${preview.counter.max >= unit.hp ? '（危險！）' : ''}` : preview.sure ? '' : '對方無法反擊'}</p>
     {entry && !open && entry.locked && <p className="sb-fc-locked">{entry.locked}</p>}
@@ -790,12 +793,14 @@ function UnitCard({ unit, state, profile, onBack, children }) {
   const classTrait = cls.trait && TRAITS[cls.trait] && cls.trait !== unit.trait ? TRAITS[cls.trait] : null;
   const beats = ADVANTAGE[cls.kind], fears = Object.keys(ADVANTAGE).find(kind => ADVANTAGE[kind] === cls.kind);
   const asleep = unit.side === 'enemy' && !isAwake(state, unit) && cls.trait !== 'surrender';
+  const job = career(unit.cls, unit.lv, unit.heroStage, unit.id).name;
+  const weapon = unit.weapon && WEAPONS[unit.weapon];
   return <div className={`sb-card side-${unit.side}`}>
     <div className="sb-card-head">
       <TroopArt unit={unit} profile={profile}/>
       <div>
         <b>{unitName(unit, profile)}</b>
-        <small>{unit.title && unit.title !== cls.name ? `${fill(unit.title, profile)} ・ ` : ''}<span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {career(unit.cls, unit.lv, unit.heroStage).name}</small>
+        <small>{unit.title && unit.title !== cls.name ? `${fill(unit.title, profile)} ・ ` : ''}<span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {job}{hasOwnLine(unit.id) && job !== cls.name && <em className="sb-own-line">專屬</em>}</small>
         <small>Lv {unit.lv} · {unit.side === 'player' ? (unit.acted ? '已行動' : '我軍') : (asleep ? '敵軍・守備中' : '敵軍')}{unit.side === 'player' && cls.kind !== 'civ' ? `　EXP ${unit.exp}/${LEVEL_EXP}` : ''}</small>
       </div>
       {onBack && <button type="button" className="sb-order-back" onClick={onBack}>部隊一覽</button>}
@@ -804,6 +809,7 @@ function UnitCard({ unit, state, profile, onBack, children }) {
     {unit.stats.maxSp > 0 && <div className="sb-bar is-sp"><span>天書</span><i><em style={{ width: `${(unit.sp / unit.stats.maxSp) * 100}%` }}/></i><b>{unit.sp}/{unit.stats.maxSp}</b></div>}
     {unit.maxCharms > 0 && <div className="sb-bar is-charm"><span>符咒</span><i><em style={{ width: `${(unit.charms / unit.maxCharms) * 100}%` }}/></i><b>{unit.charms}/{unit.maxCharms}</b></div>}
     {unit.side === 'player' && state.outcome == null && scenarioOf(state).lose?.includes(unit.id) && <p className="sb-card-line is-vital">撤退就會敗北{unit.trait === 'skybook' ? `・天書護主${unit.guardUsed ? '本戰已用過' : '可擋下一次致命傷'}` : ''}</p>}
+    {weapon && <p className="sb-card-line is-weapon"><b>【{weapon.name}】</b>{weapon.text}</p>}
     {children}
     {beats && <p className="sb-card-line">剋制 <b>{KIND_NAME[beats]}</b>・受制於 <b>{KIND_NAME[fears]}</b></p>}
     {cls.kind === 'bow' && e.terrain.high && <p className="sb-card-line">佔據高地 · 最遠射程 +1 格</p>}

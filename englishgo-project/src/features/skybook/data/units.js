@@ -3,6 +3,8 @@
 // joining level. `sprite` and `portrait` name files under /images/skybook/.
 // The protagonist's sprite and portrait depend on the player's choice.
 // `generic` troops are unnamed soldiers: their retreat does not lower the rank.
+// `promotions` gives a named hero a line of its own in place of the class's
+// common one (see data/progression.js); their weapons are in data/weapons.js.
 export const UNITS = {
   hero: {
     name: '{name}', title: '行軍參謀', cls: 'sage', trait: 'skybook', lv: 1,
@@ -12,16 +14,19 @@ export const UNITS = {
   liubei: {
     name: '劉備', zi: '玄德', cls: 'lord', trait: 'benevolence', lv: 3, hpBonus: 6,
     abilities: { strength: 75, leadership: 88, intelligence: 80 },
+    promotions: [{ name: '義勇統帥', gains: { atk: 1, def: 2 } }, { name: '仁德之君', gains: { def: 1, int: 3 } }],
     sprite: 'liubei', portrait: 'liubei',
   },
   guanyu: {
     name: '關羽', zi: '雲長', cls: 'cavalry', trait: 'slayer', lv: 6, hpBonus: 10,
     abilities: { strength: 98, leadership: 95, intelligence: 78 },
+    promotions: [{ name: '偃月騎將', gains: { atk: 2, def: 1 } }, { name: '武聖', gains: { atk: 3, def: 2 } }],
     sprite: 'guanyu', portrait: 'guanyu',
   },
   zhangfei: {
     name: '張飛', zi: '翼德', cls: 'infantry', trait: 'roar', lv: 6, hpBonus: 12,
     abilities: { strength: 99, leadership: 82, intelligence: 36 },
+    promotions: [{ name: '燕人猛將', gains: { atk: 2, def: 1 } }, { name: '萬人敵', gains: { atk: 3, def: 2 } }],
     sprite: 'zhangfei', portrait: 'zhangfei',
   },
   zoujing: {
