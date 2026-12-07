@@ -6,7 +6,8 @@
 //             tiles from its post
 //   plunder – head for villages and burn them; fight whoever blocks the way
 // Taoists heal wounded friends first whatever their behaviour, while their
-// charms last. Everyone keeps off ground the fire will take next.
+// charms last. Everyone keeps off ground the fire will take next. A unit with
+// `ai.prey` hunts that one target first (Zhang Jiao's riders after Dong Zhuo).
 import { rnd } from '../../doodle-brawl/engine/rng.js';
 import { CLASSES } from '../data/classes.js';
 import { DIFFICULTY, effective, inRange, previewAttack } from './combat.js';
@@ -15,6 +16,8 @@ import { fireDanger } from './fire.js';
 
 const SCORCH = 40;
 const scorched = (danger, tile) => (danger?.has(key(tile.x, tile.y)) ? SCORCH : 0);
+const HUNT = 30;
+const isPrey = (unit, target) => Boolean(unit.ai?.prey && (target.id === unit.ai.prey || target.tag === unit.ai.prey));
 
 export function isAwake(state, unit) {
   const ai = unit.ai || { type: 'charge' };
@@ -44,6 +47,9 @@ export function planTurn(state, unit) {
   if (awake) ai.awake = true;
   const reach = enemyMoveRange(state, unit, awake);
   let tiles = [...reach.values()].filter(node => !node.blocked);
+  // Rebels keep off their own altars, so the way to them stays open.
+  const offAltar = tiles.filter(node => terrainKey(state.map, node.x, node.y) !== 'altar');
+  if (offAltar.length) tiles = offAltar;
   if (!tiles.length) tiles = [{ x: unit.x, y: unit.y, steps: 0 }];
   const danger = state.fire?.wind ? fireDanger(state) : null;
 
@@ -100,6 +106,7 @@ function bestAttack(state, unit, tiles, foes, danger = null) {
       const counter = preview.counter ? (preview.counter.min + preview.counter.max) / 2 : 0;
       let score = average + kill * diff.kill - counter * 0.5 + cover * 12 - scorched(danger, tile);
       if (target.id === 'liubei' || target.id === 'hero') score += diff.focus;
+      if (isPrey(unit, target)) score += HUNT;
       if (state.difficulty === 'hard' && CLASSES[target.cls].kind === 'mage') score += 4;
       score += rnd(state) * diff.noise;
       if (!best || score > best.score) best = { score, to: { x: tile.x, y: tile.y }, act: { type: 'attack', target: target.uid } };
@@ -149,7 +156,8 @@ function plunderPlan(state, unit, tiles, foes) {
 }
 
 function approach(state, unit, tiles, foes, danger = null) {
-  const field = distanceField(state.map, unit.move, foes);
+  const prey = foes.filter(foe => isPrey(unit, foe));
+  const field = distanceField(state.map, unit.move, prey.length ? prey : foes);
   const healer = CLASSES[unit.cls].trait === 'talisman';
   const friends = healer ? living(state).filter(other => other.side === unit.side && other.uid !== unit.uid) : [];
   const near = tile => {

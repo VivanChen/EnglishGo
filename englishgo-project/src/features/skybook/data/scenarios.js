@@ -627,4 +627,326 @@ export const YINGCHUAN = {
   },
 };
 
-export const SCENARIOS = { zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU, yingchuan: YINGCHUAN };
+// ─── 第二章 · 廣宗救駕 ──────────────────────────────────────────────────────
+// Zhang Jiao's army has routed Dong Zhuo and trapped him north of the river:
+// rebels hold the bridge and both shallows, and fast riders hunt him. Break
+// through, lead him back to the camp in the south, then drive off Zhang Jiao.
+const HUNT = { type: 'charge', prey: 'dongzhuo' };
+export const GUANGZONG = {
+  id: 'guangzong',
+  chapter: '第二章',
+  title: '廣宗救駕',
+  en: 'Rescue at Guangzong',
+  bg: 'guangzong',
+  map: [
+    'WWWWWWGWWWWWWW',
+    'h.....=....cch',
+    'hh.f..=..f.c.h',
+    '......=.......',
+    '.f..h.=.h...f.',
+    '......=.......',
+    '~~_~~~b~~~~_~~',
+    '......=.......',
+    'f.....=....f..',
+    'ff..h.=.h.....',
+    'f.....=.....ff',
+    'ff..cc=cc...ff',
+  ],
+  treasure: { x: 12, y: 1, item: 'luzhiNotes' },
+  ambush: [{ x: 0, y: 8 }, { x: 0, y: 9 }, { x: 0, y: 10 }],
+  // Dong Zhuo and his riders are safe once they leave from the camp.
+  exits: [{ x: 5, y: 11 }, { x: 6, y: 11 }, { x: 7, y: 11 }],
+  escort: ['dongzhuo', 'liang_rider'],
+  deploy: [
+    { id: 'liubei', x: 6, y: 10, lv: 8, minLv: 8 },
+    { id: 'hero', x: 5, y: 10, lv: 8, minLv: 8 },
+    { id: 'guanyu', x: 7, y: 9, lv: 9, minLv: 9 },
+    { id: 'zhangfei', x: 6, y: 9, lv: 9, minLv: 9 },
+    { id: 'militia', x: 5, y: 9, lv: 6, minLv: 6 },
+    { id: 'militia_archer', x: 4, y: 10, lv: 7, minLv: 7 },
+    { id: 'han_archer', x: 8, y: 10, lv: 7, minLv: 7 },
+    // The guests, routed and hurt: they take orders from us for this battle.
+    { id: 'dongzhuo', x: 6, y: 4, wounded: 0.6 },
+    { id: 'liang_rider', x: 5, y: 4, lv: 8, wounded: 0.6 },
+    { id: 'liang_rider', x: 7, y: 4, lv: 8, wounded: 0.6 },
+  ],
+  enemies: [
+    // Zhang Jiao waits at the city gate until turn 6, or until we come close.
+    { id: 'zhangjiao', x: 6, y: 0, ai: { type: 'hold', radius: 2, wakeTurn: 6 } },
+    { id: 'yt_taoist', x: 5, y: 1, lv: 9, ai: { type: 'hold', radius: 2, wakeTurn: 6 } },
+    { id: 'yt_taoist', x: 7, y: 1, lv: 9, ai: { type: 'hold', radius: 2, wakeTurn: 6 } },
+    { id: 'yt_brute', x: 6, y: 1, lv: 9, hardOnly: true, ai: { type: 'hold', radius: 1, wakeTurn: 6 } },
+    { id: 'yt_archer', x: 4, y: 1, lv: 9, hardOnly: true, ai: { type: 'hold', radius: 2, wakeTurn: 6 } },
+    // The blockade on the bridge and the two shallows.
+    { id: 'yt_soldier', x: 6, y: 6, lv: 9, ai: { type: 'guard', leash: 0, radius: 2 } },
+    { id: 'yt_soldier', x: 2, y: 6, lv: 8, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'yt_soldier', x: 11, y: 6, lv: 8, ai: { type: 'guard', leash: 1, radius: 2 } },
+    // The hunters on Dong Zhuo's heels.
+    { id: 'yt_rider', x: 2, y: 3, lv: 8, ai: HUNT },
+    { id: 'yt_rider', x: 11, y: 3, lv: 8, ai: HUNT },
+    { id: 'yt_soldier', x: 4, y: 2, lv: 8, ai: HUNT },
+    { id: 'yt_archer', x: 9, y: 2, lv: 8, ai: HUNT },
+    { id: 'yt_soldier', x: 10, y: 1, lv: 8, hardOnly: true, ai: HUNT },
+    { id: 'yt_rider', x: 1, y: 1, lv: 9, hardOnly: true, ai: HUNT },
+  ],
+  win: { defeat: 'zhangjiao', text: '擊退天公將軍張角，救出董卓' },
+  lose: ['liubei', 'hero', 'dongzhuo'],
+  turnLimit: 20,
+  par: 12,
+  objectives: {
+    win: '擊退天公將軍 張角',
+    lose: '劉備、軍師或董卓撤退／超過 20 回合',
+  },
+  bonus: [
+    { id: 'escort', text: '護送董卓平安回到南邊大營', check: state => state.stats.evacuated.includes('dongzhuo') },
+    { id: 'liang', text: '兩名西涼騎兵都沒有撤退', check: state => !state.stats.retreated.includes('liang_rider') },
+    { id: 'treasure', text: '找到官軍舊營裡的盧公手札', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '12 回合內獲勝', check: state => state.turn <= 12 },
+  ],
+  retreatLines: {
+    hero: [think('天書……好燙……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    dongzhuo: [T('dongzhuo', '可惡……本將軍竟會敗在這群烏合之眾手裡……'), T('liubei', '董將軍！')],
+    liang_rider: [T('dongzhuo', '哼，沒用的東西。')],
+    zhangjiao: [T('zhangjiao', '蒼天已死……可是我，還不能死在這裡。撤！'), T('rebel', '天公將軍退了！快回城！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
+    militia: [T('militia', '對不住，俺撐不住了！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          T('dongzhuo', '來、來人！哪裡來的援軍？快來救本將軍！'),
+          T('zhangjiao', '董卓，你的兵都跑光了。黃天當立——今日就拿你祭旗！'),
+          T('liubei', '雲長、翼德，先打通橋頭，接董將軍過河！'),
+          think('董卓……將來會火燒洛陽的那個董卓。可是現在，他只是一個快被殺死的人。'),
+        ] },
+        { tip: '這一仗由你指揮受傷的董卓和兩名西涼騎兵。黃巾騎兵會死命追殺董卓，木橋和兩處淺灘都被黃巾兵堵住了。打通一條路，讓董卓走到南邊大營發光的「撤離」處，選「撤離」就能讓他平安脫身。董卓撤退就會敗北！' },
+      ],
+    },
+    {
+      id: 'safe', when: { evacuated: 'dongzhuo' }, do: [
+        { say: [
+          T('dongzhuo', '哼……總算來了幾個有點用的。'),
+          T('zhangjiao', '跑了？……等等，那孩子手上的書……'),
+          T('zhangjiao', '天書？！傳令下去，整軍準備出城！'),
+          think('張角……看見天書了？'),
+        ] },
+      ],
+    },
+    {
+      id: 'sortie', when: { turn: 6, phase: 'player' }, do: [
+        { say: [T('zhangjiao', '區區幾個鄉勇，也敢壞我好事？全軍出城！'), think('張角親自出城了！')] },
+        { wake: true },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 5, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'yt_rider', side: 'enemy', x: 0, y: 9, lv: 8, tag: 'ambush' },
+          { id: 'yt_soldier', side: 'enemy', x: 0, y: 8, lv: 8, tag: 'ambush' },
+          { id: 'yt_archer', side: 'enemy', x: 0, y: 10, lv: 8, tag: 'ambush', hardOnly: true },
+          { id: 'yt_brute', side: 'enemy', x: 1, y: 8, lv: 9, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [T('rebel', '抄後路！別讓他們回大營！'), think('西邊的樹林……天書說的伏兵！')] },
+      ],
+    },
+    { id: 'jiao-hurt', when: { hpBelow: ['zhangjiao', 0.5] }, do: [{ say: [T('zhangjiao', '你也拿到了天書？……原來如此。原來，我不是唯一的一個。'), think('他在說什麼……？')] }] },
+  ],
+  report: {
+    title: 'Scout Report · Guangzong',
+    lines: [
+      { en: 'General Dong Zhuo is hurt and trapped north of the river.', zh: '董卓將軍受了傷，被困在河的北邊。' },
+      { en: 'Rebel riders are hunting him, and they are fast.', zh: '黃巾騎兵正在追殺他，而且跑得很快。' },
+      { en: 'Rebels block the bridge and the two shallow crossings.', zh: '黃巾兵堵住了木橋和兩處淺灘。' },
+      { en: 'Open a way and bring him back to our camp in the south.', zh: '打通一條路，把他帶回南邊我們的大營。' },
+      { en: 'Later, more rebels will come out of the west woods.', zh: '稍後，會有更多黃巾兵從西邊的樹林衝出來。' },
+      { en: 'Lu Zhi left his notes in his old camp, northeast of the city gate.', zh: '盧植把他的手札留在城門東北邊的舊營裡。' },
+    ],
+    glossary: {
+      general: '將軍', hurt: '受傷的', trapped: '被困住的', north: '北方', river: '河', rebel: '叛軍的', riders: '騎兵',
+      hunting: '追捕', fast: '快的', block: '擋住', bridge: '橋', shallow: '淺的', crossings: '渡口', open: '打開',
+      way: '路', bring: '帶來', back: '回來', camp: '營地', south: '南方', later: '稍後', rebels: '叛軍', west: '西方',
+      woods: '樹林', left: '留下（leave 的過去式）', notes: '筆記；手札', old: '舊的', northeast: '東北方', city: '城市', gate: '城門',
+    },
+    questions: [
+      {
+        q: '根據軍情，盧植的手札留在哪裡？', options: ['城門東北邊的舊營', '南邊我軍的大營', '西邊的樹林', '河上的木橋'], answer: 0,
+        reward: 'treasure', rewardText: '天書在地圖上標出了舊營的位置！',
+      },
+      {
+        q: '稍後，更多黃巾兵會從哪裡衝出來？', options: ['北邊的城門', '西邊的樹林', '東邊的淺灘', '南邊的大營'], answer: 1,
+        reward: 'ambush', rewardText: '伏兵的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第二章 · 曲陽破妖術 ────────────────────────────────────────────────────
+// Zhang Bao's sorcery comes from three altars. Each conjures a paper soldier
+// every enemy phase, and while any stands he takes only a third of any harm.
+// One of ours ending a move on an altar splashes it with blood and breaks it,
+// and its paper soldiers fall back into paper.
+export const QUYANG = {
+  id: 'quyang',
+  chapter: '第二章',
+  title: '曲陽破妖術',
+  en: 'Breaking the Spell at Quyang',
+  bg: 'quyang',
+  gloom: true,
+  map: [
+    'mmhh..hh..hhmm',
+    'mh...f.=.f..hm',
+    'h......=.....h',
+    '.h.....A....h.',
+    '.hA..f.=.f.Ah.',
+    '.......=......',
+    'f....h.=.h...f',
+    'ff.....=....ff',
+    '....f..=..f...',
+    'T......=......',
+    'ff.....=....ff',
+    'fff..cc=cc.fff',
+  ],
+  sorcery: { altars: [{ x: 2, y: 4 }, { x: 7, y: 3 }, { x: 11, y: 4 }], summon: 'paper_soldier', lv: 8, cap: 4 },
+  treasure: { x: 0, y: 9, item: 'peachCharm' },
+  ambush: [{ x: 13, y: 7 }, { x: 13, y: 8 }, { x: 13, y: 9 }],
+  deploy: [
+    { id: 'liubei', x: 7, y: 10, lv: 9, minLv: 9 },
+    { id: 'hero', x: 6, y: 11, lv: 9, minLv: 9 },
+    { id: 'guanyu', x: 8, y: 10, lv: 10, minLv: 10 },
+    { id: 'zhangfei', x: 6, y: 10, lv: 10, minLv: 10 },
+    { id: 'militia', x: 5, y: 10, lv: 7, minLv: 7 },
+    { id: 'militia_archer', x: 4, y: 11, lv: 7, minLv: 7 },
+    { id: 'han_archer', x: 9, y: 10, lv: 8, minLv: 8 },
+    // Zhu Jun lends a squad of riders.
+    { id: 'han_rider', x: 8, y: 11, lv: 8, minLv: 8 },
+  ],
+  enemies: [
+    // Zhang Bao on the north hill, shielded by his sorcery.
+    { id: 'zhangbao', x: 7, y: 0, ward: true, ai: { type: 'guard', leash: 2, radius: 3, wakeTurn: 9 } },
+    { id: 'yt_archer', x: 6, y: 1, lv: 9, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'yt_archer', x: 8, y: 1, lv: 9, hardOnly: true, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'yt_brute', x: 7, y: 2, lv: 9, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'yt_brute', x: 6, y: 2, lv: 10, hardOnly: true, ai: { type: 'guard', leash: 1, radius: 2 } },
+    // A Taoist keeps watch beside each altar.
+    { id: 'yt_taoist', x: 1, y: 4, lv: 9, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'yt_taoist', x: 8, y: 3, lv: 9, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'yt_taoist', x: 12, y: 4, lv: 9, ai: { type: 'guard', leash: 1, radius: 2 } },
+    // Gao Sheng leads the charge down the valley.
+    { id: 'gaosheng', x: 7, y: 5, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'yt_soldier', x: 4, y: 3, lv: 9, ai: { type: 'hold', radius: 3, wakeTurn: 3 } },
+    { id: 'yt_soldier', x: 10, y: 3, lv: 9, ai: { type: 'hold', radius: 3, wakeTurn: 3 } },
+    { id: 'yt_rider', x: 3, y: 6, lv: 9, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'yt_soldier', x: 10, y: 6, lv: 9, hardOnly: true, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'yt_rider', x: 11, y: 2, lv: 10, hardOnly: true, ai: { type: 'charge', wakeTurn: 3 } },
+  ],
+  win: { defeat: 'zhangbao', text: '破除妖術，擊退地公將軍張寶' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 20,
+  par: 13,
+  objectives: {
+    win: '擊退地公將軍 張寶',
+    lose: '劉備或軍師撤退／超過 20 回合',
+  },
+  bonus: [
+    { id: 'blood', text: '第 7 回合以前破壞三座法壇', check: state => state.stats.altarsDown != null && state.stats.altarsDown <= 7 },
+    { id: 'duel', text: '張飛在單挑中擊敗高昇', check: state => state.stats.duelsWon > 0 },
+    { id: 'treasure', text: '找到老桃樹下的桃木護符', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '13 回合內獲勝', check: state => state.turn <= 13 },
+  ],
+  duels: [
+    {
+      hero: 'zhangfei', foe: 'gaosheng',
+      intro: [T('gaosheng', '黑臉的！昨天被我們的神兵嚇跑的，就是你們吧？'), T('zhangfei', '神兵？紙糊的罷了！燕人張翼德在此，高昇，過來受死！'), T('gaosheng', '好大的口氣！看刀！')],
+      win: [{ who: 'narrator', text: '兩馬相交，不到三回合——丈八蛇矛一挑，高昇翻身落馬！' }, T('zhangfei', '哈哈哈！這個可不是紙人！')],
+      lose: [T('gaosheng', '哼，也不過如此！'), T('zhangfei', '可惡……再來！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('黑風……天書……看不見了……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    zhangbao: [T('zhangbao', '我的法術……竟然破了……撤！撤回陽城！'), T('rebel', '地公將軍跑了！快逃啊！')],
+    gaosheng: [T('gaosheng', '可惡……撤！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
+    militia: [T('militia', '對不住，俺撐不住了！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          T('zhangbao', '哈哈哈！昨天的苦頭還沒吃夠？今天讓你們見識真正的天兵天將！'),
+          T('liubei', '三座法壇……{zi}說得沒錯。弟兄們，把豬羊狗血帶上！'),
+          T('zhangfei', '俺殺了一早上的豬，就等這一刻！'),
+          think('法壇立著，張寶就有妖術護體，打他也只傷得了皮毛。先破壇！'),
+        ] },
+        { tip: '張寶的妖術來自三座「法壇」。只要還有一座法壇立著，張寶就有妖術護體，受到的傷害只剩三成多；每座法壇每回合還會變出一個「紙人兵」。讓我軍走到法壇上結束行動，就能潑上狗血、破壞法壇，它變出來的紙人兵也會一起變回廢紙！' },
+      ],
+    },
+    {
+      id: 'conjure', when: { turn: 1, phase: 'enemy' }, do: [
+        { say: [T('zhangbao', '天地無極，紙人聽令——起！'), think('真的變出兵來了！……仔細看，是紙做的。')] },
+      ],
+    },
+    {
+      id: 'first-altar', when: { broken: 1 }, do: [
+        { say: [T('zhangfei', '嘿！紙人變回一張紙啦！'), T('zhangbao', '誰、誰敢壞我法壇！')] },
+      ],
+    },
+    {
+      id: 'spell-broken', when: { broken: 3 }, do: [
+        { say: [
+          { who: 'narrator', text: '最後一座法壇轟然倒下。滿天黑氣散去，紙人草馬紛紛墜地。' },
+          T('zhangbao', '不、不可能！我的法術——！'),
+          T('liubei', '妖術已破！全軍，殺上山去！'),
+        ] },
+        { tip: '三座法壇全破了！張寶的妖術護體消失，現在可以全力攻擊他了。' },
+        { wake: 'zhangbao' },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 6, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'yt_rider', side: 'enemy', x: 13, y: 8, lv: 9, tag: 'ambush' },
+          { id: 'yt_soldier', side: 'enemy', x: 13, y: 9, lv: 9, tag: 'ambush' },
+          { id: 'yt_archer', side: 'enemy', x: 13, y: 7, lv: 9, tag: 'ambush', hardOnly: true },
+          { id: 'yt_brute', side: 'enemy', x: 12, y: 8, lv: 10, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [T('rebel', '從東邊包抄！救地公將軍！'), think('東邊……天書說的援兵來了！')] },
+      ],
+    },
+    { id: 'zhangbao-hurt', when: { hpBelow: ['zhangbao', 0.5] }, do: [{ say: [T('zhangbao', '大哥說過，總有一天會有人帶著天書來……原來就是你！')] }] },
+    { id: 'gaosheng-down', when: { defeated: 'gaosheng' }, do: [{ say: [T('zhangbao', '高昇！……沒用的東西！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · Quyang',
+    lines: [
+      { en: 'Zhang Bao, the rebel sorcerer, stands on the north hill.', zh: '黃巾的妖術師張寶站在北邊的山丘上。' },
+      { en: 'His magic comes from three altars: west, north and east.', zh: '他的法術來自三座法壇：西邊、北邊和東邊。' },
+      { en: 'Each altar makes paper soldiers. They are weak, but they keep coming.', zh: '每座法壇都會變出紙人兵。他們很弱，卻會一直出現。' },
+      { en: 'Pour blood on an altar to break it, and its paper soldiers will fall.', zh: '把血潑在法壇上就能破壞它，它變出的紙人兵也會倒下。' },
+      { en: 'Later, more rebels will come from the east.', zh: '稍後，會有更多黃巾兵從東邊過來。' },
+      { en: 'Under the old peach tree in the west, there is a charm against magic.', zh: '西邊的老桃樹下，有一個能抵擋法術的護符。' },
+    ],
+    glossary: {
+      rebel: '叛軍的', sorcerer: '妖術師', stands: '站著', north: '北方', hill: '山丘', magic: '魔法；法術', comes: '來自',
+      three: '三', altars: '祭壇；法壇', west: '西方', east: '東方', each: '每一個', makes: '製造', paper: '紙',
+      soldiers: '士兵', weak: '弱的', keep: '持續', coming: '來', pour: '倒；潑', blood: '血', break: '打破', fall: '倒下',
+      later: '稍後', rebels: '叛軍', under: '在……下面', old: '老的', peach: '桃子', tree: '樹', charm: '護身符', against: '對抗',
+    },
+    questions: [
+      {
+        q: '根據軍情，能抵擋法術的護符在哪裡？', options: ['西邊的老桃樹下', '北邊的山丘上', '東邊的法壇旁', '南邊的大營裡'], answer: 0,
+        reward: 'treasure', rewardText: '天書在地圖上標出了老桃樹的位置！',
+      },
+      {
+        q: '稍後，更多黃巾兵會從哪個方向過來？', options: ['北方', '西方', '東方', '南方'], answer: 2,
+        reward: 'ambush', rewardText: '援兵的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+export const SCENARIOS = {
+  zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU, yingchuan: YINGCHUAN, guangzong: GUANGZONG, quyang: QUYANG,
+};

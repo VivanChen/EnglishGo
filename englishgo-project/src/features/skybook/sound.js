@@ -78,6 +78,12 @@ const SOUNDS = {
   treasure: () => [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, { at: i * 0.06, dur: 0.35, gain: 0.035 })),
   flag: () => [392, 494, 587].forEach((f, i) => tone(f, { at: i * 0.09, dur: 0.3, gain: 0.04, type: 'sine' })),
   burn: () => { noise({ dur: 0.8, gain: 0.14, freq: 350, q: 0.4 }); drum(0, 0.1); },
+  // A splash of blood on the altar, then the spell shattering like glass.
+  altar: () => {
+    noise({ dur: 0.18, gain: 0.16, freq: 600, q: 0.7 }); drum(0, 0.14);
+    [1568, 1175, 880, 659].forEach((f, i) => tone(f, { at: 0.18 + i * 0.06, dur: 0.28, gain: 0.035, type: 'triangle', to: f * 0.92 }));
+    noise({ at: 0.2, dur: 0.45, gain: 0.07, freq: 3600, q: 0.8, type: 'highpass' });
+  },
   // A bronze gong: a few slowly fading, slightly detuned partials over a strike.
   gong: () => {
     [147, 221, 297, 418].forEach((f, i) => tone(f, { dur: 2 - i * 0.35, gain: 0.07 / (i + 1), type: 'sine', to: f * 0.985 }));

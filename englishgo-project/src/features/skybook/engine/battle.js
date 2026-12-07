@@ -12,7 +12,7 @@ import { collectTreasures } from './treasures.js';
 import { burnable, firesArrows, spreadTargets } from './fire.js';
 import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount } from './combat.js';
 import { planTurn } from './ai.js';
-import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, unitAt } from './grid.js';
+import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, tilesWithin, unitAt } from './grid.js';
 
 const extraScenarios = {};
 export function registerScenario(scenario) { extraScenarios[scenario.id] = scenario; }
@@ -36,12 +36,14 @@ export function createBattle(scenario, {
     outcome: null, reason: '', bonus: [], undo: DIFFICULTY[difficulty]?.undo ?? 3, marks: { ...marks },
     stats: {
       retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, lured: 0,
-      struckEarly: false, alliesBurned: 0, mvp: {},
+      struckEarly: false, alliesBurned: 0, altarsDown: null, mvp: {},
     },
     treasure: scenario.treasure ? { ...scenario.treasure, found: false } : null,
     // `tiles` maps each blazing tile to how many ticks it has left and who lit it;
     // `caught` lists the enemies the fire has reached.
     fire: scenario.fire ? { wind: null, tiles: {}, caught: [], lit: false } : null,
+    // A sorcerer's altars, in the order the scenario lists them.
+    altars: scenario.sorcery ? scenario.sorcery.altars.map(spot => ({ x: spot.x, y: spot.y, broken: false })) : null,
     nextUid: 1,
   };
   for (const deploy of scenario.deploy) {
@@ -98,7 +100,9 @@ function addUnit(state, entry) {
     uid: `u${state.nextUid++}`, id: entry.id, tag: entry.tag || entry.id, side: entry.side,
     cls: template.cls, move: cls.move, trait: template.trait || null, heroStage,
     name: template.name, title: template.title || cls.name, lv, exp: entry.exp || 0,
-    stats, hp: stats.maxHp, sp: stats.maxSp, x: spot.x, y: spot.y,
+    // `wounded` starts a unit with that share of its troops (a routed general).
+    stats, hp: entry.wounded ? Math.max(1, Math.round(stats.maxHp * entry.wounded)) : stats.maxHp, sp: stats.maxSp, x: spot.x, y: spot.y,
+    ...(entry.ward ? { ward: true } : {}), ...(entry.bound != null ? { bound: entry.bound } : {}),
     moved: false, acted: false, moveDist: 0, from: null,
     ai: entry.side === 'enemy' ? { type: 'charge', ...(entry.ai || {}), post: { x: spot.x, y: spot.y } } : null,
     buffs: [], equip: entry.equip || null, weapon: entry.weapon || null, general: Boolean(template.general), boss: Boolean(template.boss), out: false,
@@ -131,6 +135,7 @@ function matches(state, when, trigger) {
   if (when.evacuated) return when.evacuated === true ? Boolean(trigger.evacuated) : trigger.evacuated === when.evacuated;
   if (when.flag) return trigger.flag === when.flag;
   if (when.ignited) return Boolean(trigger.ignited);
+  if (when.broken != null) return trigger.broken === when.broken;
   return false;
 }
 
@@ -204,7 +209,8 @@ function setOutcome(state, outcome, reason = '') {
 function checkOutcome(state) {
   if (state.outcome) return;
   const scenario = scenarioOf(state);
-  const lost = (scenario.lose || []).map(id => findUnit(state, id)).find(unit => unit?.out);
+  // A guest led to safety (unit.safe) has left the field without falling.
+  const lost = (scenario.lose || []).map(id => findUnit(state, id)).find(unit => unit?.out && !unit.safe);
   if (lost) return setOutcome(state, 'defeat', `${displayName(lost)}撤退了`);
   const { win } = scenario;
   if (win.defeat) {
@@ -361,6 +367,57 @@ function fireTick(state) {
   }
 }
 
+// ─── Sorcery ───────────────────────────────────────────────────────────────
+
+export const standingAltars = state => (state.altars || []).filter(altar => !altar.broken);
+
+// One of ours ending a move on an altar splashes it with blood: it breaks,
+// and the paper soldiers it conjured fall back into paper.
+function breakAltar(state, unit) {
+  const index = (state.altars || []).findIndex(altar => !altar.broken && altar.x === unit.x && altar.y === unit.y);
+  if (index < 0) return;
+  const altar = state.altars[index];
+  altar.broken = true;
+  state.map.tiles[altar.y][altar.x] = 'brokenaltar';
+  const paper = living(state).filter(other => other.bound === index);
+  for (const other of paper) { other.out = true; other.vanished = true; }
+  const left = standingAltars(state).length;
+  state.fx.push({ type: 'altar', uid: unit.uid, x: altar.x, y: altar.y, uids: paper.map(other => other.uid), left });
+  giveExp(state, unit, 20);
+  if (!left) state.stats.altarsDown = state.turn;
+  runEvents(state, { broken: state.altars.length - left });
+}
+
+// Where a paper soldier rises: an open tile beside its altar, on the side
+// facing our troops.
+function conjureSpot(state, altar) {
+  const players = living(state).filter(unit => unit.side === 'player');
+  const near = tile => Math.min(99, ...players.map(unit => manhattan(unit, tile)));
+  for (let radius = 1; radius <= 3; radius++) {
+    const open = tilesWithin(state.map, altar.x, altar.y, radius, radius)
+      .filter(tile => terrainAt(state.map, tile.x, tile.y).cost.foot != null && !unitAt(state, tile.x, tile.y));
+    if (open.length) return open.sort((a, b) => near(a) - near(b) || a.y - b.y || a.x - b.x)[0];
+  }
+  return null;
+}
+
+// At the start of each enemy phase every standing altar conjures a paper
+// soldier, while fewer than `cap` are on the field. They move from the next phase.
+function conjure(state) {
+  const sorcery = scenarioOf(state).sorcery;
+  if (!sorcery || !state.altars) return;
+  const uids = [];
+  state.altars.forEach((altar, index) => {
+    if (altar.broken || living(state).filter(unit => unit.bound != null).length >= sorcery.cap) return;
+    const spot = conjureSpot(state, altar);
+    if (!spot) return;
+    const unit = addUnit(state, { id: sorcery.summon, side: 'enemy', x: spot.x, y: spot.y, lv: sorcery.lv, bound: index, ai: { type: 'charge' } });
+    unit.acted = true;
+    uids.push(unit.uid);
+  });
+  if (uids.length) state.fx.push({ type: 'spawn', uids, conjured: true });
+}
+
 function finishAction(state, unit) {
   unit.acted = true;
   unit.moved = true;
@@ -377,6 +434,7 @@ function finishAction(state, unit) {
     } else state.items[item] = (state.items[item] || 0) + 1;
     state.fx.push({ type: 'treasure', uid: unit.uid, item, equipped });
   }
+  if (unit.side === 'player') breakAltar(state, unit);
   if (unit.side === 'player') runEvents(state, { acted: true });
   checkOutcome(state);
 }
@@ -520,7 +578,10 @@ export function recruitUnit(input, uid, targetUid) {
   return state;
 }
 
-export const canEvacuate = (state, unit) => Boolean(unit && CLASSES[unit.cls].trait === 'evacuate'
+// Villagers, and any guest the scenario asks us to escort, leave at an exit.
+export const escorted = (state, unit) => Boolean(unit && (CLASSES[unit.cls].trait === 'evacuate'
+  || (unit.side === 'player' && scenarioOf(state).escort?.includes(unit.id))));
+export const canEvacuate = (state, unit) => Boolean(escorted(state, unit)
   && (scenarioOf(state).exits || []).some(exit => exit.x === unit.x && exit.y === unit.y));
 
 export function evacuateUnit(input, uid) {
@@ -605,7 +666,7 @@ function phaseHeals(state, side) {
       const source = extra ? unit.equip : terrain.heal ? terrainKey(state.map, unit.x, unit.y) : 'benevolence';
       state.fx.push({ type: 'heal', uid: unit.uid, amount, source });
     }
-    if (side === 'player' && unit.stats.maxSp) unit.sp = Math.min(unit.stats.maxSp, unit.sp + 2);
+    if (side === 'player' && unit.stats.maxSp) unit.sp = Math.min(unit.stats.maxSp, unit.sp + 2 + (EQUIPS[unit.equip]?.spRegen || 0));
   }
 }
 
@@ -621,6 +682,7 @@ export function endPlayerPhase(input) {
   tickBuffs(state, 'enemy');
   fireTick(state);
   if (state.outcome) return state;
+  conjure(state);
   runEvents(state, { turn: state.turn, phase: 'enemy' });
   state.queue = enemyOrder(state);
   return state;

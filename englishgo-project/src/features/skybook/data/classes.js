@@ -23,13 +23,16 @@ export const TERRAIN = {
   grass: { name: '草叢', en: 'Tall Grass', cost: { foot: 1, horse: 2 }, def: 0.1, fire: 1.3, burn: true },
   blaze: { name: '烈焰', en: 'Blaze', cost: { foot: null, horse: null }, def: 0, fire: 1 },
   ashes: { name: '焦土', en: 'Ashes', cost: { foot: 1, horse: 1 }, def: 0, fire: 0.5 },
+  // A sorcerer's altar (scenario.sorcery): one of ours ending a move on it splashes it with blood and breaks it.
+  altar: { name: '法壇', en: 'Altar', cost: { foot: 1, horse: 2 }, def: 0.1, fire: 1 },
+  brokenaltar: { name: '破壇', en: 'Broken Altar', cost: { foot: 1, horse: 1 }, def: 0.05, fire: 1 },
 };
 
 // One character per tile in a scenario's map rows.
 export const MAP_KEYS = {
   '.': 'plain', '=': 'road', f: 'forest', h: 'hill', m: 'mountain', '~': 'river', _: 'ford',
   b: 'bridge', v: 'village', r: 'ruins', c: 'camp', T: 'bigtree', W: 'wall', G: 'gate',
-  g: 'grass', '*': 'blaze', a: 'ashes',
+  g: 'grass', '*': 'blaze', a: 'ashes', A: 'altar', x: 'brokenaltar',
 };
 
 // `kind` drives the advantage triangle: horse beats foot, foot beats bow,
@@ -97,4 +100,6 @@ export const TRAITS = {
   benevolence: { name: '仁德', en: 'Benevolence', text: '我方回合開始時，相鄰友軍恢復 10% 兵力。' },
   slayer: { name: '斬將', en: 'General Slayer', text: '對敵將傷害 +30%，暴擊率提高。' },
   roar: { name: '燕人怒吼', en: 'Roar', text: '兵力低於一半時，攻擊 +25%。' },
+  tyrant: { name: '西涼霸氣', en: 'Overlord', text: '驕橫的邊關猛將。受傷時仍然出手兇狠，兵力低於一半時攻擊 +15%。' },
+  paper: { name: '紙人', en: 'Paper Soldier', text: '張寶用妖術變出來的紙人。召喚它的法壇一被破壞，就會變回一張紙落在地上。' },
 };

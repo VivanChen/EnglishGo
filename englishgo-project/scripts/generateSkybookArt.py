@@ -86,6 +86,18 @@ ZHANGLIANG = ('Zhang Liang, a gaunt intense Yellow Turban Taoist warlord with a 
               'armor, burning zealous eyes')
 BOCAI = ('Bo Cai, a stocky battle-hardened Yellow Turban rebel commander with a yellow headband, a broad flat nose, a '
          'thick black beard, brown leather and iron armor with yellow cloth, a scowl')
+DONGZHUO = ('Dong Zhuo, a big heavy-set arrogant Han frontier general in his forties from the far northwest, a broad '
+            'fleshy face, small sharp eyes, a thick curly black beard, a black official cap with a gold ornament, '
+            'heavy black and gold scale armor with a dark fur collar, a haughty sneer')
+ZHANGJIAO = ('Zhang Jiao, the gaunt elderly founder of the Yellow Turban Taoist sect in his sixties, long white-streaked '
+             'hair and a long thin white beard, deep-set calm glowing eyes, a tall golden-yellow Taoist crown, flowing '
+             'yellow and white robes embroidered with red talismans and a yin-yang sign, a mysterious sad smile')
+ZHANGBAO = ('Zhang Bao, a wiry sinister Yellow Turban sorcerer of about forty, wild black hair under a yellow cloth '
+            'crown, a forked black beard, dark purple and yellow robes with black talisman patterns, a menacing smile')
+ZHUJUN = ('Zhu Jun, a stern blunt Han imperial general in his late forties with a long face, a neat black beard '
+          'touched with grey, a black helmet with a red tassel, dark iron and red lamellar armor, a no-nonsense look')
+GAOSHENG = ('Gao Sheng, a brash young Yellow Turban rebel officer with a yellow headband, a black topknot, a thin '
+            'moustache, yellow and dark leather armor, a cocky grin')
 
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
@@ -114,6 +126,11 @@ PORTRAITS = [
     ('portraits', 'caocao', CAOCAO + '.'),
     ('portraits', 'zhangliang', ZHANGLIANG + '.'),
     ('portraits', 'bocai', BOCAI + '.'),
+    ('portraits', 'dongzhuo', DONGZHUO + '.'),
+    ('portraits', 'zhangjiao', ZHANGJIAO + '.'),
+    ('portraits', 'zhangbao', ZHANGBAO + '.'),
+    ('portraits', 'zhujun', ZHUJUN + '.'),
+    ('portraits', 'gaosheng', GAOSHENG + '.'),
 ]
 
 SPRITES = [
@@ -156,6 +173,17 @@ SPRITES = [
     ('units', 'caocao', CAOCAO + ', riding a dark bay warhorse and holding a straight long sword.'),
     ('units', 'zhangliang', ZHANGLIANG + ', on foot, holding a peach-wood sword and a glowing paper talisman.'),
     ('units', 'bocai', BOCAI + ', riding a brown warhorse and holding a long spear.'),
+    ('units', 'dongzhuo', DONGZHUO + ', riding a huge black warhorse and holding a heavy broad saber, a torn cape.'),
+    ('units', 'zhangjiao', ZHANGJIAO + ', on foot, leaning on a tall staff with jingling rings and holding an old '
+                                       'glowing book.'),
+    ('units', 'zhangbao', ZHANGBAO + ', on foot, holding a black sword high while yellow paper talismans swirl '
+                                     'around him.'),
+    ('units', 'gaosheng', GAOSHENG + ', riding a grey warhorse and holding a long curved saber.'),
+    ('units', 'liang_rider', 'A frontier cavalryman of the far northwest in dark brown leather and iron scale armor '
+                             'with a fur hat, riding a stocky shaggy steppe horse and holding a lance.'),
+    ('units', 'paper_soldier', 'A spooky but cute magic soldier cut and folded from yellow paper and straw, a flat '
+                               'paper body with red ink talisman markings, a blank paper face with two painted dot '
+                               'eyes, holding a paper sword, its paper edges fluttering.'),
 ]
 
 DECOR = [
@@ -176,6 +204,10 @@ DECOR = [
                        'is tall.'),
     ('decor', 'blaze', 'Bright orange and yellow flames roaring up from a patch of burning dry grass, with a few sparks '
                        'and a wisp of dark smoke, no logs.'),
+    ('decor', 'altar', 'A small square stone Taoist sorcery altar with a bronze incense burner pouring out swirling dark '
+                       'purple smoke, three short poles with yellow paper talismans fluttering, a yellow cloth on top.'),
+    ('decor', 'brokenaltar', 'A toppled broken small square stone Taoist altar, a knocked-over bronze incense burner, '
+                             'snapped poles and torn yellow paper talismans scattered on the ground, no smoke.'),
 ]
 
 SCENES = [
@@ -206,6 +238,14 @@ SCENES = [
     ('scenes', 'yingchuan', 'A vast plain of tall dry golden grass at night under a bright moon: countless yellow rebel '
                             'tents and banners camped deep in the grass, a strong wind bending the grass, a few '
                             'campfires glowing, a distant walled town on the horizon, no close-up people.'),
+    ('scenes', 'guangzong', 'A wide yellow-earth plain outside a walled Han-dynasty city in hazy afternoon light: a '
+                            'broken imperial army camp with fallen red banners in the middle distance, a dusty road '
+                            'and a small river with a wooden bridge, countless yellow rebel banners pouring out of the '
+                            'far city gate under clouds of dust, no close-up people.'),
+    ('scenes', 'quyang', 'A rocky valley in ancient China under a sky of swirling black clouds and purple lightning: a '
+                         'Taoist altar with yellow banners on a hilltop, dark wind blowing sand and paper talismans '
+                         'through the air, an eerie mood, a small imperial camp with red banners in the foreground, '
+                         'no close-up people.'),
 ]
 
 

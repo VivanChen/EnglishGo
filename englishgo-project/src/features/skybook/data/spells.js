@@ -34,6 +34,14 @@ export const EQUIPS = {
     name: '火浣布', en: 'Fireproof Cloth', text: '傳說中要用火來洗的布，火燒不壞。防禦 +2，站在火裡也不會被燒傷。',
     source: '在潁川東邊的古廟結束行動', def: 2, fireproof: true,
   },
+  luzhiNotes: {
+    name: '盧公手札', en: "Lu Zhi's Notes", text: '盧植在軍中親筆寫下的用兵心得。策略力 +2，我方回合開始時多恢復 2 點天書值。',
+    source: '在廣宗城東北的官軍舊營結束行動', int: 2, spRegen: 2,
+  },
+  peachCharm: {
+    name: '桃木護符', en: 'Peachwood Charm', text: '用老桃樹的木頭刻成，專破邪術。防禦 +2，受到符咒妖術的傷害減半。',
+    source: '在曲陽西邊的老桃樹下結束行動', def: 2, charmWard: 0.5,
+  },
 };
 
 export const learnedSpells = lv => Object.entries(SPELLS).filter(([, spell]) => spell.learn <= lv).map(([id]) => id);

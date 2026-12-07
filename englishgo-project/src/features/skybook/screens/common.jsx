@@ -39,7 +39,7 @@ export function speakerOf(who, profile) {
   const unit = UNITS[who];
   if (unit) {
     // Rebels, and Cao Cao, who is no sworn friend, speak from the right.
-    const enemy = /^(yt_|refugee|leihu|dengmao|cheng|guanhai|bocai|zhangliang|caocao)/.test(who);
+    const enemy = /^(yt_|refugee|leihu|dengmao|cheng|guanhai|bocai|zhangliang|caocao|dongzhuo|zhangjiao|zhangbao|gaosheng|paper_)/.test(who);
     return { name: fill(unit.name, profile), portrait: unit.portrait, side: enemy ? 'right' : 'left' };
   }
   const speaker = SPEAKERS[who] || SPEAKERS.narrator;
@@ -53,7 +53,7 @@ export const unitName = (unit, profile) => (unit.id === 'hero' ? profile.name : 
 // villagers and refugees carry none.
 export function bannerOf(unit, profile) {
   const template = UNITS[unit.id];
-  if (!template || template.generic || template.cls === 'civilian' || /^(yt_|refugee)/.test(unit.id)) return null;
+  if (!template || template.generic || template.cls === 'civilian' || /^(yt_|refugee|paper_)/.test(unit.id)) return null;
   return unit.id === 'hero' ? (profile?.name || DEFAULT_PROFILE.name)[0] : template.name[0];
 }
 export function spriteOf(unit, profile) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAXING, QINGZHOU, YINGCHUAN, ZHUO } from '../data/scenarios.js';
+import { DAXING, GUANGZONG, QINGZHOU, QUYANG, YINGCHUAN, ZHUO } from '../data/scenarios.js';
 import { CAMPAIGN } from '../data/story.js';
 import { TERRAIN } from '../data/classes.js';
 import { UNITS } from '../data/units.js';
@@ -7,11 +7,11 @@ import { career, heroStageAt, personalAbilities } from '../data/progression.js';
 import { WEAPONS, weaponsAt, weaponsForBattle } from '../data/weapons.js';
 import { assignTreasure, ownedTreasures } from './treasures.js';
 import {
-  attackUnit, battleRank, cancelMove, castSpell, createBattle, drillGains, endPlayerPhase, enemyStep, evacuateUnit,
-  findUnit, moveRange, moveUnit, recruitTargets, recruitUnit, registerScenario, resolveDuel, rosterAfter, waitUnit,
+  attackUnit, battleRank, canEvacuate, cancelMove, castSpell, createBattle, drillGains, endPlayerPhase, enemyStep, evacuateUnit,
+  findUnit, moveRange, moveUnit, recruitTargets, recruitUnit, registerScenario, resolveDuel, rosterAfter, standingAltars, waitUnit,
 } from './battle.js';
 import {
-  LEVEL_EXP, MAX_LEVEL, addExp, advantage, baseStats, battleStats, canCounter, effective, growthRates, inRange, previewAttack,
+  LEVEL_EXP, MAX_LEVEL, addExp, advantage, baseStats, battleStats, canCounter, effective, growthRates, inRange, previewAttack, warded,
 } from './combat.js';
 import { enemyMoveRange, planTurn, threatMap } from './ai.js';
 import { key, parseMap, reachable } from './grid.js';
@@ -516,24 +516,28 @@ describe('qingzhou', () => {
     expect(state.units.filter(unit => unit.id === 'zhangfei')).toHaveLength(1);
   });
 
-  it('follows Daxing with the Qingzhou story, briefing and battle, then goes on to Yingchuan', () => {
+  it('follows Daxing with Qingzhou, then Yingchuan, Guangzong and Quyang to the end of Chapter 2', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
     expect(ids.slice(ids.indexOf('story:aftermath'))).toEqual([
       'story:aftermath', 'story:plea', 'briefing:qingzhou', 'battle:qingzhou', 'story:relief',
-      'story:guangzong', 'briefing:yingchuan', 'battle:yingchuan', 'story:afterfire', 'end:chapter2',
+      'story:guangzong', 'briefing:yingchuan', 'battle:yingchuan', 'story:afterfire',
+      'story:pursuit', 'briefing:guangzong', 'battle:guangzong', 'story:snub',
+      'briefing:quyang', 'battle:quyang', 'story:yangcheng', 'end:chapter2',
     ]);
     expect(weaponsForBattle('qingzhou')).toHaveLength(3);
     expect(heroStageAt(ids.indexOf('battle:qingzhou'))).toBe(2);
   });
 
   it('keeps every scenario’s units and marked tiles valid', () => {
-    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN]) {
+    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG]) {
       const map = parseMap(scenario.map);
       const spawns = scenario.events.flatMap(event => event.do.flatMap(step => step.spawn || []));
       for (const entry of [...scenario.deploy, ...scenario.enemies, ...(scenario.reserve || []), ...spawns]) expect(UNITS[entry.id], entry.id).toBeTruthy();
       const marks = [...(scenario.signals || []), ...(scenario.exits || []), ...(scenario.ambush || []), ...(scenario.treasure ? [scenario.treasure] : [])];
       for (const spot of marks) expect(TERRAIN[map.tiles[spot.y][spot.x]].cost.foot, `${scenario.id} ${spot.x},${spot.y}`).not.toBeNull();
       for (const question of scenario.report?.questions || []) expect(question.answer).toBeLessThan(question.options.length);
+      for (const altar of scenario.sorcery?.altars || []) expect(map.tiles[altar.y][altar.x], `${scenario.id} altar`).toBe('altar');
+      for (const id of scenario.escort || []) expect(scenario.deploy.some(entry => entry.id === id), id).toBe(true);
     }
   });
 });
@@ -621,6 +625,92 @@ describe('yingchuan', () => {
   });
 });
 
+describe('chapter 2', () => {
+  // Two altars, Zhang Bao out of reach, and our three units in between.
+  const altarField = (sorcery = {}) => tiny({
+    id: 'altars', map: ['A......', '.......', '......A'],
+    sorcery: { altars: [{ x: 0, y: 0 }, { x: 6, y: 2 }], summon: 'paper_soldier', lv: 3, cap: 3, ...sorcery },
+    deploy: [{ id: 'liubei', x: 3, y: 2 }, { id: 'hero', x: 4, y: 2 }, { id: 'guanyu', x: 3, y: 1 }],
+    enemies: [{ id: 'zhangbao', x: 0, y: 2, ward: true, ai: { type: 'guard', leash: 0, radius: 1 } }],
+    win: { defeat: 'zhangbao' },
+  });
+  const toPlayer = state => { while (state.phase === 'enemy' && !state.outcome) state = enemyStep(state); return state; };
+  const paper = state => state.units.filter(unit => unit.bound != null && !unit.out);
+  const place = (state, id, x, y) => { const unit = state.units.find(other => other.id === id); unit.x = x; unit.y = y; return unit; };
+
+  it('lets Dong Zhuo and his riders leave from the camp, and leaving is not a defeat', () => {
+    let state = createBattle(GUANGZONG);
+    const dong = findUnit(state, 'dongzhuo');
+    expect(dong.side).toBe('player');
+    expect(dong.hp).toBeLessThan(dong.stats.maxHp);
+    expect(canEvacuate(state, place(state, 'guanyu', 5, 11))).toBe(false);
+    expect(canEvacuate(state, place(state, 'dongzhuo', 6, 11))).toBe(true);
+    state = evacuateUnit(state, dong.uid);
+    expect(findUnit(state, 'dongzhuo')).toMatchObject({ out: true, safe: true });
+    expect(state.stats.evacuated).toContain('dongzhuo');
+    expect(state.fired).toContain('safe');
+    expect(state.outcome).toBeFalsy();
+  });
+
+  it('sends the hunters after their prey before anyone else', () => {
+    const field = prey => createBattle(tiny({
+      map: ['.......'], deploy: [{ id: 'liubei', x: 0, y: 0 }, { id: 'dongzhuo', x: 6, y: 0 }],
+      enemies: [{ id: 'yt_rider', x: 3, y: 0, lv: 8, ai: { type: 'charge', prey } }],
+    }));
+    const hunt = field('dongzhuo');
+    expect(planTurn(hunt, findUnit(hunt, 'yt_rider')).act.target).toBe(findUnit(hunt, 'dongzhuo').uid);
+    const plain = field(undefined);
+    expect(planTurn(plain, findUnit(plain, 'yt_rider')).act.target).toBe(findUnit(plain, 'liubei').uid);
+  });
+
+  it('conjures a paper soldier at each standing altar every enemy phase, up to the cap', () => {
+    let state = endPlayerPhase(createBattle(altarField()));
+    expect(paper(state).map(unit => unit.bound).sort()).toEqual([0, 1]);
+    expect(paper(state).every(unit => unit.acted)).toBe(true);
+    expect(state.fx.some(fx => fx.type === 'spawn' && fx.conjured)).toBe(true);
+    state = endPlayerPhase(toPlayer(state));
+    expect(paper(state)).toHaveLength(3);
+  });
+
+  it('breaks an altar under whoever ends a move there, turning its paper soldiers back to paper', () => {
+    let state = toPlayer(endPlayerPhase(createBattle(altarField())));
+    const shielded = previewAttack(state, findUnit(state, 'guanyu'), findUnit(state, 'zhangbao')).max;
+    expect(warded(state, findUnit(state, 'zhangbao'))).toBe(true);
+
+    state = waitUnit(state, place(state, 'guanyu', 6, 2).uid);
+    expect(state.map.tiles[2][6]).toBe('brokenaltar');
+    expect(paper(state).map(unit => unit.bound)).toEqual([0]);
+    expect(state.fx.find(fx => fx.type === 'altar')).toMatchObject({ x: 6, y: 2, left: 1 });
+    expect(warded(state, findUnit(state, 'zhangbao'))).toBe(true);
+    expect(state.stats.altarsDown).toBeNull();
+
+    state = waitUnit(state, place(state, 'hero', 0, 0).uid);
+    expect(standingAltars(state)).toHaveLength(0);
+    expect(paper(state)).toHaveLength(0);
+    expect(state.stats.altarsDown).toBe(state.turn);
+    expect(warded(state, findUnit(state, 'zhangbao'))).toBe(false);
+    expect(previewAttack(state, findUnit(state, 'guanyu'), findUnit(state, 'zhangbao')).max).toBeGreaterThan(shielded * 2);
+  });
+
+  it('gives Lu Zhi’s notes two more strategy points a turn and halves sorcery with the peachwood charm', () => {
+    const regen = equip => {
+      let state = createBattle(tiny());
+      const hero = state.units.find(unit => unit.id === 'hero');
+      hero.equip = equip;
+      hero.sp = 0;
+      state = toPlayer(endPlayerPhase(state));
+      return findUnit(state, 'hero').sp;
+    };
+    expect(regen('luzhiNotes') - regen(null)).toBe(2);
+
+    const state = createBattle(tiny({ enemies: [{ id: 'yt_taoist', x: 2, y: 0, lv: 8 }] }));
+    const taoist = findUnit(state, 'yt_taoist');
+    const bare = previewAttack(state, taoist, findUnit(state, 'liubei')).max;
+    state.units.find(unit => unit.id === 'liubei').equip = 'peachCharm';
+    expect(previewAttack(state, taoist, findUnit(state, 'liubei')).max).toBeLessThanOrEqual(Math.ceil(bare * 0.55));
+  });
+});
+
 // A greedy bot plays both battles. It has no undo, no foresight and walks
 // into kill zones, so its win rate is a floor for a real player. These
 // floors keep balance changes honest: the tutorial must stay winnable and
@@ -628,9 +718,9 @@ describe('yingchuan', () => {
 describe('balance', () => {
   const FLOOR = {
     zhuo: { easy: 5, normal: 4, hard: 0 }, daxing: { easy: 5, normal: 2, hard: 0 }, qingzhou: { easy: 4, normal: 2, hard: 0 },
-    yingchuan: { easy: 5, normal: 3, hard: 0 },
+    yingchuan: { easy: 5, normal: 3, hard: 0 }, guangzong: { easy: 5, normal: 4, hard: 0 }, quyang: { easy: 5, normal: 3, hard: 0 },
   };
-  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN]) {
+  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG]) {
     for (const difficulty of ['easy', 'normal', 'hard']) {
       it(`${scenario.id} on ${difficulty} ends cleanly`, () => {
         const runs = [100, 107, 114, 121, 128, 135].map(seed => autoPlay(scenario, { difficulty, seed }));

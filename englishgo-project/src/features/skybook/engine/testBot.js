@@ -1,12 +1,12 @@
 // A greedy stand-in player for tests and balance checks. It plays fair (same
 // actions as the screen) but knows no tactics beyond "hit what you can,
-// keep the leaders safe, walk villagers out, wait for the wind and keep out
-// of the fire's way".
+// keep the leaders safe, walk villagers and guests out, wait for the wind,
+// keep out of the fire's way and break any altar it can reach".
 import { CLASSES } from '../data/classes.js';
 import { SPELL_POWER } from '../data/spells.js';
 import {
-  attackUnit, canEvacuate, castSpell, createBattle, duelFor, endPlayerPhase, enemyStep, evacuateUnit, moveRange,
-  moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, useItem, waitUnit,
+  attackUnit, canEvacuate, castSpell, createBattle, duelFor, endPlayerPhase, enemyStep, escorted, evacuateUnit, moveRange,
+  moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, useItem, waitUnit,
 } from './battle.js';
 import { threatMap } from './ai.js';
 import { canCast, inRange, previewAttack } from './combat.js';
@@ -48,6 +48,7 @@ function bestStrike(state, unit) {
   const limit = careful(unit) ? 1 : unit.hp > unit.stats.maxHp * 0.6 ? 2 : 1;
   const danger = scorching(state);
   const arrows = firesArrows(state, scenarioOf(state), unit);
+  const altars = standingAltars(state);
   let best = null;
   for (const tile of reach) {
     if ((threat.get(key(tile.x, tile.y)) || 0) > limit || danger.has(key(tile.x, tile.y))) continue;
@@ -61,21 +62,47 @@ function bestStrike(state, unit) {
       const leaders = living(state).filter(other => other.side === 'player' && careful(other));
       const menace = leaders.some(leader => manhattan(leader, foe) <= 6) ? 15 : 0;
       const kindles = arrows && burnable(state.map, foe.x, foe.y) ? 15 : 0;
-      const score = (preview.min + preview.max) / 2 + (preview.sure ? 40 : 0) + (foe.boss ? 10 : 0) + menace + kindles - counter * 0.6;
+      // While altars stand, fight on the way to them rather than away from them.
+      const pull = altars.length && !careful(unit) ? Math.min(...altars.map(altar => manhattan(altar, tile))) * 4 : 0;
+      const score = (preview.min + preview.max) / 2 + (preview.sure ? 40 : 0) + (foe.boss ? 10 : 0) + menace + kindles - counter * 0.6 - pull;
       if (!best || score > best.score) best = { score, tile, foe };
     }
   }
   return best;
 }
 
+// The altar this unit can reach and stand on this turn without walking into
+// more than `limit` enemies' reach.
+function reachableAltar(state, unit) {
+  const open = standingAltars(state);
+  if (!open.length) return null;
+  // Leaders go only where at most one enemy can reach them.
+  const limit = careful(unit) ? (unit.hp > unit.stats.maxHp * 0.6 ? 1 : -1) : unit.hp > unit.stats.maxHp * 0.6 ? 3 : 1;
+  return [...moveRange(state, unit).values()].find(node => {
+    if (node.blocked) return false;
+    const index = state.altars.findIndex(altar => !altar.broken && altar.x === node.x && altar.y === node.y);
+    if (index < 0) return false;
+    // Breaking it sends its own paper soldiers back to paper, so they pose no threat there.
+    const threat = threatsNow({ ...state, units: state.units.filter(other => other.bound !== index) });
+    return (threat.get(key(node.x, node.y)) || 0) <= limit;
+  }) || null;
+}
+
 function act(state, unit, seed) {
   const cls = CLASSES[unit.cls];
   const scenario = scenarioOf(state);
-  if (cls.trait === 'evacuate') {
+  // Villagers and escorted guests head for the exits.
+  if (escorted(state, unit)) {
     if (canEvacuate(state, unit)) return evacuateUnit(state, unit.uid);
     const moved = stepToward(state, unit, scenario.exits || [], true);
     const now = byUid(moved, unit.uid);
-    return canEvacuate(moved, now) ? evacuateUnit(moved, unit.uid) : waitUnit(moved, unit.uid);
+    if (canEvacuate(moved, now)) return evacuateUnit(moved, unit.uid);
+    // A guest who can fight strikes whatever stands in the way, unless badly hurt.
+    if (cls.range[1] > 0 && unit.hp > unit.stats.maxHp * 0.45) {
+      const foe = living(moved).find(other => other.side === 'enemy' && inRange(moved, now, other));
+      if (foe) return attackUnit(moved, unit.uid, foe.uid);
+    }
+    return waitUnit(moved, unit.uid);
   }
   // A unit a pending signal waits for (Liu Bei and the gong at Qingzhou) heads there.
   const signals = (scenario.signals || []).filter(signal => signal.who === unit.id && !signal.until?.some(id => state.fired.includes(id)));
@@ -127,6 +154,10 @@ function act(state, unit, seed) {
     }
   }
 
+  // Splash blood on an altar whenever one is in reach.
+  const altar = reachableAltar(state, unit);
+  if (altar) return waitUnit(moveTo(state, unit, altar), unit.uid);
+
   const strike = bestStrike(state, unit);
   if (strike) return attackUnit(moveTo(state, unit, strike.tile), unit.uid, strike.foe.uid);
 
@@ -141,7 +172,9 @@ function act(state, unit, seed) {
   // Advance as a line: toward the nearest fighting enemy, but not alone
   // into a crowd (the threat map steers it around kill zones).
   const foes = living(state).filter(other => other.side === 'enemy' && CLASSES[other.cls].trait !== 'surrender');
-  return waitUnit(stepToward(state, unit, foes.length ? foes : living(state).filter(other => other.side === 'enemy'), unit.hp < unit.stats.maxHp * 0.8), unit.uid);
+  // While altars stand, they are the goal.
+  const goals = standingAltars(state).length ? standingAltars(state) : foes.length ? foes : living(state).filter(other => other.side === 'enemy');
+  return waitUnit(stepToward(state, unit, goals, unit.hp < unit.stats.maxHp * 0.8), unit.uid);
 }
 
 // `extra` passes further createBattle options, such as a roster.
@@ -151,7 +184,9 @@ export function autoPlay(scenario, { difficulty = 'normal', seed = 1, maxSteps =
   while (!state.outcome && steps++ < maxSteps) {
     trace?.(state);
     if (state.phase === 'enemy') { state = enemyStep(state); continue; }
-    const unit = living(state).find(other => other.side === 'player' && !other.acted);
+    // Clear the way first, then walk the guests out.
+    const ready = living(state).filter(other => other.side === 'player' && !other.acted);
+    const unit = ready.find(other => !escorted(state, other)) || ready[0];
     if (!unit) { state = endPlayerPhase(state); continue; }
     const next = act(state, unit, seed);
     state = next === state ? waitUnit(state, unit.uid) : next;

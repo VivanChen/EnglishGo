@@ -1107,3 +1107,30 @@ html[data-eg-calm=true] .sb-tile.t-blaze, html[data-eg-calm=true] .sb-decor.d-bl
 .sb-card.is-terrain .is-warn { color: #ffb36b; font-weight: 800; }
 .sb-swatch.t-grass { background: #c3a95c; } .sb-swatch.t-blaze { background: #f2671d; } .sb-swatch.t-ashes { background: #4b443c; }
 @media (max-width: 720px) { .sb-hud-wind { padding: 2px 6px; font-size: 12px; } }
+
+/* ─── Sorcery (Quyang) ─────────────────────────────────────────────────── */
+.sb-tile.t-altar { background: radial-gradient(circle at 50% 55%, #6b4a7e, #3e2a4c 70%); }
+.sb-tile.t-brokenaltar { background: radial-gradient(circle at 46% 58%, #8a1f1f 0 18%, transparent 30%), radial-gradient(circle at 50% 50%, #6d6457, #4d463e 75%); }
+.sb-decor.d-altar { left: calc(var(--x) * var(--t) - var(--t) * .1); top: calc(var(--y) * var(--t) - var(--t) * .36); width: calc(var(--t) * 1.2); height: calc(var(--t) * 1.3); filter: drop-shadow(0 0 calc(var(--t) * .16) rgba(190, 110, 255, .85)); animation: sb-altar 1.6s ease-in-out infinite alternate; }
+.sb-decor.d-brokenaltar { top: calc(var(--y) * var(--t) - var(--t) * .2); height: calc(var(--t) * 1.12); }
+.sb-decor.d-altar.is-flip, .sb-decor.d-brokenaltar.is-flip { transform: none; }
+@keyframes sb-altar { to { filter: drop-shadow(0 0 calc(var(--t) * .3) rgba(210, 140, 255, 1)) brightness(1.12); } }
+.sb-mark.is-altar { box-shadow: inset 0 0 0 2px rgba(205, 150, 255, .85); background: radial-gradient(circle, rgba(170, 90, 255, .22), transparent 70%); animation: sb-glow-soft 1.4s ease-in-out infinite alternate; }
+.sb-mark.is-altar span { align-self: start; margin-top: 2px; padding: 0 4px; border-radius: 4px; background: #4b1f6e; color: #f1dcff; }
+.sb-burst.is-altar { background: radial-gradient(circle, #ffe0e0 0%, #e0242a 28%, #7a0a12 52%, transparent 70%); animation: sb-boom .9s ease-out forwards; }
+.sb-burst.is-altar::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 4px rgba(200, 140, 255, .9), 0 0 26px rgba(170, 90, 255, .8); animation: sb-ring .9s ease-out forwards; }
+.sb-burst.is-paper { background: radial-gradient(circle, rgba(255, 252, 236, .95) 0%, rgba(232, 222, 190, .55) 35%, transparent 68%); animation: sb-boom .8s ease-out forwards; }
+.sb-burst.is-paper::after { content: '✂ ✦ ✂'; position: absolute; inset: 0; display: grid; place-items: center; color: #f6eccc; font-size: calc(var(--t) * .28); animation: sb-rise .8s ease-out forwards; }
+.sb-banner.is-altar > div { background: linear-gradient(90deg, transparent, rgba(70, 20, 90, .93) 20%, rgba(70, 20, 90, .93) 80%, transparent); border-color: rgba(220, 170, 255, .75); }
+.sb-banner.is-altar small { color: #ffc9c9; }
+.sb-unit-buff.is-ward { padding: 0 2px; border-radius: 3px; background: #4b1f6e; color: #f1dcff; font-family: var(--sb-kai); font-weight: 900; text-shadow: none; box-shadow: 0 0 6px rgba(200, 140, 255, .9); }
+.sb-hud-wind.is-sorcery { color: #b9c4d6; }
+.sb-hud-wind.is-sorcery.is-on { color: #f1dcff; border-color: rgba(200, 140, 255, .7); }
+.sb-hud-wind.is-sorcery b { font: 900 15px var(--sb-kai); animation: none; }
+.sb-fc-fire.is-ward { color: #7b2fb0; }
+.sb-swatch.t-altar { background: #5a3a6e; } .sb-swatch.t-brokenaltar { background: #5d554b; }
+/* Gloom: while the altars stand, a violet murk hangs over the field. */
+.sb-board.is-gloom .sb-tile { filter: brightness(.78) saturate(.7) hue-rotate(-8deg); }
+.sb-board.is-gloom .sb-decor:not(.d-altar) { filter: brightness(.8) saturate(.7) drop-shadow(0 3px 2px rgba(0, 0, 0, .3)); }
+.sb-board.is-gloom::after { box-shadow: inset 0 0 calc(var(--t) * 1.6) rgba(48, 12, 70, .6); }
+html[data-eg-calm=true] .sb-decor.d-altar { animation: none; }

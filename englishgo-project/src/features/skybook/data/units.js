@@ -136,6 +136,38 @@ export const UNITS = {
     abilities: { strength: 72, leadership: 96, intelligence: 91 },
     sprite: 'caocao', portrait: 'caocao',
   },
+  // Guests at Guangzong: the routed general Liu Bei rescues, and what is left of his guard.
+  dongzhuo: {
+    name: '董卓', zi: '仲穎', title: '中郎將', cls: 'cavalry', trait: 'tyrant', lv: 12, hpBonus: 18,
+    abilities: { strength: 86, leadership: 70, intelligence: 60 },
+    sprite: 'dongzhuo', portrait: 'dongzhuo',
+  },
+  liang_rider: {
+    name: '西涼騎兵', title: '騎兵', generic: true, cls: 'cavalry', lv: 8,
+    abilities: { strength: 60, leadership: 46, intelligence: 32 },
+    sprite: 'liang_rider', portrait: 'han_soldier',
+  },
+  zhangjiao: {
+    name: '張角', title: '天公將軍', cls: 'taoist', trait: 'talisman', lv: 13, general: true, boss: true, hpBonus: 32,
+    abilities: { strength: 46, leadership: 88, intelligence: 92 },
+    sprite: 'zhangjiao', portrait: 'zhangjiao',
+  },
+  zhangbao: {
+    name: '張寶', title: '地公將軍', cls: 'taoist', trait: 'talisman', lv: 13, general: true, boss: true, hpBonus: 30,
+    abilities: { strength: 58, leadership: 70, intelligence: 92 },
+    sprite: 'zhangbao', portrait: 'zhangbao',
+  },
+  gaosheng: {
+    name: '高昇', title: '黃巾部將', cls: 'cavalry', lv: 12, general: true, hpBonus: 12,
+    abilities: { strength: 78, leadership: 50, intelligence: 30 },
+    sprite: 'gaosheng', portrait: 'gaosheng',
+  },
+  // Conjured at Zhang Bao's altars; they fall back into paper when their altar breaks.
+  paper_soldier: {
+    name: '紙人兵', title: '妖術', cls: 'infantry', trait: 'paper', hpBonus: -34,
+    abilities: { strength: 46, leadership: 20, intelligence: 10 },
+    sprite: 'paper_soldier', portrait: 'taoist',
+  },
 };
 
 // Speakers in story scenes who never appear as units.
@@ -149,5 +181,6 @@ export const SPEAKERS = {
   messenger: { name: '信使', portrait: 'han_soldier' },
   luzhi: { name: '盧植', portrait: 'luzhi' },
   huangfusong: { name: '皇甫嵩', portrait: 'huangfusong' },
+  zhujun: { name: '朱儁', portrait: 'zhujun' },
   trio: { name: '劉備・關羽・張飛', portrait: 'liubei' },
 };

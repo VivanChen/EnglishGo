@@ -13,6 +13,10 @@ export const WORD_EXP = 1.5;
 export const PANIC = 0.2;
 export const MAX_LEVEL = 20;
 const K = 28; // defence softening: damage × K / (K + defence)
+// While any of a sorcerer's altars stands, the sorcerer (unit.ward) takes only
+// this share of the harm done to him.
+export const WARD = 0.35;
+export const warded = (state, unit) => Boolean(unit?.ward && state.altars?.some(altar => !altar.broken));
 
 // Enemy stats by difficulty.
 export const DIFFICULTY = {
@@ -94,6 +98,7 @@ export function effective(state, unit) {
     if (buff.type === 'panic') { atkScale -= PANIC; defScale -= PANIC; }
   }
   if (unit.trait === 'roar' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.25;
+  if (unit.trait === 'tyrant' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.15;
   atk *= atkScale;
   def *= defScale;
   if (cls.trait === 'formation') {
@@ -139,6 +144,7 @@ function rawDamage(state, attacker, defender, { counter = false, scale = 1 } = {
   let damage;
   if (cls.magic && !counter && attacker.charms > 0) {
     damage = (a.int * 1.1 + 4) * K / (K + d.int) * (1 - d.terrain.def / 2);
+    damage *= 1 - (EQUIPS[defender.equip]?.charmWard || 0);
   } else {
     let power = a.atk * advantage(attacker, defender);
     if (attacker.trait === 'slayer' && defender.general) power *= 1.3;
@@ -146,6 +152,7 @@ function rawDamage(state, attacker, defender, { counter = false, scale = 1 } = {
     damage = power * K / (K + d.def) * (1 - d.terrain.def);
   }
   if (counter) damage *= 0.7;
+  if (warded(state, defender)) damage *= WARD;
   return Math.max(1, damage * scale);
 }
 
@@ -191,7 +198,7 @@ export function spellAmount(state, caster, spellId, target, power = 1) {
   if (spellId === 'fire') {
     const t = effective(state, target);
     const base = (c.int * 1.2 + 6) * K / (K + t.int) * t.terrain.fire * (1 - t.terrain.def / 2);
-    return Math.max(1, Math.round(base * power));
+    return Math.max(1, Math.round(base * power * (warded(state, target) ? WARD : 1)));
   }
   if (spellId === 'heal') return Math.max(1, Math.round((c.int * 1.4 + 12) * power));
   if (spellId === 'rally') return power >= 1.4 ? 0.3 : power >= 1 ? 0.2 : 0.1;
