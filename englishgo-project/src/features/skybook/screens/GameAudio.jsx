@@ -32,12 +32,20 @@ export function useQuietMode() {
   return quiet;
 }
 
+// Each track's own volume, set so both sit well under the sound effects and
+// narration. The battle march is mastered louder than the camp piece, and its
+// drums want a shorter overlap at the loop point.
+const TRACKS = {
+  lanterns: { level: 0.09, crossfade: 4 },
+  march: { level: 0.075, crossfade: 2.5 },
+};
+
 export function useScore(track, enabled) {
   const score = useRef(null);
   const ducked = useRef(false);
   useEffect(() => {
     if (!enabled || !track) return undefined;
-    const current = new Score(`/audio/skybook/${track}.mp3`);
+    const current = new Score(`/audio/skybook/${track}.mp3`, TRACKS[track]);
     score.current = current;
     if (ducked.current) current.duck(true);
     current.start();

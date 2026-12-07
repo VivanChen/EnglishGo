@@ -2,9 +2,8 @@
 // rather than jumping back to the start each pass fades into a fresh copy of
 // itself. Volume runs through Web Audio where it can: iOS ignores the volume
 // of a plain <audio> element, so the score would otherwise play at full blast.
-const LEVEL = 0.2;
-const DUCKED = 0.07;
-const CROSSFADE = 5;
+// How far the score dips under a spoken line.
+const DUCK = 0.35;
 
 let shared = null;
 function context() {
@@ -34,11 +33,29 @@ function ramp(target, value, seconds) {
   }, 50);
 }
 
+// Crossfades one deck in or out along an equal-power curve, so the loop
+// point does not sag in loudness halfway through.
+function swell(target, rising, seconds) {
+  if (!target.gain) { ramp(target, rising ? 1 : 0, seconds); return; }
+  const curve = new Float32Array(32);
+  for (let i = 0; i < curve.length; i++) {
+    const x = i / (curve.length - 1) * Math.PI / 2;
+    curve[i] = rising ? Math.sin(x) : Math.cos(x);
+  }
+  const { currentTime } = target.context;
+  target.gain.cancelScheduledValues(currentTime);
+  target.gain.setValueCurveAtTime(curve, currentTime, Math.max(0.05, seconds));
+}
+
 export class Score {
-  constructor(src) {
+  // `level` is the track's own volume; `crossfade` how many seconds each
+  // pass overlaps the next.
+  constructor(src, { level = 0.1, crossfade = 4 } = {}) {
     this.src = src;
     this.ac = context();
-    this.level = LEVEL;
+    this.base = level;
+    this.level = level;
+    this.overlap = crossfade;
     this.stopped = false;
     if (this.ac) {
       this.master = this.ac.createGain();
@@ -86,8 +103,8 @@ export class Score {
     if (!Number.isFinite(left)) return;
     const next = this.decks[1 - this.current];
     // Have the other deck buffered well before it is needed.
-    if (left < CROSSFADE + 10 && !next.el.getAttribute('src')) { next.el.src = this.src; next.el.preload = 'auto'; }
-    if (left <= CROSSFADE) this.crossfade(left);
+    if (left < this.overlap + 10 && !next.el.getAttribute('src')) { next.el.src = this.src; next.el.preload = 'auto'; }
+    if (left <= this.overlap) this.crossfade(left);
   }
 
   crossfade(seconds) {
@@ -98,8 +115,8 @@ export class Score {
     const next = this.decks[this.current];
     if (!next.el.getAttribute('src')) next.el.src = this.src;
     next.el.currentTime = 0;
-    ramp(next.gain || next, 1, seconds);
-    ramp(old.gain || old, 0, seconds);
+    swell(next.gain || next, true, seconds);
+    swell(old.gain || old, false, seconds);
     this.play(next.el);
     setTimeout(() => {
       old.el.pause();
@@ -125,7 +142,7 @@ export class Score {
   }
 
   duck(active) {
-    this.level = active ? DUCKED : LEVEL;
+    this.level = active ? this.base * DUCK : this.base;
     ramp(this.master, this.level, active ? 0.25 : 0.8);
   }
 
