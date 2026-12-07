@@ -8,7 +8,7 @@ import { WEAPONS, weaponsAt, weaponsForBattle } from '../data/weapons.js';
 import { assignTreasure, ownedTreasures } from './treasures.js';
 import {
   attackUnit, battleRank, canEvacuate, cancelMove, castSpell, createBattle, drillGains, endPlayerPhase, enemyStep, evacuateUnit,
-  findUnit, moveRange, moveUnit, recruitTargets, recruitUnit, registerScenario, resolveDuel, rosterAfter, standingAltars, waitUnit,
+  findUnit, moveRange, moveUnit, recruitTargets, recruitUnit, registerScenario, resolveDuel, rosterAfter, standingAltars, strikeSpot, waitUnit,
 } from './battle.js';
 import {
   LEVEL_EXP, MAX_LEVEL, addExp, advantage, baseStats, battleStats, canCounter, effective, growthRates, inRange, previewAttack, warded,
@@ -460,6 +460,39 @@ describe('battle', () => {
     // The counter still comes, after both blows.
     const counter = next.fx.findIndex(fx => fx.type === 'hit' && fx.counter);
     expect(counter).toBeGreaterThan(next.fx.indexOf(blows[1]));
+  });
+});
+
+describe('one-tap attack', () => {
+  const field = (deploy, foe, map = ['.......', '.......', '.......']) => createBattle(tiny({
+    map, deploy, enemies: [{ id: 'yt_soldier', ...foe, lv: 1, ai: { type: 'hold', radius: 0 } }],
+  }));
+
+  it('walks into cover beside the foe rather than to the nearest tile', () => {
+    const state = field([{ id: 'liubei', x: 1, y: 1 }, { id: 'hero', x: 0, y: 0 }], { x: 3, y: 1 }, ['.......', '.......', '...f...']);
+    expect(strikeSpot(state, findUnit(state, 'liubei'), findUnit(state, 'yt_soldier'))).toEqual({ x: 3, y: 2 });
+  });
+
+  it('lets cavalry ride far enough to charge', () => {
+    const state = field([{ id: 'guanyu', x: 0, y: 1 }, { id: 'liubei', x: 0, y: 0 }, { id: 'hero', x: 0, y: 2 }], { x: 3, y: 1 });
+    const guanyu = findUnit(state, 'guanyu');
+    const spot = strikeSpot(state, guanyu, findUnit(state, 'yt_soldier'));
+    expect(Math.abs(spot.x - 3) + Math.abs(spot.y - 1)).toBe(1);
+    expect(moveRange(state, guanyu).get(key(spot.x, spot.y)).steps).toBeGreaterThanOrEqual(4);
+  });
+
+  it('keeps an archer where it stands when the foe is already in range', () => {
+    const state = field([{ id: 'militia_archer', x: 0, y: 1 }, { id: 'liubei', x: 6, y: 0 }, { id: 'hero', x: 6, y: 2 }], { x: 2, y: 1 });
+    expect(strikeSpot(state, findUnit(state, 'militia_archer'), findUnit(state, 'yt_soldier'))).toEqual({ x: 0, y: 1 });
+  });
+
+  it('has no spot for a foe out of reach, an ally, or a unit that has already moved', () => {
+    let state = field([{ id: 'liubei', x: 0, y: 0 }, { id: 'hero', x: 0, y: 2 }], { x: 6, y: 1 });
+    const liubei = findUnit(state, 'liubei');
+    expect(strikeSpot(state, liubei, findUnit(state, 'yt_soldier'))).toBeNull();
+    expect(strikeSpot(state, liubei, findUnit(state, 'hero'))).toBeNull();
+    state = moveUnit(state, liubei.uid, 2, 0);
+    expect(strikeSpot(state, findUnit(state, 'liubei'), findUnit(state, 'yt_soldier'))).toBeNull();
   });
 });
 

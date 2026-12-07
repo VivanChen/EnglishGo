@@ -11,7 +11,7 @@ import { WEAPONS, weaponOf, weaponsForBattle } from '../data/weapons.js';
 import { collectTreasures } from './treasures.js';
 import { burnable, firesArrows, spreadTargets } from './fire.js';
 import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount } from './combat.js';
-import { escapeField, planTurn } from './ai.js';
+import { escapeField, planTurn, threatMap } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, tilesWithin, unitAt } from './grid.js';
 
 const extraScenarios = {};
@@ -477,6 +477,37 @@ export const moveRange = (state, unit) => reachable(state, unit, effective(state
 
 export function canAct(state, unit) {
   return Boolean(unit && !unit.out && unit.side === 'player' && state.phase === 'player' && !state.outcome && !unit.acted);
+}
+
+// Where `unit` should stand to strike `target` this turn, for a player who taps
+// the foe straight away: out of reach of its counter if possible, then a
+// cavalry charge, then the tile fewest foes can reach, the best cover and the
+// shortest walk. Null when no reachable tile puts the foe in range.
+export function strikeSpot(state, unit, target) {
+  if (!canAct(state, unit) || unit.from || !target || target.out || target.side === unit.side) return null;
+  if (CLASSES[unit.cls].range[1] <= 0) return null;
+  const threat = threatMap(state);
+  const charge = CLASSES[unit.cls].trait === 'charge';
+  let best = null, bestScore = null;
+  for (const node of moveRange(state, unit).values()) {
+    if (node.blocked || !inRange(state, unit, target, node)) continue;
+    const placed = { ...unit, x: node.x, y: node.y };
+    const score = [
+      canCounter(state, target, placed) ? 0 : 1,
+      charge && node.steps >= 4 ? 1 : 0,
+      -(threat.get(key(node.x, node.y)) || 0),
+      terrainAt(state.map, node.x, node.y).def,
+      -node.cost,
+    ];
+    if (!bestScore || outranks(score, bestScore)) { best = { x: node.x, y: node.y }; bestScore = score; }
+  }
+  return best;
+}
+
+// Whether score list `a` beats `b`, comparing entry by entry.
+function outranks(a, b) {
+  const i = a.findIndex((value, n) => value !== b[n]);
+  return i >= 0 && a[i] > b[i];
 }
 
 export function moveUnit(input, uid, x, y) {

@@ -7,7 +7,7 @@ import { EQUIPS, ITEMS, SPELLS, SPELL_POWER, learnedSpells } from '../data/spell
 import { enemyMoveRange, isAwake, threatMap } from '../engine/ai.js';
 import {
   attackUnit, canAct, canEvacuate, cancelMove, castSpell, duelEntry, duelFor, endPlayerPhase, enemyStep, escorted, evacuateUnit,
-  itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, useItem, waitUnit,
+  itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, strikeSpot, useItem, waitUnit,
 } from '../engine/battle.js';
 import { DESPERATE, LEVEL_EXP, PANIC, WARD, canCast, effective, inRange, previewAttack, spellAmount, warded } from '../engine/combat.js';
 import { key, living, terrainAt, terrainKey, tilesWithin, unitAt } from '../engine/grid.js';
@@ -98,7 +98,15 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const speed = settings.speed || 1;
   const speedRef = useRef(speed);
   speedRef.current = speed;
-  const wait = useCallback(ms => new Promise(resolve => setTimeout(resolve, ms / speedRef.current)), []);
+  // Fast-forward for the rest of one enemy phase: triple pace, no close-ups.
+  const [rushing, setRushing] = useState(false);
+  const rush = useRef(false);
+  const setRush = useCallback(value => { rush.current = value; setRushing(value); }, []);
+  // Whose phase the banners last announced: the board state only catches up
+  // once the animation, and any lines in it, are done.
+  const [shownPhase, setShownPhase] = useState('player');
+  const pace = useCallback(() => speedRef.current * (rush.current ? 3 : 1), []);
+  const wait = useCallback(ms => new Promise(resolve => setTimeout(resolve, ms / pace())), [pace]);
 
   const units = shown || state.units;
   const selected = sel ? byUid(state, sel) : null;
@@ -194,6 +202,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       const target = fx.target ? find(fx.target) : null;
       switch (fx.type) {
         case 'phase':
+          setShownPhase(fx.phase);
+          if (fx.phase === 'player') setRush(false);
           setBanner({ title: fx.phase === 'player' ? `第 ${fx.turn} 回合` : '敵軍行動', sub: fx.phase === 'player' ? '我軍行動' : `第 ${fx.turn} 回合`, side: fx.phase });
           play(fx.phase === 'player' ? 'phase' : 'enemy');
           await wait(1050);
@@ -219,7 +229,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           // The two turn to face each other before the blow.
           face(unit.uid, target.x - unit.x);
           face(target.uid, unit.x - target.x);
-          if (settings.cinema !== false && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && document.documentElement.dataset.egCalm !== 'true') {
+          if (settings.cinema !== false && !rush.current && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && document.documentElement.dataset.egCalm !== 'true') {
             await new Promise(resolve => {
               const done = () => {
                 if (sceneDone.current !== done) return;
@@ -234,7 +244,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
                 && (fx.crit || !introduced.current.has(unit.uid));
               if (cutin) introduced.current.add(unit.uid);
               const base = fx.follow ? 1150 : cutin ? 2400 : 1700;
-              setCinematic({ attacker: { ...unit }, defender: { ...target }, fx, cutin, duration: base / speedRef.current, onDone: done });
+              setCinematic({ attacker: { ...unit }, defender: { ...target }, fx, cutin, duration: base / pace(), onDone: done });
             });
             if (!mounted.current) return;
             target.hp = Math.max(0, target.hp - fx.dmg);
@@ -461,15 +471,16 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     setShown(null);
     setScorch(null);
     setMotion({});
-  }, [focus, float, burst, face, say, showTip, wait, profile, settings.cinema]);
+  }, [focus, float, burst, face, say, showTip, wait, pace, setRush, profile, settings.cinema]);
 
   const finishBattle = useCallback(async next => {
+    setRush(false);
     const won = next.outcome === 'victory';
     play(won ? 'win' : 'lose');
     setBanner({ title: won ? '勝　利' : '敗　北', sub: next.reason, side: won ? 'win' : 'lose', big: true });
     await new Promise(resolve => setTimeout(resolve, 2200));
     if (mounted.current) onEnd(next, log.current);
-  }, [onEnd]);
+  }, [onEnd, setRush]);
 
   const run = useCallback(async next => {
     setBusy(true);
@@ -492,9 +503,9 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   useEffect(() => {
     if (busy || panel || state.outcome || state.phase !== 'enemy') return undefined;
     let cancelled = false;
-    const timer = setTimeout(() => { if (!cancelled) run(enemyStep(stateRef.current)); }, 140 / speed);
+    const timer = setTimeout(() => { if (!cancelled) run(enemyStep(stateRef.current)); }, 140 / pace());
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [busy, panel, state, run, speed]);
+  }, [busy, panel, state, run, pace]);
 
   // ─── Selection and actions ──────────────────────────────────────────────
   const clear = () => { setSel(null); setMode('idle'); setRangeView('move'); setSub(null); setAim(null); setSpellId(null); setTerrainSpot(null); beforeMove.current = null; };
@@ -529,6 +540,13 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     await animate(next);
     setBusy(false);
     setMode('menu');
+  };
+
+  // Tapping a foe in reach: move to the chosen tile, then show the forecast.
+  const strikeFrom = async (unit, spot, target) => {
+    await doMove(unit, spot.x, spot.y);
+    if (!mounted.current) return;
+    chooseTarget('attack', null, target);
   };
 
   const undoMove = () => {
@@ -640,6 +658,12 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     }
     if (mode === 'select' && selected) {
       if (unit && unit.uid !== selected.uid && unit.side === 'player' && canAct(state, unit)) { select(unit); return; }
+      // A foe in reach: walk over and line up the attack. Refugees are left to
+      // be talked down, and tapping them still shows who they are.
+      if (unit && unit.side === 'enemy' && CLASSES[unit.cls].trait !== 'surrender') {
+        const spot = strikeSpot(state, selected, unit);
+        if (spot) { strikeFrom(selected, spot, unit); return; }
+      }
       const node = reach?.get(key(x, y));
       if (node && (!node.blocked || (x === selected.x && y === selected.y))) { doMove(selected, x, y); return; }
     }
@@ -669,6 +693,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 
   // ─── Turn controls ──────────────────────────────────────────────────────
   const idle = living(state).filter(unit => unit.side === 'player' && !unit.acted);
+  const enemyTurn = !state.outcome && shownPhase === 'enemy';
   const endTurn = async (force = false) => {
     if (busy || state.phase !== 'player' || state.outcome) return;
     if (!force && idle.length) { setPanel('confirm-end'); return; }
@@ -765,7 +790,9 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         <button type="button" className="sb-chip is-undo" onClick={undo} disabled={!canUndo} title="回到上一個行動之前">天命 <b>{undoLabel}</b></button>
         <button type="button" className="sb-chip" onClick={() => setPanel('menu')} aria-label="選單">☰</button>
       </div>
-      <button type="button" className={`sb-end-turn ${!idle.length && !busy ? 'is-ready' : ''}`} onClick={() => endTurn(false)} disabled={busy || state.phase !== 'player' || Boolean(state.outcome)}>結束回合</button>
+      {enemyTurn ? <button type="button" className={`sb-end-turn is-rush ${rushing ? 'is-on' : ''}`} aria-pressed={rushing} onClick={() => { play('select'); setRush(true); }}
+        title="這一輪敵軍行動加快三倍，並略過攻防特寫">{rushing ? '快轉中' : '快轉'} <b aria-hidden="true">▶▶</b></button>
+        : <button type="button" className={`sb-end-turn ${!idle.length && !busy ? 'is-ready' : ''}`} onClick={() => endTurn(false)} disabled={busy || state.phase !== 'player' || Boolean(state.outcome)}>結束回合</button>}
     </header>
 
     <div className="sb-field" ref={field}>

@@ -28,11 +28,12 @@ export default function CombatScene({ attacker, defender, fx, duration, onDone, 
     <i><span style={{ width: `${hp / unit.stats.maxHp * 100}%` }}/></i>
   </div>;
   const fromRight = attacker.side === 'enemy';
-  return <div className={`sb-exchange ${cutin ? 'has-cutin' : ''} ${fx.crit ? 'is-crit' : ''}`} role="dialog" aria-label={fx.counter ? '反擊特寫' : '攻擊特寫'} style={{
+  // A tap anywhere on the scene skips it, not just on the button.
+  return <div className={`sb-exchange ${cutin ? 'has-cutin' : ''} ${fx.crit ? 'is-crit' : ''}`} role="dialog" aria-label={fx.counter ? '反擊特寫' : '攻擊特寫'} onClick={onDone} style={{
     '--duration': `${exchange}ms`, '--lead': `${lead}ms`, '--cutin': `${lead}ms`, '--scene': `url(${IMG}/scenes/${background}.webp)`,
   }}>
     <header><div><small>{fx.counter ? '反擊' : fx.duel ? '單挑' : fx.follow ? '連斬' : '攻擊'}</small><strong className={weapon ? 'is-named' : ''}>{move}</strong></div>
-      <button type="button" className="sb-chip" autoFocus onClick={onDone}>略過特寫</button></header>
+      <button type="button" className="sb-chip" autoFocus onClick={event => { event.stopPropagation(); onDone(); }}>略過特寫</button></header>
     <div className={`sb-exchange-field k-${style} ${fromRight ? 'from-right' : ''}`} aria-hidden="true">
       <div className="sb-combatant strikes"><img src={`${IMG}/units/${spriteOf(attacker, profile)}.webp`} alt=""/></div>
       <div className="sb-combatant receives"><img src={`${IMG}/units/${spriteOf(defender, profile)}.webp`} alt=""/></div>

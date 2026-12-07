@@ -227,6 +227,10 @@
 .sb-end-turn { min-height: 38px; padding: 4px 18px; border-radius: 10px; border: 2px solid var(--sb-gold); background: linear-gradient(180deg, #c8402f, #8e2019); color: #fff3d6; font-weight: 900; letter-spacing: .1em; box-shadow: 0 3px 0 #4d0f0a; }
 .sb-end-turn:disabled { opacity: .45; }
 .sb-end-turn.is-ready { animation: sb-pulse 1.1s ease-in-out infinite; }
+/* During the enemy phase the same button fast-forwards it. */
+.sb-end-turn.is-rush { background: linear-gradient(180deg, #3d4a63, #232c3f); box-shadow: 0 3px 0 #11161f; }
+.sb-end-turn.is-rush b { letter-spacing: -.15em; margin-left: .15em; }
+.sb-end-turn.is-rush.is-on { background: linear-gradient(180deg, #d9a43c, #9c6a16); color: #2a1a05; box-shadow: 0 3px 0 #5a3c0a; }
 .sb-battle.phase-enemy .sb-hud { background: linear-gradient(180deg, #4a1712, #241009); }
 
 .sb-field { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 326px; min-height: 0; }
@@ -915,7 +919,7 @@ html[data-eg-calm=true] .sb-banner > div::after, html[data-eg-calm=true] .sb-ban
 .sb-hud-actions { min-width: 0; }
 
 /* A single exchange plays inside the game frame, over the actual battlefield scenery. */
-.sb-exchange { position: absolute; inset: 0; z-index: 810; isolation: isolate; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; padding: clamp(10px, 3cqw, 32px); background: linear-gradient(180deg, #100e0de6, #221a1455 45%, #15100be8), var(--scene) center / cover; color: #fff3d6; }
+.sb-exchange { position: absolute; inset: 0; z-index: 810; isolation: isolate; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; padding: clamp(10px, 3cqw, 32px); background: linear-gradient(180deg, #100e0de6, #221a1455 45%, #15100be8), var(--scene) center / cover; color: #fff3d6; cursor: pointer; }
 .sb-exchange header, .sb-exchange footer { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sb-exchange header div { display: grid; gap: 2px; }
 .sb-exchange header small { color: #f7d294; letter-spacing: .22em; font-size: 13px; }

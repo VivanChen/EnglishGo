@@ -64,11 +64,13 @@ it('plays both sides of an exchange and saves the same damage when the player sk
   fireEvent.click(button(/選擇目標/));
   fireEvent.click(button(/黃巾騎兵/));
   fireEvent.click(button('攻擊'));
-  for (const name of ['攻擊特寫', '反擊特寫']) {
-    const scene = await screen.findByRole('dialog', { name });
-    expect(save).not.toHaveBeenCalled();
-    fireEvent.click(within(scene).getByRole('button', { name: '略過特寫' }));
-  }
+  // The button skips a close-up, and so does a tap anywhere on it.
+  const attackScene = await screen.findByRole('dialog', { name: '攻擊特寫' });
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(within(attackScene).getByRole('button', { name: '略過特寫' }));
+  const counterScene = await screen.findByRole('dialog', { name: '反擊特寫' });
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(counterScene);
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   expect(save.mock.calls[0][0].units).toEqual(expected.units);
 });
@@ -167,3 +169,48 @@ it('folds the orders under the map on an upright phone and opens them without sh
     vi.unstubAllGlobals();
   }
 });
+
+const tap = (x, y) => fireEvent(document.querySelector('.sb-board'), new MouseEvent('pointerup', { bubbles: true, clientX: (x + 0.5) * 56, clientY: (y + 0.5) * 56 }));
+const spotOf = name => {
+  const sprite = document.querySelector(`.sb-unit img[alt="${name}"]`).parentElement;
+  return [Number(sprite.style.getPropertyValue('--x')), Number(sprite.style.getPropertyValue('--y'))];
+};
+
+it('walks to a foe tapped within reach and opens the forecast, still undoable before the order', async () => {
+  const { state, save } = openBattle(state => {
+    Object.assign(findUnit(state, 'guanyu'), { x: 8, y: 8 });
+    Object.assign(findUnit(state, 'yt_soldier'), { x: 8, y: 5 });
+  });
+  const foe = findUnit(state, 'yt_soldier');
+  fireEvent.click(button(/關羽/));
+  tap(foe.x, foe.y);
+  const forecast = await screen.findByRole('region', { name: '攻擊預測' });
+  expect(forecast.textContent).toContain('黃巾兵');
+  const [x, y] = spotOf('關羽');
+  expect(Math.abs(x - foe.x) + Math.abs(y - foe.y)).toBe(1);
+  expect(save).not.toHaveBeenCalled();
+  // Back out all the way: he returns to where he stood.
+  fireEvent.click(button('換目標'));
+  fireEvent.click(button('返回'));
+  fireEvent.click(button('重選位置'));
+  expect(spotOf('關羽')).toEqual([8, 8]);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('fast-forwards the enemy phase from the end-turn button and hands the turn back', async () => {
+  openBattle(() => {});
+  fireEvent.click(button('結束回合'));
+  fireEvent.click(within(screen.getByText('結束回合？').parentElement).getByRole('button', { name: '結束回合' }));
+  const rush = await screen.findByRole('button', { name: /快轉/ });
+  expect(rush.getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(rush);
+  expect(screen.getByRole('button', { name: /快轉中/ }).getAttribute('aria-pressed')).toBe('true');
+  // Lines spoken along the way still wait for a tap.
+  await waitFor(() => {
+    const modal = document.querySelector('.sb-modal');
+    if (modal) fireEvent.click(modal);
+    expect(screen.getByRole('button', { name: '結束回合' }).disabled).toBe(false);
+  }, { timeout: 15000, interval: 50 });
+  expect(screen.queryByRole('button', { name: /快轉/ })).toBeNull();
+  expect(document.querySelector('.sb-hud-turn').textContent).toContain('第 2');
+}, 20000);

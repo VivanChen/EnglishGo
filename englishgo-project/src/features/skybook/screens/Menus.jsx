@@ -44,7 +44,7 @@ export function TitleScreen({ save, onContinue, onNew, onBack, settings, onSetti
       {started && <button type="button" className="sb-btn is-primary is-wide" onClick={() => { play('pick'); onContinue(); }}>
         <span>繼續征途</span><small>{stepLabel(save.step)}{save.suspended ? '（戰鬥中）' : ''}・{DIFFICULTY[save.difficulty]?.name}</small>
       </button>}
-      <button type="button" className={`sb-btn is-wide ${started ? '' : 'is-primary'}`} onClick={() => { play('pick'); onNew(); }}><span>{started ? '重新開始' : '開始新的征途'}</span><small>序章＋第一章 黃巾之亂</small></button>
+      <button type="button" className={`sb-btn is-wide ${started ? '' : 'is-primary'}`} onClick={() => { play('pick'); onNew(); }}><span>{started ? '重新開始' : '開始新的征途'}</span><small>序章～第三章・黃巾之亂</small></button>
       <div className="sb-row">
         <button type="button" className="sb-btn" onClick={() => setPanel('help')}>兵法要略</button>
         <button type="button" className="sb-btn" onClick={() => setPanel('settings')}>設定</button>
