@@ -103,9 +103,9 @@ export function EndScreen({ save, onEquip, onTitle }) {
     <div className="sb-title-shade"/>
     <div className="sb-sheet sb-end-sheet">
       <header><small>第一章　蒼天已死，漢祚未絕</small><h3>待　續</h3></header>
-      <p>黃巾大將程遠志敗走，但張角仍據守廣宗。那張寫著 <b lang="en">FATE</b> 的符紙，究竟是誰寫的？</p>
-      <ReadLine text="黃巾大將程遠志敗走，但張角仍據守廣宗。那張寫著 FATE 的符紙，究竟是誰寫的？"/>
-      <div className="sb-end-records">{['zhuo', 'daxing'].map(id => <div key={id}><small>{SCENARIOS[id].chapter}</small><b>{SCENARIOS[id].title}</b><span className={`sb-rank r-${records[id]?.rank || 'none'}`}>{records[id]?.rank || '—'}</span><em>{records[id] ? `${records[id].turns} 回合` : ''}</em></div>)}</div>
+      <p>青州之圍已解，管亥敗走；盧植仍在廣宗苦戰張角。寫著 <b lang="en">FATE</b> 與 <b lang="en">WAIT</b> 的符紙，究竟是誰寫的？</p>
+      <ReadLine text="青州之圍已解，管亥敗走；盧植仍在廣宗苦戰張角。寫著 FATE 與 WAIT 的符紙，究竟是誰寫的？"/>
+      <div className="sb-end-records">{['zhuo', 'daxing', 'qingzhou'].map(id => <div key={id}><small>{SCENARIOS[id].chapter}</small><b>{SCENARIOS[id].title}</b><span className={`sb-rank r-${records[id]?.rank || 'none'}`}>{records[id]?.rank || '—'}</span><em>{records[id] ? `${records[id].turns} 回合` : ''}</em></div>)}</div>
       <section className="sb-hero-record">
         <h4>{save.profile.name}・{career('sage', heroLevel, heroStage).name}</h4>
         <p>{AWAKENINGS.slice(0, heroStage).map(reward => `${reward.event}　${reward.label} +${reward.gain}`).join('　／　')}</p>

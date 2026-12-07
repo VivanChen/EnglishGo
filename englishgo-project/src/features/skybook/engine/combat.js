@@ -7,6 +7,10 @@ import { classRank, personalAbilities, promotionPath, PROMOTION_LEVELS } from '.
 import { living, manhattan, terrainAt } from './grid.js';
 
 export const LEVEL_EXP = 100;
+// A spell cast with its word answered right teaches the strategist more.
+export const WORD_EXP = 1.5;
+// Troops caught in an ambush fight and guard this much worse until it wears off.
+export const PANIC = 0.2;
 export const MAX_LEVEL = 20;
 const K = 28; // defence softening: damage × K / (K + defence)
 
@@ -83,13 +87,15 @@ export function effective(state, unit) {
   let atk = unit.stats.atk + (equip?.atk || 0) + (weapon?.atk || 0);
   let def = unit.stats.def + (equip?.def || 0);
   const int = unit.stats.int + (equip?.int || 0);
-  let atkScale = 1;
+  let atkScale = 1, defScale = 1;
   for (const buff of unit.buffs || []) {
     if (buff.type === 'rally') atkScale += buff.amount;
     if (buff.type === 'shaken') atkScale -= 0.1;
+    if (buff.type === 'panic') { atkScale -= PANIC; defScale -= PANIC; }
   }
   if (unit.trait === 'roar' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.25;
   atk *= atkScale;
+  def *= defScale;
   if (cls.trait === 'formation') {
     const friends = living(state).filter(other => other.uid !== unit.uid && other.side === unit.side
       && CLASSES[other.cls].kind === 'foot' && manhattan(other, unit) === 1).length;

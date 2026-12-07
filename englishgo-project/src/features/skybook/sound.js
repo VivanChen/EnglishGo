@@ -78,6 +78,11 @@ const SOUNDS = {
   treasure: () => [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, { at: i * 0.06, dur: 0.35, gain: 0.035 })),
   flag: () => [392, 494, 587].forEach((f, i) => tone(f, { at: i * 0.09, dur: 0.3, gain: 0.04, type: 'sine' })),
   burn: () => { noise({ dur: 0.8, gain: 0.14, freq: 350, q: 0.4 }); drum(0, 0.1); },
+  // A bronze gong: a few slowly fading, slightly detuned partials over a strike.
+  gong: () => {
+    [147, 221, 297, 418].forEach((f, i) => tone(f, { dur: 2 - i * 0.35, gain: 0.07 / (i + 1), type: 'sine', to: f * 0.985 }));
+    noise({ dur: 0.14, gain: 0.12, freq: 1600, q: 0.7 });
+  },
   thunder: () => { noise({ dur: 1.2, gain: 0.25, freq: 160, q: 0.4, type: 'lowpass' }); noise({ dur: 0.2, gain: 0.18, freq: 2200, q: 0.5 }); },
   win: () => { drum(0, 0.16); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, { at: 0.12 + i * 0.11, dur: 0.45, gain: 0.05, type: 'triangle' })); },
   lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, { at: i * 0.18, dur: 0.4, gain: 0.045 })),

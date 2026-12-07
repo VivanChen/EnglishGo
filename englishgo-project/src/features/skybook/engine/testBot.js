@@ -65,6 +65,12 @@ function act(state, unit, seed) {
     const now = byUid(moved, unit.uid);
     return canEvacuate(moved, now) ? evacuateUnit(moved, unit.uid) : waitUnit(moved, unit.uid);
   }
+  // A unit a pending signal waits for (Liu Bei and the gong at Qingzhou) heads there.
+  const signals = (scenario.signals || []).filter(signal => signal.who === unit.id && !signal.until?.some(id => state.fired.includes(id)));
+  if (signals.length) {
+    if (signals.some(signal => signal.x === unit.x && signal.y === unit.y)) return waitUnit(state, unit.uid);
+    return waitUnit(stepToward(state, unit, signals, true), unit.uid);
+  }
   if (unit.hp < unit.stats.maxHp * 0.35 && state.items.herb > 0) return useItem(state, unit.uid, 'herb', unit.uid);
 
   if (unit.trait === 'skybook') {
@@ -121,8 +127,9 @@ function act(state, unit, seed) {
   return waitUnit(stepToward(state, unit, foes.length ? foes : living(state).filter(other => other.side === 'enemy'), unit.hp < unit.stats.maxHp * 0.8), unit.uid);
 }
 
-export function autoPlay(scenario, { difficulty = 'normal', seed = 1, maxSteps = 5000, trace = null } = {}) {
-  let state = createBattle(scenario, { difficulty, seed });
+// `extra` passes further createBattle options, such as a roster.
+export function autoPlay(scenario, { difficulty = 'normal', seed = 1, maxSteps = 5000, trace = null, ...extra } = {}) {
+  let state = createBattle(scenario, { difficulty, seed, ...extra });
   let steps = 0;
   while (!state.outcome && steps++ < maxSteps) {
     trace?.(state);

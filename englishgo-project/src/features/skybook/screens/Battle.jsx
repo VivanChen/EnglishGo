@@ -9,7 +9,7 @@ import {
   attackUnit, canAct, canEvacuate, cancelMove, castSpell, duelEntry, duelFor, endPlayerPhase, enemyStep, evacuateUnit,
   itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, useItem, waitUnit,
 } from '../engine/battle.js';
-import { LEVEL_EXP, canCast, effective, inRange, previewAttack, spellAmount } from '../engine/combat.js';
+import { LEVEL_EXP, PANIC, canCast, effective, inRange, previewAttack, spellAmount } from '../engine/combat.js';
 import { key, living, terrainAt, tilesWithin, unitAt } from '../engine/grid.js';
 import { play } from '../sound.js';
 import { GameSettings, ReadLine } from './GameAudio.jsx';
@@ -21,7 +21,7 @@ import WordPrompt from './WordPrompt.jsx';
 import { MapLegend, RangePicker, TroopArt, TroopList } from './BattleOrders.jsx';
 import { IMG, Portrait, UnitAbilities, bannerOf, fill, portraitOf, rangeText, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
 
-const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'bigtree']);
+const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'bigtree', 'wall', 'gate']);
 const KIND_NAME = { foot: '步兵', horse: '騎兵', bow: '弓兵' };
 const byUid = (state, uid) => state.units.find(unit => unit.uid === uid) || null;
 
@@ -304,6 +304,18 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           play('spawn');
           await wait(750);
           for (const uid of fx.uids) { const spawned = find(uid); if (spawned) spawned.arriving = false; }
+          break;
+        case 'panic':
+          play('gong');
+          for (const uid of fx.uids) {
+            const foe = find(uid);
+            if (!foe) continue;
+            foe.buffs = [...(foe.buffs || []).filter(buff => buff.type !== 'panic'), { type: 'panic', turns: 2 }];
+            burst(foe.x, foe.y, 'smoke');
+            float(foe, '混亂', 'debuff');
+          }
+          push();
+          await wait(1000);
           break;
         case 'surrender':
           for (const uid of fx.uids) { const refugee = find(uid); if (refugee) { refugee.flag = true; float(refugee, '投降', 'note'); } }
@@ -605,6 +617,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const civiliansLeft = living(state).some(unit => CLASSES[unit.cls].kind === 'civ');
   const ambushPending = state.marks?.ambush && !state.fired.includes('ambush') && scenario.ambush;
   const showTreasure = state.marks?.treasure && state.treasure && !state.treasure.found;
+  // Tiles a unit must reach to set off a plan, such as the gong at Qingzhou.
+  const signals = (scenario.signals || []).filter(signal => !signal.until?.some(id => state.fired.includes(id)));
   const rangeLabel = rangeSpell ? SPELLS[rangeSpell].name + '範圍' : mode === 'item' ? '道具範圍' : mode === 'recruit' ? '招降範圍' : '原地攻擊範圍';
   const goals = scenario.bonus || [];
   const undoLabel = state.undo === Infinity ? '∞' : state.undo;
@@ -636,6 +650,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           {civiliansLeft && (scenario.exits || []).map(exit => <div key={`x${exit.x},${exit.y}`} className="sb-mark is-exit" style={tileStyle(exit.x, exit.y)}><span>撤離</span></div>)}
           {ambushPending && scenario.ambush.map(spot => <div key={`a${spot.x},${spot.y}`} className="sb-mark is-ambush" style={tileStyle(spot.x, spot.y)}><span>伏</span></div>)}
           {showTreasure && <div className="sb-mark is-treasure" style={tileStyle(state.treasure.x, state.treasure.y)}><span>寶</span></div>}
+          {signals.map(signal => <div key={`s${signal.x},${signal.y}`} className="sb-mark is-signal" style={tileStyle(signal.x, signal.y)}><span>{signal.label}</span></div>)}
 
           {threat && [...threat.entries()].map(([spot, count]) => { const [x, y] = spot.split(',').map(Number); return <div key={`h${spot}`} className="sb-ov is-threat" style={tileStyle(x, y, { '--n': Math.min(count, 4) })}/>; })}
           {reach && [...reach.values()].filter(node => !node.blocked || (node.x === selected.x && node.y === selected.y)).map(node => <div key={`m${node.x},${node.y}`} className={`sb-ov ${selected.side === 'player' && mode === 'select' ? 'is-move' : 'is-scan'}`} style={tileStyle(node.x, node.y)}/>)}
@@ -665,6 +680,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
                 : (unit.boss || unit.general || vital) && <span className={`sb-unit-badge ${unit.boss ? 'is-boss' : vital ? 'is-lord' : ''}`} title={vital ? '撤退就會敗北' : undefined}>{unit.boss ? '帥' : vital ? (unit.trait === 'skybook' ? '師' : '主') : '將'}</span>}
               {asleep && <span className="sb-unit-sleep" title="守備中">守</span>}
               {unit.buffs?.some(buff => buff.type === 'rally') && <span className="sb-unit-buff" title="鼓舞">▲</span>}
+              {unit.buffs?.some(buff => buff.type === 'panic') && <span className="sb-unit-buff is-down" title="混亂">亂</span>}
               <span className="sb-unit-hp"><i style={{ width: `${pct}%` }} className={pct < 35 ? 'is-low' : ''}/></span>
             </div>;
           })}
@@ -870,7 +886,7 @@ function UnitCard({ unit, state, profile, onBack, children }) {
       <div><dt>射程</dt><dd>{e.range[0] === e.range[1] ? e.range[0] : `${e.range[0]}–${e.range[1]}`}</dd></div>
       <div><dt>地形</dt><dd>{e.terrain.name}{e.terrain.def ? ` ${e.terrain.def > 0 ? '+' : ''}${Math.round(e.terrain.def * 100)}%` : ''}</dd></div>
     </dl>}
-    {unit.buffs?.map(buff => <p key={buff.type} className="sb-card-line is-buff">{buff.type === 'rally' ? `鼓舞・攻擊 +${Math.round(buff.amount * 100)}%` : '動搖・攻擊 −10%'}</p>)}
+    {unit.buffs?.map(buff => <p key={buff.type} className="sb-card-line is-buff">{buff.type === 'rally' ? `鼓舞・攻擊 +${Math.round(buff.amount * 100)}%` : buff.type === 'panic' ? `混亂・攻擊、防禦 −${Math.round(PANIC * 100)}%` : '動搖・攻擊 −10%'}</p>)}
     <details className="sb-unit-details"><summary>兵種特性與養成</summary>
     <UnitAbilities id={unit.id} lv={unit.lv} heroStage={unit.heroStage}/>
     {[trait, classTrait].filter(Boolean).map(item => <p key={item.name} className="sb-card-line"><b>【{item.name}】</b>{item.text}</p>)}

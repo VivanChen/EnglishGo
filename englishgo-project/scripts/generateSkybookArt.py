@@ -69,6 +69,11 @@ DENGMAO = ('Deng Mao, a lean wiry rebel officer with a yellow headband, a scar a
            'patched brown armor with yellow cloth, a sly look')
 LEIHU = ('Lei Hu, a bald bandit chief with a bushy beard, a yellow headband tied around his forehead, a sleeveless '
          'brown vest, a big bully grin')
+GUANHAI = ('Guan Hai, a towering fierce Yellow Turban rebel chieftain with a wild black mane of hair under a yellow '
+           'headband, a thick jaw beard, heavy yellow and black iron armor with a tiger pelt over one shoulder, a '
+           'fearsome confident glare')
+GONGJING = ('Gong Jing, the elderly Han-dynasty governor of Qingzhou, a thin dignified official with a grey goatee, a '
+            'black official hat, dark red official robes over light armor, tired but grateful eyes')
 
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
@@ -88,6 +93,10 @@ PORTRAITS = [
                               'back and plain hemp clothes, worried kind face.'),
     ('portraits', 'farmgirl', 'A young Han-dynasty village girl of about twelve with two hair buns, plain light-blue '
                               'hemp clothes, frightened but brave face.'),
+    ('portraits', 'guanhai', GUANHAI + '.'),
+    ('portraits', 'gongjing', GONGJING + '.'),
+    ('portraits', 'han_soldier', 'A young Han imperial army soldier in red lamellar armor and a small round helmet, '
+                                 'steady loyal face.'),
 ]
 
 SPRITES = [
@@ -124,6 +133,9 @@ SPRITES = [
                           'clothes, hugging a small basket of grain, frightened but brave.'),
     ('units', 'refugee', 'A thin hungry famine refugee peasant with a torn yellow cloth tied on his head, ragged grey '
                          'clothes, holding a farming hoe like a weapon, tired sad face.'),
+    ('units', 'guanhai', GUANHAI + ', on foot, holding a huge heavy long-handled iron saber.'),
+    ('units', 'han_soldier', 'A Han imperial army spearman in red lamellar armor and a small helmet, holding a round '
+                             'shield and a spear.'),
 ]
 
 DECOR = [
@@ -135,6 +147,11 @@ DECOR = [
     ('decor', 'camp', 'A rebel army camp tent made of patched yellow cloth with a tall yellow banner on a pole and a '
                       'wooden palisade.'),
     ('decor', 'bigtree', 'One large old gnarled tree with a wide green crown on a small grassy hill.'),
+    ('decor', 'wall', 'A short straight section of a grey brick and rammed-earth Han-dynasty city wall with '
+                      'crenellated battlements on top, wider than it is tall, plain and even from left to right so '
+                      'sections can line up side by side.'),
+    ('decor', 'gate', 'A Han-dynasty city gate: a short grey brick wall section with a big arched wooden gate door '
+                      'with iron studs and a small dark tiled gate-tower roof above it, two little red banners.'),
 ]
 
 SCENES = [
@@ -158,6 +175,10 @@ SCENES = [
                         'from behind as dark silhouettes standing together, and beside them a modern teenager '
                         'silhouette holding up an open book that glows with golden light and floating letters of '
                         'light, epic and warm.'),
+    ('scenes', 'qingzhou', 'A walled Han-dynasty city on a wide plain under siege at dawn: long grey city walls with a '
+                           'gate tower and red banners, countless yellow rebel banners and tents camped around it, low '
+                           'wooded hills with a narrow valley road in the foreground, thin smoke rising, no close-up '
+                           'people.'),
 ]
 
 

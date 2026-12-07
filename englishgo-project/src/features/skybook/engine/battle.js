@@ -9,7 +9,7 @@ import { UNITS } from '../data/units.js';
 import { heroStageForBattle } from '../data/progression.js';
 import { WEAPONS, weaponOf, weaponsForBattle } from '../data/weapons.js';
 import { collectTreasures } from './treasures.js';
-import { DIFFICULTY, MAX_LEVEL, addExp, battleStats, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount } from './combat.js';
+import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount } from './combat.js';
 import { planTurn } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, unitAt } from './grid.js';
 
@@ -33,7 +33,7 @@ export function createBattle(scenario, {
     units: [], items: { ...items }, treasures: collectTreasures(treasures, Object.values(roster).map(unit => unit.equip)),
     flags: {}, fired: [], fx: [], words: [], duels: [], queue: [],
     outcome: null, reason: '', bonus: [], undo: DIFFICULTY[difficulty]?.undo ?? 3, marks: { ...marks },
-    stats: { retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, mvp: {} },
+    stats: { retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, lured: 0, mvp: {} },
     treasure: scenario.treasure ? { ...scenario.treasure, found: false } : null,
     nextUid: 1,
   };
@@ -44,6 +44,12 @@ export function createBattle(scenario, {
       weapon: weapons.includes(weapon) ? weapon : null,
     });
   }
+  // Officers an event brings in later carry their saved level, equipment and
+  // weapon just like those deployed at the start.
+  state.reserve = Object.fromEntries((scenario.reserve || []).map(entry => {
+    const weapon = weaponOf(entry.id);
+    return [entry.id, { ...entry, side: 'player', ...(roster[entry.id] || {}), weapon: weapons.includes(weapon) ? weapon : null }];
+  }));
   for (const enemy of scenario.enemies) if (allowed(enemy, difficulty)) addUnit(state, { ...enemy, side: 'enemy' });
   runEvents(state, { start: true });
   runEvents(state, { turn: 1, phase: 'player' });
@@ -110,7 +116,8 @@ function matches(state, when, trigger) {
   if (when.enter) {
     if (!trigger.acted) return false;
     const [x1, y1, x2, y2] = when.enter.rect;
-    return living(state).some(unit => unit.side === (when.enter.side || 'player') && unit.x >= x1 && unit.x <= x2 && unit.y >= y1 && unit.y <= y2);
+    return living(state).some(unit => unit.side === (when.enter.side || 'player') && (!when.enter.who || unit.id === when.enter.who)
+      && unit.x >= x1 && unit.x <= x2 && unit.y >= y1 && unit.y <= y2);
   }
   if (when.plundered) return Boolean(trigger.plundered);
   if (when.recruited) return Boolean(trigger.recruited);
@@ -137,7 +144,8 @@ function applyStep(state, step) {
     const uids = [];
     for (const entry of step.spawn) {
       if (!allowed(entry, state.difficulty)) continue;
-      const unit = addUnit(state, entry);
+      const reserve = entry.side === 'player' ? state.reserve?.[entry.id] : null;
+      const unit = addUnit(state, reserve ? { ...reserve, ...entry } : entry);
       if (entry.side === 'enemy' && state.phase === 'enemy') unit.acted = true; // arrives, acts next turn
       uids.push(unit.uid);
     }
@@ -152,6 +160,15 @@ function applyStep(state, step) {
       uids.push(unit.uid);
     }
     if (uids.length) state.fx.push({ type: 'surrender', uids });
+  }
+  // Ambushed troops inside `rect` panic for `turns` of their own phases.
+  if (step.panic) {
+    const [x1, y1, x2, y2] = step.panic.rect;
+    const caught = living(state).filter(unit => unit.side === 'enemy' && CLASSES[unit.cls].trait !== 'surrender'
+      && unit.x >= x1 && unit.x <= x2 && unit.y >= y1 && unit.y <= y2);
+    for (const unit of caught) unit.buffs = unit.buffs.filter(buff => buff.type !== 'panic').concat({ type: 'panic', turns: step.panic.turns || 2 });
+    state.stats.lured += caught.length;
+    if (caught.length) state.fx.push({ type: 'panic', uids: caught.map(unit => unit.uid) });
   }
   if (step.wake) for (const unit of state.units.filter(u => u.tag === step.wake || u.id === step.wake)) if (unit.ai) unit.ai.awake = true;
   if (step.flag) { state.flags[step.flag] = true; runEvents(state, { flag: step.flag }); }
@@ -328,23 +345,24 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
   unit.sp -= SPELLS[spellId].cost;
   if (word) state.words.push({ ...word, spell: spellId });
   const amount = spellAmount(state, unit, spellId, target, power);
+  const learned = power >= 1 ? WORD_EXP : 1;
   if (spellId === 'fire') {
     const dealt = Math.min(target.hp, amount);
     target.hp -= dealt;
     state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount, power });
     const killed = target.hp <= 0;
-    giveExp(state, unit, expFor(unit, target, killed) + 4);
+    giveExp(state, unit, (expFor(unit, target, killed) + 4) * learned);
     if (killed) knockOut(state, target, unit);
     else runEvents(state, { damaged: true });
   } else if (spellId === 'heal') {
     const healed = Math.min(amount, target.stats.maxHp - target.hp);
     target.hp += healed;
     state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount: healed, power });
-    giveExp(state, unit, 8 + Math.round(healed / 6));
+    giveExp(state, unit, (8 + Math.round(healed / 6)) * learned);
   } else if (spellId === 'rally') {
     target.buffs = target.buffs.filter(buff => buff.type !== 'rally').concat({ type: 'rally', amount, turns: 2 });
     state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount, power });
-    giveExp(state, unit, 12);
+    giveExp(state, unit, 12 * learned);
   }
   finishAction(state, unit);
   return state;

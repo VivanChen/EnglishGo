@@ -7,7 +7,7 @@
 // common one (see data/progression.js); their weapons are in data/weapons.js.
 export const UNITS = {
   hero: {
-    name: '{name}', title: '行軍參謀', cls: 'sage', trait: 'skybook', lv: 1,
+    name: '{name}', title: '行軍參謀', cls: 'sage', trait: 'skybook', lv: 3,
     abilities: { strength: 34, leadership: 63, intelligence: 94 },
     sprite: 'hero', portrait: 'hero',
   },
@@ -47,7 +47,17 @@ export const UNITS = {
   han_archer: {
     name: '官軍弩手', title: '弓兵', generic: true, cls: 'archer', lv: 4,
     abilities: { strength: 56, leadership: 53, intelligence: 46 },
-    sprite: 'han_archer', portrait: 'zoujing',
+    sprite: 'han_archer', portrait: 'han_soldier',
+  },
+  han_soldier: {
+    name: '青州守軍', title: '步兵', generic: true, cls: 'infantry', lv: 5,
+    abilities: { strength: 52, leadership: 58, intelligence: 40 },
+    sprite: 'han_soldier', portrait: 'han_soldier',
+  },
+  han_rider: {
+    name: '官軍騎兵', title: '騎兵', generic: true, cls: 'cavalry', lv: 5,
+    abilities: { strength: 58, leadership: 50, intelligence: 42 },
+    sprite: 'han_rider', portrait: 'han_soldier',
   },
   elder: {
     name: '王老伯', title: '百姓', cls: 'civilian', lv: 1,
@@ -105,6 +115,11 @@ export const UNITS = {
     abilities: { strength: 80, leadership: 73, intelligence: 55 },
     sprite: 'cheng', portrait: 'cheng',
   },
+  guanhai: {
+    name: '管亥', title: '黃巾渠帥', cls: 'brute', lv: 10, general: true, boss: true, hpBonus: 18,
+    abilities: { strength: 90, leadership: 64, intelligence: 33 },
+    sprite: 'guanhai', portrait: 'guanhai',
+  },
 };
 
 // Speakers in story scenes who never appear as units.
@@ -114,5 +129,7 @@ export const SPEAKERS = {
   villager: { name: '村民', portrait: 'villager' },
   rebel: { name: '黃巾兵', portrait: 'rebel' },
   taoist: { name: '黃巾道士', portrait: 'taoist' },
+  gongjing: { name: '龔景', portrait: 'gongjing' },
+  messenger: { name: '信使', portrait: 'han_soldier' },
   trio: { name: '劉備・關羽・張飛', portrait: 'liubei' },
 };

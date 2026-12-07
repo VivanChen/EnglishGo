@@ -17,12 +17,14 @@ export const TERRAIN = {
   ruins: { name: '廢墟', en: 'Ruins', cost: { foot: 1, horse: 1 }, def: 0.05, fire: 1 },
   camp: { name: '營寨', en: 'Camp', cost: { foot: 1, horse: 1 }, def: 0.2, fire: 1, heal: 0.15 },
   bigtree: { name: '古樹', en: 'Old Tree', cost: { foot: 2, horse: 3 }, def: 0.2, fire: 1.3, high: true },
+  wall: { name: '城牆', en: 'City Wall', cost: { foot: null, horse: null }, def: 0, fire: 0.5 },
+  gate: { name: '城門', en: 'City Gate', cost: { foot: 1, horse: 1 }, def: 0.25, fire: 0.8, heal: 0.15 },
 };
 
 // One character per tile in a scenario's map rows.
 export const MAP_KEYS = {
   '.': 'plain', '=': 'road', f: 'forest', h: 'hill', m: 'mountain', '~': 'river', _: 'ford',
-  b: 'bridge', v: 'village', r: 'ruins', c: 'camp', T: 'bigtree',
+  b: 'bridge', v: 'village', r: 'ruins', c: 'camp', T: 'bigtree', W: 'wall', G: 'gate',
 };
 
 // `kind` drives the advantage triangle: horse beats foot, foot beats bow,
@@ -83,7 +85,7 @@ export const TRAITS = {
   formation: { name: '列陣', en: 'Formation', text: '每有一名相鄰的步兵系友軍，防禦 +10%（最多 +20%）。' },
   charge: { name: '衝鋒', en: 'Charge', text: '移動 4 格以上再攻擊，傷害 +20%。' },
   highground: { name: '居高', en: 'High Ground', text: '站在丘陵、山地或古樹上，射程 +1。' },
-  skybook: { name: '天書', en: 'Skybook', text: '可施展天書策略。全力詠唱拼出單字，威力 ×1.4。每場戰鬥第一次受到致命傷時，天書護主，留下 1 點兵力。' },
+  skybook: { name: '天書', en: 'Skybook', text: '可施展天書策略。答對單字，策略得到的經驗 ×1.5；全力詠唱拼出單字，威力 ×1.4。每場戰鬥第一次受到致命傷時，天書護主，留下 1 點兵力。' },
   surrender: { name: '願降', en: 'Will Surrender', text: '劉備或軍師相鄰時，可以「招降」，不必擊倒。我軍反擊時會手下留情，不會打倒他們。' },
   evacuate: { name: '撤離', en: 'Evacuate', text: '走到撤離點後可以「撤離」，平安離開戰場。' },
   talisman: { name: '符咒', en: 'Talisman', text: '每張符咒可以治療 2 格內的友軍，或對 2 格內施放妖術（以策略力抵禦）。反擊時不用符咒，只能用木杖還手。' },

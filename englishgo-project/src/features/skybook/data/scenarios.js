@@ -27,7 +27,7 @@ export const ZHUO = {
   ],
   exits: [{ x: 10, y: 8 }, { x: 10, y: 7 }],
   deploy: [
-    { id: 'hero', x: 5, y: 5, lv: 1 },
+    { id: 'hero', x: 5, y: 5, lv: 3 },
     { id: 'elder', x: 4, y: 2 },
     { id: 'lian', x: 6, y: 2 },
     { id: 'liubei', x: 8, y: 7, lv: 3 },
@@ -73,7 +73,7 @@ export const ZHUO = {
       ],
     },
     { id: 'tip-evac', when: { turn: 1, phase: 'player' }, do: [{ tip: '「百姓」不會打仗。賊兵正忙著搶糧，趁這回合帶王老伯和阿蓮往右下角發光的撤離點走，到了選「撤離」就能平安離開。' }] },
-    { id: 'tip-book', when: { turn: 2, phase: 'player' }, do: [{ tip: '主角選「天書」可以施展策略：答對英文單字發揮全力，選「全力詠唱」拼出單字，威力 ×1.4！答錯也能施放，只是威力減半。' }] },
+    { id: 'tip-book', when: { turn: 2, phase: 'player' }, do: [{ tip: '主角選「天書」可以施展策略：答對英文單字發揮全力，經驗也多 50%；選「全力詠唱」拼出單字，威力 ×1.4！答錯也能施放，只是威力減半。' }] },
     {
       id: 'ambush', when: { turn: 3, phase: 'player' }, do: [
         { spawn: [
@@ -121,7 +121,7 @@ export const DAXING = {
     // levels are added to whatever each unit reached at Zhuo. `lv` is the
     // level at Zhuo, for a battle started without a save.
     { id: 'liubei', x: 6, y: 10, lv: 3, drill: 2 },
-    { id: 'hero', x: 5, y: 11, lv: 1, drill: 2 },
+    { id: 'hero', x: 5, y: 11, lv: 3, drill: 1 },
     { id: 'guanyu', x: 7, y: 10, lv: 5, drill: 1 },
     { id: 'zhangfei', x: 6, y: 9, lv: 5, drill: 1 },
     { id: 'militia', x: 5, y: 9, lv: 2, drill: 2 },
@@ -259,4 +259,191 @@ export const DAXING = {
   },
 };
 
-export const SCENARIOS = { zhuo: ZHUO, daxing: DAXING };
+// ─── 第一章 · 青州解圍 ──────────────────────────────────────────────────────
+// Liu Bei feigns a retreat to draw the besiegers into the valley, then the
+// gong calls Guan Yu and Zhang Fei down from the ridges on either side. Once
+// the army pushes back to the walls, Governor Gong Jing sallies out.
+const ambushed = state => ['gong', 'gong-late'].some(id => state.fired.includes(id));
+const sallied = state => ['sally', 'sally-late'].some(id => state.fired.includes(id));
+const BROTHERS = [{ id: 'guanyu', side: 'player', x: 3, y: 5 }, { id: 'zhangfei', side: 'player', x: 10, y: 5 }];
+const SALLY = [
+  { spawn: [{ id: 'han_soldier', side: 'player', x: 6, y: 0 }, { id: 'han_rider', side: 'player', x: 6, y: 0 }] },
+  { say: [
+    T('gongjing', '援軍到了！開城門——青州的弟兄們，隨我殺出去！'),
+    T('guanhai', '什麼？城裡的縮頭烏龜也敢出來？'),
+    think('龔景開城出擊了！前後夾攻，管亥跑不掉了！'),
+  ] },
+  { wake: 'guanhai' },
+];
+
+export const QINGZHOU = {
+  id: 'qingzhou',
+  chapter: '第一章',
+  title: '青州解圍',
+  en: 'The Relief of Qingzhou',
+  bg: 'qingzhou',
+  map: [
+    'WWWWWWGWWWWWWW',
+    '.cc...=...cc..',
+    '..c.f.=.f..c..',
+    '......=.......',
+    'f.....=.....f.',
+    'hhhh..=...hhhh',
+    'mhhf..=...fhhm',
+    'mhTf..==..fhhm',
+    'hhhh...=..hhhh',
+    'f......=.....f',
+    '.......=......',
+    'ff.....=....ff',
+    'fff....=....ff',
+  ],
+  treasure: { x: 11, y: 1, item: 'warDrum' },
+  ambush: [{ x: 13, y: 10 }, { x: 13, y: 11 }, { x: 12, y: 12 }],
+  // Where Liu Bei must end a move to beat the gong.
+  signals: [
+    { x: 6, y: 11, label: '鳴金', who: 'liubei', until: ['gong', 'gong-late'] },
+    { x: 7, y: 11, label: '鳴金', who: 'liubei', until: ['gong', 'gong-late'] },
+  ],
+  deploy: [
+    // The feint: Liu Bei's column stands right before the rebel lines.
+    { id: 'liubei', x: 6, y: 4, lv: 6, minLv: 6 },
+    { id: 'zoujing', x: 7, y: 4, lv: 5 },
+    { id: 'hero', x: 5, y: 5, lv: 6, minLv: 5 },
+    { id: 'militia', x: 6, y: 5, lv: 4 },
+    { id: 'militia_archer', x: 4, y: 5, lv: 5 },
+    { id: 'han_archer', x: 8, y: 5, lv: 4 },
+  ],
+  // Hidden on the ridges until the gong sounds.
+  reserve: [{ id: 'guanyu', lv: 7 }, { id: 'zhangfei', lv: 7 }],
+  enemies: [
+    // The siege line before the gate. Guan Hai leaves it only when the garrison sallies.
+    { id: 'guanhai', x: 6, y: 1, ai: { type: 'guard', leash: 2, radius: 3, wakeTurn: 9 } },
+    { id: 'yt_brute', x: 5, y: 1, lv: 6, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'yt_taoist', x: 7, y: 1, lv: 5, ai: { type: 'guard', leash: 3, radius: 4 } },
+    { id: 'yt_brute', x: 8, y: 1, lv: 6, hardOnly: true, ai: { type: 'guard', leash: 2, radius: 3 } },
+    // The two siege camps.
+    { id: 'yt_archer', x: 1, y: 1, lv: 5, ai: { type: 'hold', radius: 4 } },
+    { id: 'yt_soldier', x: 2, y: 2, lv: 5, ai: { type: 'hold', radius: 3 } },
+    { id: 'yt_archer', x: 11, y: 1, lv: 5, ai: { type: 'hold', radius: 4 } },
+    { id: 'yt_soldier', x: 10, y: 2, lv: 5, ai: { type: 'hold', radius: 3 } },
+    { id: 'refugee', x: 3, y: 1, lv: 3, ai: { type: 'guard', leash: 1, radius: 1 } },
+    { id: 'refugee', x: 12, y: 2, lv: 3, ai: { type: 'guard', leash: 1, radius: 1 } },
+    { id: 'refugee', x: 1, y: 4, lv: 3, ai: { type: 'guard', leash: 1, radius: 1 } },
+    { id: 'refugee', x: 12, y: 4, lv: 3, ai: { type: 'guard', leash: 1, radius: 1 } },
+    // The vanguard that chases the feigned retreat.
+    { id: 'yt_rider', x: 3, y: 2, lv: 4, ai: { type: 'charge' } },
+    { id: 'yt_rider', x: 9, y: 2, lv: 4, ai: { type: 'charge' } },
+    { id: 'yt_soldier', x: 5, y: 2, lv: 5, ai: { type: 'charge' } },
+    { id: 'yt_soldier', x: 7, y: 2, lv: 5, ai: { type: 'charge' } },
+    { id: 'yt_taoist', x: 8, y: 3, lv: 5, ai: { type: 'charge' } },
+    { id: 'yt_soldier', x: 4, y: 3, lv: 4, notEasy: true, ai: { type: 'charge' } },
+    { id: 'yt_rider', x: 10, y: 3, lv: 6, hardOnly: true, ai: { type: 'charge' } },
+  ],
+  win: { defeat: 'guanhai', text: '擊退黃巾渠帥管亥，解青州之圍' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 20,
+  par: 13,
+  objectives: {
+    win: '擊退黃巾渠帥 管亥',
+    lose: '劉備或軍師撤退／超過 20 回合',
+  },
+  bonus: [
+    { id: 'lure', text: '誘敵深入：鳴金時有 4 名以上敵兵在山谷裡', check: state => state.stats.lured >= 4 },
+    { id: 'mercy', text: '願降者不殺：沒有擊倒任何流民', check: state => state.stats.refugeesDown === 0 },
+    { id: 'duel', text: '關羽在單挑中擊敗管亥', check: state => state.stats.duelsWon > 0 },
+    { id: 'treasure', text: '找到黃巾營寨裡的戰鼓', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '13 回合內獲勝', check: state => state.turn <= 13 },
+  ],
+  duels: [
+    {
+      hero: 'guanyu', foe: 'guanhai',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * 0.6,
+      locked: '管亥：「哼，先砍得動我再說！」（讓管亥兵力低於 60% 後才能單挑）',
+      intro: [T('guanhai', '紅臉的！聽說程遠志是你砍的？'), T('guanyu', '正是關某。管亥，放下大刀，可留你一命。'), T('guanhai', '哈！問問我這口刀答不答應！')],
+      win: [{ who: 'narrator', text: '兩人刀來刀往數十回合——青龍偃月刀一記橫掃，劈斷了管亥的刀柄！' }, T('guanyu', '（撫鬚）此人武藝不凡，可惜走錯了路。')],
+      lose: [T('guanhai', '哈哈哈！關雲長，也不過如此！'), T('guanyu', '……好大的力氣。')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('天書……字跡模糊了……'), T('liubei', '{zi}！全軍後撤，保護{zi}！')],
+    guanhai: [T('guanhai', '可惡……今天算你們走運！撤！'), T('rebel', '渠帥跑了！快逃啊！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
+    zoujing: [T('zoujing', '鄒某先退，玄德保重！')],
+    militia: [T('militia', '對不住，俺撐不住了！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          T('guanhai', '哈哈哈！昨天才被打跑，今天又來送死？劉備，你那幾百個鄉勇，夠我塞牙縫嗎？'),
+          T('liubei', '（低聲）{zi}，照計畫行事。'),
+          T('zoujing', '擂鼓！做做樣子就好，別真的殺進去。'),
+          think('先佯敗，把賊兵引進山谷。等玄德公退到南邊的鳴金處，雲長和翼德就會殺出來！'),
+        ] },
+        { tip: '這一仗要「誘敵」：讓劉備退回南邊發光的「鳴金」處，在那裡結束行動，就會敲鑼發動伏兵。追進山谷的敵兵越多，伏兵越有效；拖到第 4 回合，關羽、張飛也會自己殺出來，但敵軍就不會亂了。' },
+      ],
+    },
+    { id: 'chase', when: { turn: 1, phase: 'enemy' }, do: [{ say: [T('rebel', '劉備又要逃了！弟兄們，追啊！'), T('guanhai', '一個也別放跑！')] }] },
+    {
+      id: 'gong', when: { enter: { rect: [6, 11, 7, 11], who: 'liubei' } }, if: state => !ambushed(state), do: [
+        { say: [T('liubei', '鳴金——！'), { who: 'narrator', text: '鑼聲響徹山谷。兩側山嶺上，伏兵一齊殺出！' }] },
+        { spawn: BROTHERS },
+        { panic: { rect: [3, 4, 10, 10], turns: 2 } },
+        { say: [T('guanyu', '關雲長在此！賊兵哪裡走！'), T('zhangfei', '燕人張翼德來也！哇呀呀——！'), T('rebel', '有、有埋伏！'), think('成功了！就是現在——三路夾擊！')] },
+        { tip: '伏兵發動！山谷裡的黃巾兵陷入「混亂」：攻擊、防禦各 −20%，到下個我方回合結束為止。關羽、張飛這回合就能行動，趁亂殺回去！' },
+      ],
+    },
+    {
+      id: 'gong-late', when: { turn: 4, phase: 'player' }, if: state => !ambushed(state), do: [
+        { spawn: BROTHERS },
+        { say: [T('zhangfei', '大哥怎麼還不鳴金？俺等不及了！'), T('guanyu', '三弟！……也罷，殺！'), think('伏兵太早現身，賊兵沒有亂……只能硬拚了！')] },
+        { tip: '劉備沒有回到鳴金處，關羽、張飛按捺不住先殺出來了。這次敵軍沒有陷入混亂。' },
+      ],
+    },
+    { id: 'sally', when: { enter: { rect: [0, 0, 13, 3] } }, if: state => ambushed(state) && !sallied(state), do: SALLY },
+    { id: 'sally-late', when: { turn: 9, phase: 'player' }, if: state => !sallied(state), do: SALLY },
+    {
+      id: 'ambush', when: { turn: 6, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'yt_rider', side: 'enemy', x: 13, y: 10, lv: 5, tag: 'ambush' },
+          { id: 'yt_soldier', side: 'enemy', x: 13, y: 11, lv: 5, tag: 'ambush' },
+          { id: 'yt_archer', side: 'enemy', x: 12, y: 12, lv: 5, tag: 'ambush', notEasy: true },
+          { id: 'yt_brute', side: 'enemy', x: 13, y: 12, lv: 6, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [T('rebel', '繞到後面去！抄了他們的營寨！'), think('東南邊……是天書說的騎兵！')] },
+      ],
+    },
+    { id: 'guanhai-hurt', when: { hpBelow: ['guanhai', 0.5] }, do: [{ say: [T('guanhai', '好小子……有兩下子！')] }] },
+    { id: 'first-recruit', when: { recruited: true }, do: [{ say: [T('rebel', '城裡有糧……我們只是餓壞了。'), T('liubei', '放下鋤頭吧。青州的糧，會分給每一個人。')] }] },
+    { id: 'guanhai-down', when: { defeated: 'guanhai' }, do: [{ surrender: true }] },
+  ],
+  report: {
+    title: 'Scout Report · Qingzhou',
+    lines: [
+      { en: 'Guan Hai, the rebel chief, stands in front of the city gate.', zh: '黃巾渠帥管亥守在城門前。' },
+      { en: 'His army is big, but his men are tired and hungry.', zh: '他的軍隊很龐大，但士兵又累又餓。' },
+      { en: 'When we run back, they will chase us into the valley.', zh: '我們一往回跑，他們就會追進山谷。' },
+      { en: 'Beat the gong, and our friends will jump out from the hills.', zh: '一敲鑼，我們的伙伴就會從山上殺出來。' },
+      { en: 'Later, some riders will come around from the southeast.', zh: '稍後，有些騎兵會從東南方繞過來。' },
+      { en: 'The rebels keep a war drum in the small camp by the east wall.', zh: '黃巾軍把一面戰鼓放在東邊城牆旁的小營寨裡。' },
+    ],
+    glossary: {
+      chief: '首領', front: '前面', gate: '城門', army: '軍隊', tired: '疲累的', hungry: '飢餓的', chase: '追趕',
+      valley: '山谷', beat: '敲打', gong: '鑼', friends: '朋友；伙伴', jump: '跳', hills: '山丘', later: '稍後',
+      riders: '騎兵', southeast: '東南方', keep: '存放', drum: '鼓', camp: '營地', east: '東方', wall: '城牆',
+    },
+    questions: [
+      {
+        q: '根據軍情，戰鼓放在哪裡？', options: ['東邊城牆旁的小營寨', '西邊山丘的大樹下', '南邊我軍的營地', '城門前的大路上'], answer: 0,
+        reward: 'treasure', rewardText: '天書在地圖上標出了戰鼓的位置！',
+      },
+      {
+        q: '稍後，騎兵會從哪個方向繞過來？', options: ['西北方', '東南方', '正北方', '西南方'], answer: 1,
+        reward: 'ambush', rewardText: '敵軍包抄的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+export const SCENARIOS = { zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU };
