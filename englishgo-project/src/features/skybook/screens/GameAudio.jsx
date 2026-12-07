@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SPEED_LABEL } from './common.jsx';
+import { Score } from '../music.js';
 
 const ChineseAudio = createContext({});
 export const NarrationProvider = ChineseAudio.Provider;
@@ -32,33 +33,30 @@ export function useQuietMode() {
 }
 
 export function useScore(track, enabled) {
-  const player = useRef(null);
+  const score = useRef(null);
+  const ducked = useRef(false);
   useEffect(() => {
     if (!enabled || !track) return undefined;
-    const audio = player.current || new Audio();
-    player.current = audio;
-    audio.src = `/audio/skybook/${track}.mp3`;
-    audio.loop = true;
-    audio.volume = 0.18;
-    const resume = () => {
-      if (!document.hidden && audio.paused) audio.play()?.catch(() => {});
-    };
-    const visibility = () => { if (document.hidden) audio.pause(); else resume(); };
-    resume();
-    // Safari can require the first gesture on this document before playing a score.
-    window.addEventListener('click', resume, true);
+    const current = new Score(`/audio/skybook/${track}.mp3`);
+    score.current = current;
+    if (ducked.current) current.duck(true);
+    current.start();
+    const resume = () => current.resume();
+    const visibility = () => { if (document.hidden) current.pause(); else current.resume(); };
+    // Browsers hold a score until the first gesture on the page.
+    window.addEventListener('pointerdown', resume, true);
     window.addEventListener('keydown', resume, true);
     document.addEventListener('visibilitychange', visibility);
     return () => {
-      window.removeEventListener('click', resume, true);
+      window.removeEventListener('pointerdown', resume, true);
       window.removeEventListener('keydown', resume, true);
       document.removeEventListener('visibilitychange', visibility);
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
+      current.stop();
+      if (score.current === current) score.current = null;
     };
   }, [track, enabled]);
-  return useCallback(active => { if (player.current) player.current.volume = active ? 0.07 : 0.18; }, []);
+  // Dips the score under a spoken line.
+  return useCallback(active => { ducked.current = active; score.current?.duck(active); }, []);
 }
 
 export function GameSettings({ settings, onSetting }) {
