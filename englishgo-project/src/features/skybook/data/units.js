@@ -2,6 +2,7 @@
 // abilities determine battle stats. Scenarios and saves can override its
 // joining level. `sprite` and `portrait` name files under /images/skybook/.
 // The protagonist's sprite and portrait depend on the player's choice.
+// `generic` troops are unnamed soldiers: their retreat does not lower the rank.
 export const UNITS = {
   hero: {
     name: '{name}', title: '行軍參謀', cls: 'sage', trait: 'skybook', lv: 1,
@@ -29,17 +30,17 @@ export const UNITS = {
     sprite: 'zoujing', portrait: 'zoujing',
   },
   militia: {
-    name: '鄉勇', title: '步兵', cls: 'infantry', lv: 2, hpBonus: -2,
+    name: '鄉勇', title: '步兵', generic: true, cls: 'infantry', lv: 2, hpBonus: -2,
     abilities: { strength: 42, leadership: 40, intelligence: 37 },
     sprite: 'militia', portrait: 'villager',
   },
   militia_archer: {
-    name: '鄉勇弓手', title: '弓兵', cls: 'archer', lv: 2, hpBonus: -2,
+    name: '鄉勇弓手', title: '弓兵', generic: true, cls: 'archer', lv: 2, hpBonus: -2,
     abilities: { strength: 44, leadership: 38, intelligence: 41 },
     sprite: 'militia_archer', portrait: 'villager',
   },
   han_archer: {
-    name: '官軍弩手', title: '弓兵', cls: 'archer', lv: 4,
+    name: '官軍弩手', title: '弓兵', generic: true, cls: 'archer', lv: 4,
     abilities: { strength: 56, leadership: 53, intelligence: 46 },
     sprite: 'han_archer', portrait: 'zoujing',
   },

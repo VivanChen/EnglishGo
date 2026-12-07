@@ -428,6 +428,8 @@
 .sb-bar em { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #3fb64a, #8ef27d); }
 .sb-card.side-enemy .sb-bar.is-hp em { background: linear-gradient(90deg, #e2452c, #ff9c6e); }
 .sb-bar.is-sp em { background: linear-gradient(90deg, #3d7fd1, #9fd2ff); }
+.sb-bar.is-charm em { background: linear-gradient(90deg, #7a3fc4, #d3a8ff); }
+.sb-card-line.is-vital { color: #ffd08a; font-weight: 800; }
 .sb-bar b { min-width: 58px; text-align: right; font-variant-numeric: tabular-nums; }
 .sb-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .sb-stats div { padding: 4px 6px; border-radius: 7px; background: rgba(0, 0, 0, .28); }
@@ -625,6 +627,8 @@
 .sb-result-goals i, .sb-goals li i { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 12px; font-weight: 900; color: #fff; background: #9b8a6a; }
 .sb-result-goals li.is-ok i, .sb-goals li.is-ok i { background: var(--sb-jade); }
 .sb-result-goals li.is-off, .sb-goals li.is-off { color: #7a6a4c; }
+.sb-result-goals li.is-note { color: #7a6a4c; font-weight: 600; }
+.sb-brief-drill { font-weight: 700; }
 .sb-mvp { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(226, 176, 74, .2); }
 .sb-mvp .sb-portrait { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; object-position: top; background: #d9c493; border: 2px solid var(--sb-gold); }
 .sb-mvp small { display: block; font-weight: 900; letter-spacing: .2em; color: var(--sb-red); font-size: 12px; }

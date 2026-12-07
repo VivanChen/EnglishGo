@@ -193,6 +193,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
             if (!mounted.current) return;
             target.hp = Math.max(0, target.hp - fx.dmg);
             push();
+            if (fx.spared) { float(unit, '手下留情', 'note'); await wait(450); }
             break;
           }
           const dx = Math.sign(target.x - unit.x), dy = Math.sign(target.y - unit.y);
@@ -202,7 +203,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           push();
           setMotion({ [unit.uid]: { lunge: [dx, dy] }, [target.uid]: { hurt: true } });
           float(target, fx.crit ? `${fx.dmg}!` : `${fx.dmg}`, fx.crit ? 'crit' : 'dmg');
-          if (fx.counter) float(unit, '反擊', 'note');
+          if (fx.counter) float(unit, fx.spared ? '手下留情' : '反擊', 'note');
           if (fx.crit) burst(target.x, target.y, 'slash');
           play(fx.duel || fx.crit ? 'crit' : 'hit');
           await wait(fx.counter ? 430 : 520);
@@ -230,6 +231,15 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           push();
           float(unit, `+${fx.amount}`, 'heal');
           if (fx.source === 'herb') { burst(unit.x, unit.y, 'heal'); play('heal'); await wait(650); } else await wait(140);
+          break;
+        case 'guard':
+          if (!unit) break;
+          focus(unit);
+          burst(unit.x, unit.y, 'rally');
+          float(unit, '天書護主', 'buff');
+          play('levelup');
+          await wait(550);
+          await showTip(`無字天書忽然發出金光，替${unitName(unit, profile)}擋下了致命的一擊！兵力只剩 1，快退到安全的地方——這一戰，天書不會再護主了。`);
           break;
         case 'sp':
           if (!unit) break;
@@ -610,6 +620,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           {units.filter(unit => !unit.out && !unit.hidden).map(unit => {
             const m = motion[unit.uid] || {};
             const pct = Math.max(0, Math.round((unit.hp / unit.stats.maxHp) * 100));
+            const vital = unit.side === 'player' && scenario.lose?.includes(unit.id);
             const asleep = unit.side === 'enemy' && !shown && !isAwake(state, unit) && CLASSES[unit.cls].trait !== 'surrender';
             const classes = ['sb-unit', `side-${unit.side}`, `k-${CLASSES[unit.cls].kind}`,
               unit.acted && unit.side === 'player' && state.phase === 'player' ? 'is-acted' : '',
@@ -618,7 +629,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
             return <div key={unit.uid} className={classes} style={tileStyle(unit.x, unit.y, { zIndex: 10 + unit.y * 10 + 5, '--lx': m.lunge?.[0] || 0, '--ly': m.lunge?.[1] || 0 })}>
               <span className="sb-unit-base"/>
               <img src={`${IMG}/units/${spriteOf(unit, profile)}.webp`} alt={unitName(unit, profile)} draggable="false" className={unit.side === 'enemy' ? 'is-mirrored' : ''}/>
-              {(unit.boss || unit.general || unit.id === 'liubei') && <span className={`sb-unit-badge ${unit.boss ? 'is-boss' : unit.id === 'liubei' ? 'is-lord' : ''}`}>{unit.boss ? '帥' : unit.id === 'liubei' ? '主' : '將'}</span>}
+              {(unit.boss || unit.general || vital) && <span className={`sb-unit-badge ${unit.boss ? 'is-boss' : vital ? 'is-lord' : ''}`} title={vital ? '撤退就會敗北' : undefined}>{unit.boss ? '帥' : vital ? (unit.trait === 'skybook' ? '師' : '主') : '將'}</span>}
               {asleep && <span className="sb-unit-sleep" title="守備中">守</span>}
               {unit.buffs?.some(buff => buff.type === 'rally') && <span className="sb-unit-buff" title="鼓舞">▲</span>}
               <span className="sb-unit-hp"><i style={{ width: `${pct}%` }} className={pct < 35 ? 'is-low' : ''}/></span>
@@ -791,6 +802,8 @@ function UnitCard({ unit, state, profile, onBack, children }) {
     </div>
     <div className="sb-bar is-hp"><span>兵力</span><i><em style={{ width: `${(unit.hp / unit.stats.maxHp) * 100}%` }}/></i><b>{unit.hp}/{unit.stats.maxHp}</b></div>
     {unit.stats.maxSp > 0 && <div className="sb-bar is-sp"><span>天書</span><i><em style={{ width: `${(unit.sp / unit.stats.maxSp) * 100}%` }}/></i><b>{unit.sp}/{unit.stats.maxSp}</b></div>}
+    {unit.maxCharms > 0 && <div className="sb-bar is-charm"><span>符咒</span><i><em style={{ width: `${(unit.charms / unit.maxCharms) * 100}%` }}/></i><b>{unit.charms}/{unit.maxCharms}</b></div>}
+    {unit.side === 'player' && state.outcome == null && scenarioOf(state).lose?.includes(unit.id) && <p className="sb-card-line is-vital">撤退就會敗北{unit.trait === 'skybook' ? `・天書護主${unit.guardUsed ? '本戰已用過' : '可擋下一次致命傷'}` : ''}</p>}
     {children}
     {beats && <p className="sb-card-line">剋制 <b>{KIND_NAME[beats]}</b>・受制於 <b>{KIND_NAME[fears]}</b></p>}
     {cls.kind === 'bow' && e.terrain.high && <p className="sb-card-line">佔據高地 · 最遠射程 +1 格</p>}

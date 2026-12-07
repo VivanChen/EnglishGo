@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { SCENARIOS } from '../data/scenarios.js';
+import { UNITS } from '../data/units.js';
+import { drillGains } from '../engine/battle.js';
 import { play } from '../sound.js';
-import { IMG } from './common.jsx';
+import { IMG, fill } from './common.jsx';
 import Treasury from './Treasury.jsx';
 import { ReadLine } from './GameAudio.jsx';
 
@@ -18,6 +20,7 @@ export default function Briefing({ id, save, onEquip, speak, onStart }) {
   const [word, setWord] = useState(null);
   const [answers, setAnswers] = useState({});
   const done = report.questions.every((_, i) => answers[i] != null);
+  const drilled = drillGains(scenario, save?.roster);
 
   const answer = (qi, oi) => {
     if (answers[qi] != null) return;
@@ -46,6 +49,8 @@ export default function Briefing({ id, save, onEquip, speak, onStart }) {
         <p><b className="is-win">勝利</b>{scenario.objectives.win}</p>
         <p><b className="is-lose">敗北</b>{scenario.objectives.lose}</p>
         <p className="sb-muted">額外目標：{scenario.bonus.map(goal => goal.text).join('・')}</p>
+        {drilled.length > 0 && <p className="sb-brief-drill"><b className="is-win">操練</b>數週苦練，全軍升級：{drilled.map(gain =>
+          `${gain.id === 'hero' ? save?.profile?.name || '軍師' : fill(UNITS[gain.id].name, save?.profile)} Lv ${gain.from}→${gain.to}`).join('・')}</p>}
       </div>
 
       <section className="sb-report">

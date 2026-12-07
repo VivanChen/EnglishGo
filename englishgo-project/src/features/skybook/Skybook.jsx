@@ -4,7 +4,8 @@ import { buildRunePool } from '../echo-archive/chant.js';
 import { SCENARIOS } from './data/scenarios.js';
 import { CAMPAIGN } from './data/story.js';
 import { heroStageAt, heroStageForBattle } from './data/progression.js';
-import { battleRank, createBattle, rosterAfter } from './engine/battle.js';
+import { CLASSES } from './data/classes.js';
+import { battleRank, charmsFor, createBattle, rosterAfter } from './engine/battle.js';
 import { battleStats } from './engine/combat.js';
 import { assignTreasure, collectTreasures, ownedTreasures } from './engine/treasures.js';
 import { play, setSoundEnabled } from './sound.js';
@@ -54,7 +55,9 @@ export function battleFor(save, id, { resume = true } = {}) {
     // disturbing damage taken, spent SP, equipment or the turn in progress.
     const units = state.units.map(unit => {
       const heroStage = unit.id === 'hero' ? stage : 0;
-      return { ...unit, heroStage, stats: battleStats(unit.id, unit.lv, unit.side, state.difficulty, heroStage) };
+      // Taoists saved before charms existed get a full set.
+      const charms = CLASSES[unit.cls].magic && unit.charms == null ? { charms: charmsFor(state.difficulty), maxCharms: charmsFor(state.difficulty) } : {};
+      return { ...unit, ...charms, heroStage, stats: battleStats(unit.id, unit.lv, unit.side, state.difficulty, heroStage) };
     });
     const collected = state.treasure?.found ? [state.treasure.item] : [];
     const treasures = collectTreasures(ownedTreasures(save), state.treasures, collected, units.map(unit => unit.equip));

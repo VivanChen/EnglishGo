@@ -11,9 +11,9 @@ const K = 28; // defence softening: damage × K / (K + defence)
 
 // Enemy stats by difficulty.
 export const DIFFICULTY = {
-  easy: { name: '初陣', en: 'Recruit', enemy: 0.8, undo: Infinity, kill: 10, noise: 14, focus: 0 },
-  normal: { name: '標準', en: 'Officer', enemy: 1, undo: 3, kill: 25, noise: 6, focus: 2 },
-  hard: { name: '名將', en: 'General', enemy: 1.12, undo: 0, kill: 55, noise: 0, focus: 8 },
+  easy: { name: '初陣', en: 'Recruit', enemy: 0.8, undo: Infinity, kill: 10, noise: 14, focus: 0, charms: 2 },
+  normal: { name: '標準', en: 'Officer', enemy: 1, undo: 3, kill: 25, noise: 6, focus: 2, charms: 3 },
+  hard: { name: '名將', en: 'General', enemy: 1.12, undo: 0, kill: 55, noise: 0, focus: 8, charms: 4 },
 };
 
 // An ability of 80 gives the class's standard growth rate, 100 gives 120%.
@@ -93,6 +93,8 @@ export function effective(state, unit) {
     def *= 1 + 0.1 * Math.min(2, friends);
   }
   const range = [...cls.range];
+  // Out of charms, a Taoist can only swing a staff at the tile next to it.
+  if (cls.magic && !(unit.charms > 0)) range[1] = 1;
   if (cls.trait === 'highground' && terrain.high) range[1] += 1;
   return { atk, def, int, mov: cls.mov + (equip?.mov || 0), range, terrain };
 }
@@ -110,11 +112,21 @@ export function inRange(state, attacker, target, from = attacker) {
   return d >= range[0] && d <= range[1];
 }
 
+// Whether `defender` strikes back at `attacker`. Charms are never spent on a
+// counter, so a Taoist answers only blows from the tile next to it.
+export function canCounter(state, defender, attacker) {
+  if (!inRange(state, defender, attacker, defender)) return false;
+  return !CLASSES[defender.cls].magic || manhattan(defender, attacker) <= 1;
+}
+
+// The Skybook saves its bearer from the first blow that would knock them out.
+export const skybookGuards = unit => unit.trait === 'skybook' && !unit.guardUsed && unit.hp > 1;
+
 function rawDamage(state, attacker, defender, { counter = false } = {}) {
   const a = effective(state, attacker), d = effective(state, defender);
   const cls = CLASSES[attacker.cls];
   let damage;
-  if (cls.magic) {
+  if (cls.magic && !counter && attacker.charms > 0) {
     damage = (a.int * 1.1 + 4) * K / (K + d.int) * (1 - d.terrain.def / 2);
   } else {
     let power = a.atk * advantage(attacker, defender);
@@ -138,13 +150,17 @@ const spread = value => [Math.max(1, Math.round(value * 0.93)), Math.max(1, Math
 export function previewAttack(state, attacker, defender, from = attacker) {
   const placed = { ...attacker, x: from.x, y: from.y };
   const [min, max] = spread(rawDamage(state, placed, defender));
-  const survives = min < defender.hp;
+  const guarded = skybookGuards(defender);
+  const survives = min < defender.hp || guarded;
   let counter = null;
-  if (survives && inRange(state, defender, placed, defender)) {
+  if (survives && canCounter(state, defender, placed)) {
     const [cMin, cMax] = spread(rawDamage(state, defender, placed, { counter: true }));
     counter = { min: cMin, max: cMax };
   }
-  return { min, max, kill: max >= defender.hp, sure: min >= defender.hp, crit: critChance(placed, defender), adv: advantage(placed, defender), counter };
+  return {
+    min, max, kill: max >= defender.hp && !guarded, sure: min >= defender.hp && !guarded, guarded,
+    crit: critChance(placed, defender), adv: advantage(placed, defender), counter,
+  };
 }
 
 export function rollDamage(state, attacker, defender, options = {}) {

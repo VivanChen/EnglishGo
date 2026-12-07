@@ -5,7 +5,8 @@
 //   guard   – like hold, but once awake never strays more than `leash`
 //             tiles from its post
 //   plunder – head for villages and burn them; fight whoever blocks the way
-// Taoists heal wounded friends first whatever their behaviour.
+// Taoists heal wounded friends first whatever their behaviour, while their
+// charms last.
 import { rnd } from '../../doodle-brawl/engine/rng.js';
 import { CLASSES } from '../data/classes.js';
 import { DIFFICULTY, effective, inRange, previewAttack } from './combat.js';
@@ -41,7 +42,7 @@ export function planTurn(state, unit) {
   let tiles = [...reach.values()].filter(node => !node.blocked);
   if (!tiles.length) tiles = [{ x: unit.x, y: unit.y, steps: 0 }];
 
-  if (CLASSES[unit.cls].trait === 'talisman') {
+  if (CLASSES[unit.cls].trait === 'talisman' && unit.charms > 0) {
     const heal = bestHeal(state, unit, awake ? tiles : tiles.slice(0, 1), foes);
     if (heal) return heal;
   }

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { battleRank, scenarioOf } from '../engine/battle.js';
+import { battleRank, namedRetreats, scenarioOf } from '../engine/battle.js';
 import { play } from '../sound.js';
 import { ReadLine } from './GameAudio.jsx';
 import { EQUIPS } from '../data/spells.js';
@@ -7,7 +7,7 @@ import { CAMPAIGN } from '../data/story.js';
 import { IMG, Portrait, portraitOf, unitName } from './common.jsx';
 
 const DEFEAT_TIPS = [
-  '打開右上角的「敵軍範圍」，紅色格子是敵人下回合打得到的地方。讓劉備站在外面。',
+  '打開右上角的「敵軍範圍」，紅色格子是敵人下回合打得到的地方。讓劉備和軍師站在外面。',
   '兵種相剋很重要：騎兵打步兵、步兵打弓兵、弓兵打騎兵。攻擊前看預測框的 ▲▼。',
   '站在樹林、山丘、村莊裡防禦比較高；村莊和營寨每回合還能療傷。',
   '軍師的「回春」可以補血，「全力詠唱」拼字成功時效果 ×1.4。',
@@ -39,7 +39,8 @@ export default function Result({ result, profile, speak, onContinue, onRetry, on
       {won && <div className="sb-result-top">
         <div className={`sb-rank-big r-${rank}`}><small>評價</small><b>{rank}</b><em>{state.turn} 回合</em></div>
         <ul className="sb-result-goals">{state.bonus.map(goal => <li key={goal.id} className={goal.done ? 'is-ok' : 'is-off'}><i>{goal.done ? '✓' : '✗'}</i>{goal.text}</li>)}
-          {state.stats.retreated.length > 0 && <li className="is-off"><i>!</i>撤退的部隊：{state.stats.retreated.length} 名（評價 −）</li>}
+          {namedRetreats(state).length > 0 && <li className="is-off"><i>!</i>撤退的武將：{namedRetreats(state).length} 名（評價 −）</li>}
+          {state.stats.retreated.length > namedRetreats(state).length && <li className="is-note"><i>·</i>撤退的士兵：{state.stats.retreated.length - namedRetreats(state).length} 名（不影響評價）</li>}
         </ul>
       </div>}
 

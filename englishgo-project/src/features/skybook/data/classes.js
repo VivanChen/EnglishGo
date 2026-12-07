@@ -45,14 +45,14 @@ export const CLASSES = {
   },
   archer: {
     name: '弓兵', en: 'Archer', kind: 'bow', move: 'foot', mov: 4, range: [2, 3], trait: 'highground',
-    base: { hp: 32, atk: 14, def: 6, int: 5 }, grow: { hp: 3.6, atk: 1.7, def: 1, int: 0.5 },
+    base: { hp: 35, atk: 16, def: 7, int: 5 }, grow: { hp: 3.8, atk: 1.8, def: 1, int: 0.5 },
     blurb: '隔 2～3 格放箭，剋制騎兵。被貼身時無法反擊，要有人保護。',
   },
   sage: {
     name: '行軍參謀', en: 'Strategist', kind: 'mage', move: 'foot', mov: 4, range: [1, 1], trait: 'skybook',
-    base: { hp: 34, atk: 9, def: 7, int: 16 }, grow: { hp: 3.6, atk: 0.9, def: 1, int: 2.1 },
+    base: { hp: 38, atk: 9, def: 8, int: 16 }, grow: { hp: 4, atk: 0.9, def: 1, int: 2.1 },
     sp: { base: 20, grow: 2 },
-    blurb: '翻開無字天書、唸出英文單字，就能施展烈火、回春與鼓舞。身子骨弱，別站在最前面。',
+    blurb: '翻開無字天書、唸出英文單字，就能施展烈火、回春與鼓舞。身子骨弱，別站在最前面——軍師撤退，戰役就失敗了。',
   },
   peasant: {
     name: '流民', en: 'Refugee', kind: 'foot', move: 'foot', mov: 3, range: [1, 1], trait: 'surrender',
@@ -67,7 +67,7 @@ export const CLASSES = {
   taoist: {
     name: '道士', en: 'Taoist', kind: 'mage', move: 'foot', mov: 4, range: [1, 2], trait: 'talisman', magic: true,
     base: { hp: 30, atk: 8, def: 6, int: 14 }, grow: { hp: 3.4, atk: 0.8, def: 0.9, int: 1.8 },
-    blurb: '太平道的術士。會用符水替同伴療傷，也會施放妖術。優先解決他！',
+    blurb: '太平道的術士。帶著幾張符咒，能替同伴療傷或施放妖術；符咒用完就只能拿木杖近身肉搏。優先解決他！',
   },
   brute: {
     name: '力士', en: 'Brute', kind: 'foot', move: 'foot', mov: 3, range: [1, 1],
@@ -83,10 +83,10 @@ export const TRAITS = {
   formation: { name: '列陣', en: 'Formation', text: '每有一名相鄰的步兵系友軍，防禦 +10%（最多 +20%）。' },
   charge: { name: '衝鋒', en: 'Charge', text: '移動 4 格以上再攻擊，傷害 +20%。' },
   highground: { name: '居高', en: 'High Ground', text: '站在丘陵、山地或古樹上，射程 +1。' },
-  skybook: { name: '天書', en: 'Skybook', text: '可施展天書策略。全力詠唱拼出單字，威力 ×1.4。' },
-  surrender: { name: '願降', en: 'Will Surrender', text: '劉備或軍師相鄰時，可以「招降」，不必擊倒。' },
+  skybook: { name: '天書', en: 'Skybook', text: '可施展天書策略。全力詠唱拼出單字，威力 ×1.4。每場戰鬥第一次受到致命傷時，天書護主，留下 1 點兵力。' },
+  surrender: { name: '願降', en: 'Will Surrender', text: '劉備或軍師相鄰時，可以「招降」，不必擊倒。我軍反擊時會手下留情，不會打倒他們。' },
   evacuate: { name: '撤離', en: 'Evacuate', text: '走到撤離點後可以「撤離」，平安離開戰場。' },
-  talisman: { name: '符水', en: 'Talisman', text: '可治療 2 格內的友軍。' },
+  talisman: { name: '符咒', en: 'Talisman', text: '每張符咒可以治療 2 格內的友軍，或對 2 格內施放妖術（以策略力抵禦）。反擊時不用符咒，只能用木杖還手。' },
   benevolence: { name: '仁德', en: 'Benevolence', text: '我方回合開始時，相鄰友軍恢復 10% 兵力。' },
   slayer: { name: '斬將', en: 'General Slayer', text: '對敵將傷害 +30%，暴擊率提高。' },
   roar: { name: '燕人怒吼', en: 'Roar', text: '兵力低於一半時，攻擊 +25%。' },

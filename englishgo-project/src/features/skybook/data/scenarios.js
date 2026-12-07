@@ -47,12 +47,12 @@ export const ZHUO = {
   ],
   ambush: [{ x: 0, y: 4 }, { x: 1, y: 3 }, { x: 0, y: 5 }],
   win: { defeat: 'leihu', text: '擊退黃巾頭目雷虎' },
-  lose: ['liubei'],
+  lose: ['liubei', 'hero'],
   turnLimit: 20,
   par: 8,
   objectives: {
     win: '擊退黃巾頭目 雷虎',
-    lose: '劉備撤退／超過 20 回合',
+    lose: '劉備或軍師撤退／超過 20 回合',
   },
   bonus: [
     { id: 'people', text: '百姓無一傷亡', check: state => state.stats.civiliansDown === 0 },
@@ -60,6 +60,7 @@ export const ZHUO = {
     { id: 'spell', text: '施展過天書策略', check: state => state.words.some(word => word.spell) },
   ],
   retreatLines: {
+    hero: [think('眼前一黑……天書……闔上了……'), T('liubei', '先生！快，護住先生！')],
     leihu: [T('leihu', '這、這小鬼的書有古怪……撤！快撤！')],
     elder: [T('elder', '哎喲……老骨頭撐不住了……'), T('liubei', '老人家！')],
     lian: [T('lian', '好痛……'), T('liubei', '可惡，竟對孩子下手！')],
@@ -68,7 +69,7 @@ export const ZHUO = {
     {
       id: 'intro', when: { start: true }, do: [
         { say: [T('leihu', '怕什麼！對面才幾個人，給我上！把糧食統統搶回來！'), T('liubei', '雲長、翼德，先護住百姓！'), think('天書在發燙……試試看吧！')] },
-        { tip: '點選我軍，藍格可以移動，外圈橘色斜紋是移動後能打到的地方。切換「原地攻擊」可看目前射程。' },
+        { tip: '點選我軍，藍格可以移動，外圈橘色斜紋是移動後能打到的地方。切換「原地攻擊」可看目前射程。劉備或主角撤退就會敗北，別讓他們衝在最前面。' },
       ],
     },
     { id: 'tip-evac', when: { turn: 1, phase: 'player' }, do: [{ tip: '「百姓」不會打仗。賊兵正忙著搶糧，趁這回合帶王老伯和阿蓮往右下角發光的撤離點走，到了選「撤離」就能平安離開。' }] },
@@ -116,13 +117,15 @@ export const DAXING = {
   treasure: { x: 1, y: 5, item: 'mirror' },
   ambush: [{ x: 0, y: 3 }, { x: 0, y: 4 }, { x: 1, y: 3 }],
   deploy: [
-    // Weeks of drilling pass between the prologue and this battle.
-    { id: 'liubei', x: 6, y: 10, minLv: 5 },
-    { id: 'hero', x: 5, y: 11, minLv: 3 },
-    { id: 'guanyu', x: 7, y: 10, minLv: 6 },
-    { id: 'zhangfei', x: 6, y: 9, minLv: 6 },
-    { id: 'militia', x: 5, y: 9, minLv: 4 },
-    { id: 'militia_archer', x: 4, y: 10, lv: 4, minLv: 4 },
+    // Weeks of drilling pass between the prologue and this battle: `drill`
+    // levels are added to whatever each unit reached at Zhuo. `lv` is the
+    // level at Zhuo, for a battle started without a save.
+    { id: 'liubei', x: 6, y: 10, lv: 3, drill: 2 },
+    { id: 'hero', x: 5, y: 11, lv: 1, drill: 2 },
+    { id: 'guanyu', x: 7, y: 10, lv: 5, drill: 1 },
+    { id: 'zhangfei', x: 6, y: 9, lv: 5, drill: 1 },
+    { id: 'militia', x: 5, y: 9, lv: 2, drill: 2 },
+    { id: 'militia_archer', x: 4, y: 10, lv: 4 },
   ],
   enemies: [
     { id: 'cheng', x: 6, y: 1, ai: { type: 'guard', leash: 3, radius: 4, wakeTurn: 8 } },
@@ -145,12 +148,12 @@ export const DAXING = {
     { id: 'yt_brute', x: 9, y: 2, lv: 5, hardOnly: true, ai: { type: 'guard', leash: 4, radius: 4 } },
   ],
   win: { defeat: 'cheng', text: '擊退黃巾大將程遠志' },
-  lose: ['liubei'],
+  lose: ['liubei', 'hero'],
   turnLimit: 25,
   par: 14,
   objectives: {
     win: '擊退黃巾大將 程遠志',
-    lose: '劉備撤退／超過 25 回合',
+    lose: '劉備或軍師撤退／超過 25 回合',
   },
   bonus: [
     { id: 'mercy', text: '願降者不殺：沒有擊倒任何流民', check: state => state.stats.refugeesDown === 0 },
@@ -177,6 +180,7 @@ export const DAXING = {
     },
   ],
   retreatLines: {
+    hero: [think('天書……好重……我撐不住了……'), T('liubei', '先生！全軍後撤，保護先生！')],
     dengmao: [T('dengmao', '可惡……撤、撤退！')],
     cheng: [T('cheng', '這群鄉勇……怎麼可能……'), T('rebel', '主帥敗了！快逃啊！')],
     zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],

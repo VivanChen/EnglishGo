@@ -4,10 +4,12 @@ import { UNITS } from '../data/units.js';
 import { career, heroStageAt, personalAbilities } from '../data/progression.js';
 import { assignTreasure, ownedTreasures } from './treasures.js';
 import {
-  attackUnit, battleRank, cancelMove, castSpell, createBattle, endPlayerPhase, enemyStep, evacuateUnit,
+  attackUnit, battleRank, cancelMove, castSpell, createBattle, drillGains, endPlayerPhase, enemyStep, evacuateUnit,
   findUnit, moveRange, moveUnit, recruitTargets, recruitUnit, registerScenario, resolveDuel, rosterAfter, waitUnit,
 } from './battle.js';
-import { LEVEL_EXP, MAX_LEVEL, addExp, advantage, baseStats, battleStats, effective, growthRates, inRange, previewAttack } from './combat.js';
+import {
+  LEVEL_EXP, MAX_LEVEL, addExp, advantage, baseStats, battleStats, canCounter, effective, growthRates, inRange, previewAttack,
+} from './combat.js';
 import { enemyMoveRange, planTurn, threatMap } from './ai.js';
 import { key, parseMap, reachable } from './grid.js';
 import { autoPlay } from './testBot.js';
@@ -109,8 +111,9 @@ describe('combat', () => {
     expect(guanyu.lv).toBe(10);
     expect(guanyu.stats).toEqual(baseStats('guanyu', 10));
     expect(guanyu.hp).toBe(guanyu.stats.maxHp - 7);
+    // The weeks of drilling before Daxing add a level on top of what Zhuo earned.
     const next = createBattle(DAXING, { roster: rosterAfter(state) });
-    expect(findUnit(next, 'guanyu')).toMatchObject({ stats: guanyu.stats, lv: 10, exp: 23, equip: 'mirror' });
+    expect(findUnit(next, 'guanyu')).toMatchObject({ stats: baseStats('guanyu', 11), lv: 11, exp: 23, equip: 'mirror' });
   });
 
   it('promotes cavalry at both thresholds, grants its bonus once and applies faster growth only going forward', () => {
@@ -317,6 +320,80 @@ describe('battle', () => {
     expect(roster.hero.lv).toBe(1);
     expect(roster.elder).toBeUndefined();
   });
+
+  it('adds the drilling levels on top of what the prologue earned', () => {
+    const fresh = createBattle(DAXING);
+    expect([findUnit(fresh, 'liubei').lv, findUnit(fresh, 'hero').lv, findUnit(fresh, 'guanyu').lv]).toEqual([5, 3, 6]);
+    const roster = { liubei: { lv: 4, exp: 30, equip: null }, hero: { lv: 2, exp: 10, equip: null } };
+    const drilled = createBattle(DAXING, { roster });
+    expect(findUnit(drilled, 'liubei')).toMatchObject({ lv: 6, exp: 30, stats: baseStats('liubei', 6) });
+    expect(findUnit(drilled, 'hero').lv).toBe(4);
+    expect(drillGains(DAXING, roster)).toContainEqual({ id: 'liubei', from: 4, to: 6 });
+  });
+
+  it('saves the strategist from the first lethal blow, then loses the battle when they fall', () => {
+    const scenario = tiny({ id: 'guard', map: ['...'], deploy: [{ id: 'hero', x: 0, y: 0 }, { id: 'liubei', x: 2, y: 0 }], enemies: [{ id: 'yt_brute', x: 1, y: 0, lv: 9, ai: { type: 'charge' } }] });
+    let state = createBattle(scenario, { seed: 3 });
+    state.units.find(unit => unit.id === 'hero').hp = 5;
+    const hero = findUnit(state, 'hero'), brute = findUnit(state, 'yt_brute');
+    expect(previewAttack(state, brute, hero)).toMatchObject({ kill: false, guarded: true });
+    // The brute's counter would knock the strategist out.
+    state = attackUnit(state, hero.uid, brute.uid);
+    expect(findUnit(state, 'hero')).toMatchObject({ hp: 1, out: false, guardUsed: true });
+    expect(state.fx.map(fx => fx.type)).toContain('guard');
+    expect(state.outcome).toBe(null);
+    state = endPlayerPhase(state);
+    let guard = 0;
+    while (state.phase === 'enemy' && !state.outcome && guard++ < 10) state = enemyStep(state);
+    expect(state.outcome).toBe('defeat');
+    expect(state.reason).toBe('軍師撤退了');
+  });
+
+  it('pulls the counter against a refugee, so sparing them stays the player’s choice', () => {
+    const scenario = tiny({ id: 'spare', map: ['.....'], deploy: [{ id: 'guanyu', x: 1, y: 0, lv: 12 }, { id: 'liubei', x: 4, y: 0 }, { id: 'hero', x: 3, y: 0 }],
+      enemies: [{ id: 'refugee', x: 0, y: 0, ai: { type: 'charge' } }], win: { defeat: 'leihu' } });
+    let state = endPlayerPhase(createBattle(scenario, { seed: 2 }));
+    const fx = [];
+    let guard = 0;
+    while (state.phase === 'enemy' && guard++ < 10) { state = enemyStep(state); fx.push(...state.fx); }
+    expect(fx.find(item => item.type === 'hit' && item.counter)).toMatchObject({ spared: true });
+    expect(findUnit(state, 'refugee')).toMatchObject({ hp: 1, out: false });
+    expect(state.stats.refugeesDown).toBe(0);
+  });
+
+  it('lets a Taoist cast only while charms last and answer blows with a staff', () => {
+    const scenario = tiny({ id: 'charms', map: ['......'], deploy: [{ id: 'zhangfei', x: 2, y: 0, lv: 6 }, { id: 'liubei', x: 5, y: 0 }, { id: 'hero', x: 4, y: 0 }],
+      enemies: [{ id: 'yt_taoist', x: 0, y: 0, lv: 4, ai: { type: 'hold', radius: 0 } }], win: { defeat: 'leihu' } });
+    const state = createBattle(scenario, { seed: 4 });
+    expect(findUnit(createBattle(scenario, { difficulty: 'easy' }), 'yt_taoist').charms).toBe(2);
+    const taoist = findUnit(state, 'yt_taoist'), zhangfei = findUnit(state, 'zhangfei');
+    expect(taoist).toMatchObject({ charms: 3, maxCharms: 3 });
+    expect(effective(state, taoist).range).toEqual([1, 2]);
+    const spell = previewAttack(state, taoist, zhangfei);
+    const spent = { ...taoist, charms: 0 };
+    expect(effective(state, spent).range).toEqual([1, 1]);
+    expect(previewAttack(state, spent, zhangfei, { x: 1, y: 0 }).max).toBeLessThan(spell.min / 2);
+    // No counter from two tiles away, and only a staff from the next tile.
+    expect(canCounter(state, taoist, zhangfei)).toBe(false);
+    const close = previewAttack(state, zhangfei, taoist, { x: 1, y: 0 });
+    expect(close.counter.max).toBeLessThan(spell.min / 2);
+    // Attacking spends a charm.
+    let next = endPlayerPhase(state);
+    next.units.find(unit => unit.id === 'yt_taoist').ai.awake = true;
+    let guard = 0;
+    while (next.phase === 'enemy' && guard++ < 10) next = enemyStep(next);
+    expect(findUnit(next, 'yt_taoist').charms).toBe(2);
+  });
+
+  it('ranks only on named officers who retreat', () => {
+    const state = createBattle(ZHUO, { seed: 1 });
+    Object.assign(state, { outcome: 'victory', turn: 5, bonus: [{ done: true }, { done: true }, { done: true }] });
+    const clean = battleRank(state);
+    state.stats.retreated = ['militia'];
+    expect(battleRank(state)).toBe(clean);
+    state.stats.retreated = ['militia', 'zhangfei'];
+    expect(battleRank(state)).not.toBe(clean);
+  });
 });
 
 // A greedy bot plays both battles. It has no undo, no foresight and walks
@@ -324,7 +401,7 @@ describe('battle', () => {
 // floors keep balance changes honest: the tutorial must stay winnable and
 // the easy first chapter must stay friendly.
 describe('balance', () => {
-  const FLOOR = { zhuo: { easy: 5, normal: 4, hard: 0 }, daxing: { easy: 4, normal: 0, hard: 0 } };
+  const FLOOR = { zhuo: { easy: 5, normal: 4, hard: 0 }, daxing: { easy: 5, normal: 2, hard: 0 } };
   for (const scenario of [ZHUO, DAXING]) {
     for (const difficulty of ['easy', 'normal', 'hard']) {
       it(`${scenario.id} on ${difficulty} ends cleanly`, () => {
@@ -336,7 +413,7 @@ describe('balance', () => {
         expect(runs.filter(run => run.outcome === 'victory').length).toBeGreaterThanOrEqual(FLOOR[scenario.id][difficulty]);
         const won = runs.find(run => run.outcome === 'victory');
         if (won) expect(['S', 'A', 'B', 'C']).toContain(battleRank(won.state));
-      });
+      }, 20000); // six whole battles; slower when other test files share the CPU
     }
   }
 });

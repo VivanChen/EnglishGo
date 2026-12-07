@@ -8,7 +8,7 @@ import { EQUIPS, ITEMS, SPELLS } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
 import { heroStageForBattle } from '../data/progression.js';
 import { collectTreasures } from './treasures.js';
-import { DIFFICULTY, addExp, battleStats, canCast, effective, expFor, inRange, rollDamage, spellAmount } from './combat.js';
+import { DIFFICULTY, MAX_LEVEL, addExp, battleStats, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount } from './combat.js';
 import { planTurn } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, unitAt } from './grid.js';
 
@@ -44,11 +44,31 @@ export function createBattle(scenario, { roster = {}, difficulty = 'normal', ite
 
 const allowed = (entry, difficulty) => (!entry.hardOnly || difficulty === 'hard') && (!entry.notEasy || difficulty !== 'easy');
 
+export const charmsFor = difficulty => DIFFICULTY[difficulty]?.charms ?? 3;
+
+// A deployed unit's level: what it reached so far (its saved level, else the
+// scenario's), never below the scenario's floor, plus the levels the weeks
+// of drilling before this battle add on top.
+function deployLevel(entry) {
+  const template = UNITS[entry.id];
+  const reached = Math.max(entry.lv ?? template.lv ?? 1, entry.minLv || 0);
+  return Math.min(MAX_LEVEL, reached + (entry.drill || 0));
+}
+
+// Who the drilling raises before a battle, for the briefing to show.
+export function drillGains(scenario, roster = {}) {
+  return scenario.deploy.filter(entry => entry.drill).map(entry => {
+    const merged = { ...entry, ...(roster[entry.id] || {}) };
+    const from = Math.max(merged.lv ?? UNITS[entry.id].lv ?? 1, entry.minLv || 0);
+    return { id: entry.id, from, to: deployLevel(merged) };
+  }).filter(gain => gain.to > gain.from);
+}
+
 function addUnit(state, entry) {
   const template = UNITS[entry.id];
   if (!template) throw new Error(`Unknown unit ${entry.id}`);
   const cls = CLASSES[template.cls];
-  const lv = Math.max(entry.lv ?? template.lv ?? 1, entry.minLv || 0);
+  const lv = deployLevel(entry);
   const heroStage = entry.heroStage || 0;
   const stats = battleStats(entry.id, lv, entry.side, state.difficulty, heroStage);
   const spot = unitAt(state, entry.x, entry.y) ? freeTileNear(state, entry.x, entry.y, cls.move) : { x: entry.x, y: entry.y };
@@ -60,6 +80,7 @@ function addUnit(state, entry) {
     moved: false, acted: false, moveDist: 0, from: null,
     ai: entry.side === 'enemy' ? { type: 'charge', ...(entry.ai || {}), post: { x: spot.x, y: spot.y } } : null,
     buffs: [], equip: entry.equip || null, general: Boolean(template.general), boss: Boolean(template.boss), out: false,
+    ...(cls.magic ? { charms: charmsFor(state.difficulty), maxCharms: charmsFor(state.difficulty) } : {}),
   };
   state.units.push(unit);
   return unit;
@@ -182,9 +203,16 @@ function giveExp(state, unit, amount) {
 
 function strike(state, attacker, defender, counter = false) {
   const { dmg, crit } = rollDamage(state, attacker, defender, { counter });
-  const dealt = Math.min(defender.hp, dmg);
+  if (CLASSES[attacker.cls].magic && !counter && attacker.charms > 0) attacker.charms -= 1;
+  let dealt = Math.min(defender.hp, dmg);
+  // Our soldiers pull their blows when a starving refugee swings at them.
+  const spared = counter && attacker.side === 'player' && CLASSES[defender.cls].trait === 'surrender' && dealt >= defender.hp;
+  const guarded = !spared && dealt >= defender.hp && skybookGuards(defender);
+  if (spared || guarded) dealt = Math.max(0, defender.hp - 1);
+  if (guarded) defender.guardUsed = true;
   defender.hp -= dealt;
-  state.fx.push({ type: 'hit', uid: attacker.uid, target: defender.uid, dmg, crit, counter });
+  state.fx.push({ type: 'hit', uid: attacker.uid, target: defender.uid, dmg: spared || guarded ? dealt : dmg, crit, counter, ...(spared ? { spared: true } : {}) });
+  if (guarded) state.fx.push({ type: 'guard', uid: defender.uid });
   const killed = defender.hp <= 0;
   giveExp(state, attacker, expFor(attacker, defender, killed) * (counter ? 0.5 : 1));
   if (killed) knockOut(state, defender, attacker);
@@ -194,7 +222,7 @@ function strike(state, attacker, defender, counter = false) {
 
 function resolveAttack(state, attacker, defender) {
   const killed = strike(state, attacker, defender);
-  if (!killed && !state.outcome && !attacker.out && inRange(state, defender, attacker, defender)) strike(state, defender, attacker, true);
+  if (!killed && !state.outcome && !attacker.out && canCounter(state, defender, attacker)) strike(state, defender, attacker, true);
 }
 
 function finishAction(state, unit) {
@@ -491,7 +519,8 @@ export function enemyStep(input) {
     if (target && !target.out && inRange(state, unit, target)) resolveAttack(state, unit, target);
   } else if (act?.type === 'heal') {
     const target = byUid(state, act.target);
-    if (target && !target.out) {
+    if (target && !target.out && unit.charms > 0) {
+      unit.charms -= 1;
       const healed = Math.min(Math.round(target.stats.maxHp * 0.25), target.stats.maxHp - target.hp);
       target.hp += healed;
       state.fx.push({ type: 'spell', spell: 'talisman', uid: unit.uid, target: target.uid, amount: healed, power: 1 });
@@ -532,6 +561,10 @@ function startPlayerTurn(state) {
 
 export const allActed = state => living(state).filter(unit => unit.side === 'player').every(unit => unit.acted);
 
+// Named officers who fell back. Rank only counts them: militia are expected
+// to give way.
+export const namedRetreats = state => state.stats.retreated.filter(id => !UNITS[id]?.generic);
+
 // Battle rank: S needs a clean, quick win with most objectives.
 export function battleRank(state) {
   const scenario = scenarioOf(state);
@@ -539,7 +572,7 @@ export function battleRank(state) {
   const done = state.bonus.filter(goal => goal.done).length;
   const total = state.bonus.length || 1;
   const par = scenario.par || 12;
-  let score = 60 + Math.round(40 * done / total) - Math.max(0, state.turn - par) * 4 - state.stats.retreated.length * 10;
+  let score = 60 + Math.round(40 * done / total) - Math.max(0, state.turn - par) * 4 - namedRetreats(state).length * 10;
   if (state.difficulty === 'hard') score += 8;
   if (state.difficulty === 'easy') score -= 8;
   return score >= 92 ? 'S' : score >= 75 ? 'A' : score >= 55 ? 'B' : 'C';
