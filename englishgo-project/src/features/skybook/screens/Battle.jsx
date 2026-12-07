@@ -15,10 +15,11 @@ import { play } from '../sound.js';
 import { GameSettings, ReadLine } from './GameAudio.jsx';
 import Duel from './Duel.jsx';
 import CombatScene from './CombatScene.jsx';
+import { tileLooks } from './scenery.js';
 import Help, { KIND } from './Help.jsx';
 import WordPrompt from './WordPrompt.jsx';
 import { MapLegend, RangePicker, TroopArt, TroopList } from './BattleOrders.jsx';
-import { IMG, Portrait, UnitAbilities, fill, portraitOf, rangeText, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
+import { IMG, Portrait, UnitAbilities, bannerOf, fill, portraitOf, rangeText, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
 
 const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'bigtree']);
 const KIND_NAME = { foot: '步兵', horse: '騎兵', bow: '弓兵' };
@@ -66,6 +67,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const [duel, setDuel] = useState(null);
   const [cinematic, setCinematic] = useState(null);
   const sceneDone = useRef(null);
+  // Named officers who have already had their portrait cut-in this battle.
+  const introduced = useRef(new Set());
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -141,6 +144,12 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     setFloats(list => [...list, { id, x: unit.x, y: unit.y, text, kind }]);
     setTimeout(() => setFloats(list => list.filter(item => item.id !== id)), 1100);
   }, []);
+  // Which way each unit looks: 1 (the way the art is drawn) or -1, mirrored.
+  // Units turn as they walk and to face whoever they fight.
+  const [facing, setFacing] = useState({});
+  const face = useCallback((uid, dx) => {
+    if (dx) setFacing(current => (current[uid] === Math.sign(dx) ? current : { ...current, [uid]: Math.sign(dx) }));
+  }, []);
   const burst = useCallback((x, y, kind) => {
     const id = `${Date.now()}-${Math.random()}`;
     setEffects(list => [...list, { id, x, y, kind }]);
@@ -169,17 +178,23 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         case 'move':
           if (!unit) break;
           focus(unit);
+          setMotion({ [unit.uid]: { walk: true } });
           for (const point of fx.path.slice(1)) {
+            face(unit.uid, point.x - unit.x);
             unit.x = point.x; unit.y = point.y;
             push();
             play('step');
             await wait(unit.side === 'player' ? 80 : 115);
           }
+          setMotion({});
           await wait(60);
           break;
         case 'hit': {
           if (!unit || !target) break;
           focus(target);
+          // The two turn to face each other before the blow.
+          face(unit.uid, target.x - unit.x);
+          face(target.uid, unit.x - target.x);
           if (settings.cinema !== false && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && document.documentElement.dataset.egCalm !== 'true') {
             await new Promise(resolve => {
               const done = () => {
@@ -189,7 +204,13 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
                 resolve();
               };
               sceneDone.current = done;
-              setCinematic({ attacker: { ...unit }, defender: { ...target }, fx, duration: (fx.follow ? 1150 : 1700) / speedRef.current, onDone: done });
+              // A named officer's portrait sweeps in on their first blow of the
+              // battle and on every critical hit after that.
+              const cutin = !fx.counter && !fx.follow && !!bannerOf(unit, profile)
+                && (fx.crit || !introduced.current.has(unit.uid));
+              if (cutin) introduced.current.add(unit.uid);
+              const base = fx.follow ? 1150 : cutin ? 2400 : 1700;
+              setCinematic({ attacker: { ...unit }, defender: { ...target }, fx, cutin, duration: base / speedRef.current, onDone: done });
             });
             if (!mounted.current) return;
             target.hp = Math.max(0, target.hp - fx.dmg);
@@ -262,6 +283,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         case 'retreat':
           if (!unit) break;
           unit.fading = true;
+          burst(unit.x, unit.y, 'smoke');
           push();
           play('retreat');
           await wait(600);
@@ -322,7 +344,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     setState(next);
     setShown(null);
     setMotion({});
-  }, [focus, float, burst, say, showTip, wait, profile, settings.cinema]);
+  }, [focus, float, burst, face, say, showTip, wait, profile, settings.cinema]);
 
   const finishBattle = useCallback(async next => {
     const won = next.outcome === 'victory';
@@ -579,6 +601,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 
   // ─── Rendering helpers ──────────────────────────────────────────────────
   const tileStyle = (x, y, extra = {}) => ({ '--x': x, '--y': y, ...extra });
+  const looks = useMemo(() => tileLooks(state.map), [state.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const civiliansLeft = living(state).some(unit => CLASSES[unit.cls].kind === 'civ');
   const ambushPending = state.marks?.ambush && !state.fired.includes('ambush') && scenario.ambush;
   const showTreasure = state.marks?.treasure && state.treasure && !state.treasure.found;
@@ -605,7 +628,9 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       <div className={`sb-scroller${zoomed ? ' is-zoomed' : ''}`} ref={scroller}>
         <div className="sb-board" ref={board} style={{ width: state.map.w * tile, height: state.map.h * tile }}
           onPointerUp={onBoardUp} onPointerMove={onBoardMove} onPointerLeave={() => setHover(null)} onContextMenu={event => event.preventDefault()}>
-          {state.map.tiles.map((row, y) => row.map((terrain, x) => <div key={`t${x},${y}`} className={`sb-tile t-${terrain} ${(x + y) % 2 ? 'is-odd' : ''}`} style={tileStyle(x, y)}/>))}
+          {state.map.tiles.map((row, y) => row.map((terrain, x) => <div key={`t${x},${y}`}
+            className={`sb-tile t-${terrain} ${(x + y) % 2 ? 'is-odd' : ''} ${looks[y][x].className}`} style={tileStyle(x, y, looks[y][x].style)}/>))}
+          <div className="sb-clouds" aria-hidden="true"/>
           {state.map.tiles.map((row, y) => row.map((terrain, x) => DECOR.has(terrain) && <img key={`d${x},${y}`} className={`sb-decor d-${terrain} ${(x * 7 + y * 3) % 3 === 0 ? 'is-flip' : ''}`} src={`${IMG}/decor/${terrain}.webp`} alt="" draggable="false" style={tileStyle(x, y, { zIndex: 10 + y * 10 + 1 })}/>))}
 
           {civiliansLeft && (scenario.exits || []).map(exit => <div key={`x${exit.x},${exit.y}`} className="sb-mark is-exit" style={tileStyle(exit.x, exit.y)}><span>撤離</span></div>)}
@@ -627,11 +652,17 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
             const classes = ['sb-unit', `side-${unit.side}`, `k-${CLASSES[unit.cls].kind}`,
               unit.acted && unit.side === 'player' && state.phase === 'player' ? 'is-acted' : '',
               sel === unit.uid ? 'is-selected' : '', unit.fading ? 'is-fading' : '', unit.arriving ? 'is-arriving' : '',
-              m.hurt ? 'is-hurt' : '', m.lunge ? 'is-lunging' : '', unit.flag ? 'is-flag' : ''].filter(Boolean).join(' ');
-            return <div key={unit.uid} className={classes} style={tileStyle(unit.x, unit.y, { zIndex: 10 + unit.y * 10 + 5, '--lx': m.lunge?.[0] || 0, '--ly': m.lunge?.[1] || 0 })}>
+              m.hurt ? 'is-hurt' : '', m.lunge ? 'is-lunging' : '', m.walk ? 'is-walking' : '', unit.flag ? 'is-flag' : ''].filter(Boolean).join(' ');
+            const looking = facing[unit.uid] ?? (unit.side === 'enemy' ? -1 : 1);
+            const banner = bannerOf(unit, profile);
+            const flagTone = unit.boss ? 'boss' : vital ? 'vital' : unit.side;
+            // Idle breathing starts at a different moment for each unit.
+            const idle = `${-((Number(unit.uid.slice(1)) * 0.37) % 2.6).toFixed(2)}s`;
+            return <div key={unit.uid} className={classes} style={tileStyle(unit.x, unit.y, { zIndex: 10 + unit.y * 10 + 5, '--lx': m.lunge?.[0] || 0, '--ly': m.lunge?.[1] || 0, '--idle-delay': idle })}>
               <span className="sb-unit-base"/>
-              <img src={`${IMG}/units/${spriteOf(unit, profile)}.webp`} alt={unitName(unit, profile)} draggable="false" className={unit.side === 'enemy' ? 'is-mirrored' : ''}/>
-              {(unit.boss || unit.general || vital) && <span className={`sb-unit-badge ${unit.boss ? 'is-boss' : vital ? 'is-lord' : ''}`} title={vital ? '撤退就會敗北' : undefined}>{unit.boss ? '帥' : vital ? (unit.trait === 'skybook' ? '師' : '主') : '將'}</span>}
+              <img src={`${IMG}/units/${spriteOf(unit, profile)}.webp`} alt={unitName(unit, profile)} draggable="false" className={looking < 0 ? 'is-mirrored' : ''}/>
+              {banner ? <span className={`sb-unit-flag is-${flagTone}`} title={vital ? '撤退就會敗北' : unit.boss ? '敵軍主帥' : undefined}><i>{banner}</i></span>
+                : (unit.boss || unit.general || vital) && <span className={`sb-unit-badge ${unit.boss ? 'is-boss' : vital ? 'is-lord' : ''}`} title={vital ? '撤退就會敗北' : undefined}>{unit.boss ? '帥' : vital ? (unit.trait === 'skybook' ? '師' : '主') : '將'}</span>}
               {asleep && <span className="sb-unit-sleep" title="守備中">守</span>}
               {unit.buffs?.some(buff => buff.type === 'rally') && <span className="sb-unit-buff" title="鼓舞">▲</span>}
               <span className="sb-unit-hp"><i style={{ width: `${pct}%` }} className={pct < 35 ? 'is-low' : ''}/></span>
@@ -740,6 +771,24 @@ function ActionMenu({ unit, state, menu, sub, onPick, onSpell, onItem, onCancel 
   </section>;
 }
 
+// A troop bar for the attack forecast: what is left for certain, what may
+// still be lost (striped) and what will surely be lost (blinking).
+function HpGauge({ unit, loss: [low, high], floor = 0 }) {
+  const max = unit.stats.maxHp;
+  const best = Math.max(floor, unit.hp - low);
+  const worst = Math.max(floor, unit.hp - high);
+  const pct = value => `${value / max * 100}%`;
+  const after = best === worst ? `${best}` : `${worst}–${best}`;
+  return <span className={`sb-fc-gauge is-${unit.side}`} role="img" aria-label={`兵力 ${unit.hp}，交戰後 ${after}`}>
+    <span>
+      <i className="is-left" style={{ width: pct(worst) }}/>
+      <i className="is-maybe" style={{ left: pct(worst), width: pct(best - worst) }}/>
+      <i className="is-lost" style={{ left: pct(best), width: pct(unit.hp - best) }}/>
+    </span>
+    <small>{unit.hp === best && best === worst ? `兵力 ${unit.hp}` : `${unit.hp} → ${after}`}</small>
+  </span>;
+}
+
 function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDuel, onCast, onCancel }) {
   if (mode === 'spell') {
     const spell = SPELLS[spellId];
@@ -765,9 +814,11 @@ function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDue
   const tEffect = effective(state, target);
   return <section className="sb-forecast" aria-label="攻擊預測">
     <div className="sb-fc-vs">
-      <div><TroopArt unit={unit} profile={profile}/><b>{unitName(unit, profile)}</b></div>
+      <div><TroopArt unit={unit} profile={profile}/><span className="sb-fc-who"><b>{unitName(unit, profile)}</b>
+        <HpGauge unit={unit} loss={preview.counter ? [preview.kill ? 0 : preview.counter.min, preview.counter.max] : [0, 0]}/></span></div>
       <span>VS</span>
-      <div><TroopArt unit={target} profile={profile}/><b>{unitName(target, profile)}</b></div>
+      <div><TroopArt unit={target} profile={profile}/><span className="sb-fc-who"><b>{unitName(target, profile)}</b>
+        <HpGauge unit={target} loss={[preview.min, preview.max]} floor={preview.guarded ? 1 : 0}/></span></div>
     </div>
     <p className="sb-fc-dmg">傷害 <b>{preview.min}–{preview.max}</b>{preview.sure ? <em className="is-kill">必定擊退</em> : preview.kill ? <em className="is-kill">可能擊退</em> : <em>敵兵力 {target.hp}</em>}</p>
     <p className="sb-fc-meta">

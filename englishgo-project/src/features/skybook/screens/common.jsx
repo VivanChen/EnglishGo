@@ -47,6 +47,14 @@ export function speakerOf(who, profile) {
 }
 
 export const unitName = (unit, profile) => (unit.id === 'hero' ? profile.name : fill(unit.name, profile));
+
+// The surname on a named officer's war banner. Rank-and-file troops,
+// villagers and refugees carry none.
+export function bannerOf(unit, profile) {
+  const template = UNITS[unit.id];
+  if (!template || template.generic || template.cls === 'civilian' || /^(yt_|refugee)/.test(unit.id)) return null;
+  return unit.id === 'hero' ? (profile?.name || DEFAULT_PROFILE.name)[0] : template.name[0];
+}
 export function spriteOf(unit, profile) {
   const sprite = UNITS[unit.id]?.sprite || unit.id;
   return sprite === 'hero' ? heroArt(profile) : sprite;
