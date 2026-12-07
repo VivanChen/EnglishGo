@@ -11,12 +11,17 @@ import Treasury from './Treasury.jsx';
 import { DEFAULT_PROFILE, IMG, Portrait, UnitAbilities } from './common.jsx';
 
 const STEP_LABEL = {
-  story: id => ({ opening: '序章・夢回漢末', oath: '序章・桃園之誓', march: '第一章・出征', aftermath: '第一章・戰後' }[id] || '劇情'),
+  story: id => ({
+    opening: '序章・夢回漢末', oath: '序章・桃園之誓', march: '第一章・出征', aftermath: '第一章・戰後', plea: '第一章・青州告急',
+    relief: '第一章・解圍之後', guangzong: '第二章・廣宗大營', afterfire: '第二章・火攻之後',
+  }[id] || '劇情'),
   battle: id => `${SCENARIOS[id]?.chapter || ''}・${SCENARIOS[id]?.title || ''}`,
   camp: () => '序章・營中夜談',
   briefing: id => `${SCENARIOS[id]?.chapter || ''}・出陣準備`,
-  end: () => '第一章・待續',
+  end: () => '第二章・待續',
 };
+// Every battle so far, in campaign order, for the records on the end screen.
+const BATTLES = CAMPAIGN.filter(entry => entry.type === 'battle').map(entry => entry.id);
 export const stepLabel = step => {
   const entry = CAMPAIGN[step];
   return entry ? STEP_LABEL[entry.type]?.(entry.id) || '' : '';
@@ -102,10 +107,10 @@ export function EndScreen({ save, onEquip, onTitle }) {
   return <div className="sb-end" style={{ backgroundImage: `url(${IMG}/scenes/daxing.webp)` }}>
     <div className="sb-title-shade"/>
     <div className="sb-sheet sb-end-sheet">
-      <header><small>第一章　蒼天已死，漢祚未絕</small><h3>待　續</h3></header>
-      <p>青州之圍已解，管亥敗走；盧植仍在廣宗苦戰張角。寫著 <b lang="en">FATE</b> 與 <b lang="en">WAIT</b> 的符紙，究竟是誰寫的？</p>
-      <ReadLine text="青州之圍已解，管亥敗走；盧植仍在廣宗苦戰張角。寫著 FATE 與 WAIT 的符紙，究竟是誰寫的？"/>
-      <div className="sb-end-records">{['zhuo', 'daxing', 'qingzhou'].map(id => <div key={id}><small>{SCENARIOS[id].chapter}</small><b>{SCENARIOS[id].title}</b><span className={`sb-rank r-${records[id]?.rank || 'none'}`}>{records[id]?.rank || '—'}</span><em>{records[id] ? `${records[id].turns} 回合` : ''}</em></div>)}</div>
+      <header><small>第二章　風起潁川</small><h3>待　續</h3></header>
+      <p>潁川一把火，燒得黃巾大營片甲不留，也讓曹操記住了你；盧植卻被押上囚車。寫著 <b lang="en">FATE</b>、<b lang="en">WAIT</b>、<b lang="en">HOME</b> 的符紙，究竟是誰寫的？</p>
+      <ReadLine text="潁川一把火，燒得黃巾大營片甲不留，也讓曹操記住了你；盧植卻被押上囚車。寫著 FATE、WAIT、HOME 的符紙，究竟是誰寫的？"/>
+      <div className="sb-end-records">{BATTLES.map(id => <div key={id}><small>{SCENARIOS[id].chapter}</small><b>{SCENARIOS[id].title}</b><span className={`sb-rank r-${records[id]?.rank || 'none'}`}>{records[id]?.rank || '—'}</span><em>{records[id] ? `${records[id].turns} 回合` : ''}</em></div>)}</div>
       <section className="sb-hero-record">
         <h4>{save.profile.name}・{career('sage', heroLevel, heroStage).name}</h4>
         <p>{AWAKENINGS.slice(0, heroStage).map(reward => `${reward.event}　${reward.label} +${reward.gain}`).join('　／　')}</p>
@@ -113,7 +118,7 @@ export function EndScreen({ save, onEquip, onTitle }) {
       </section>
       <Treasury save={save} onEquip={onEquip}/>
       <SealsPage/>
-      <p className="sb-muted">逆命印記 0／6。第二章「廣宗之戰」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
+      <p className="sb-muted">逆命印記 0／6。下一戰「廣宗救駕」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
       <button type="button" className="sb-btn is-primary" onClick={onTitle}>回到標題</button>
     </div>
   </div>;

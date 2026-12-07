@@ -83,6 +83,11 @@ const SOUNDS = {
     [147, 221, 297, 418].forEach((f, i) => tone(f, { dur: 2 - i * 0.35, gain: 0.07 / (i + 1), type: 'sine', to: f * 0.985 }));
     noise({ dur: 0.14, gain: 0.12, freq: 1600, q: 0.7 });
   },
+  // A gust: a slow swell of filtered noise.
+  wind: () => {
+    noise({ dur: 1.4, gain: 0.12, freq: 520, q: 0.6 });
+    noise({ at: 0.35, dur: 1.2, gain: 0.08, freq: 900, q: 0.5 });
+  },
   thunder: () => { noise({ dur: 1.2, gain: 0.25, freq: 160, q: 0.4, type: 'lowpass' }); noise({ dur: 0.2, gain: 0.18, freq: 2200, q: 0.5 }); },
   win: () => { drum(0, 0.16); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, { at: 0.12 + i * 0.11, dur: 0.45, gain: 0.05, type: 'triangle' })); },
   lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, { at: i * 0.18, dur: 0.4, gain: 0.045 })),

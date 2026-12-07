@@ -120,6 +120,22 @@ export const UNITS = {
     abilities: { strength: 90, leadership: 64, intelligence: 33 },
     sprite: 'guanhai', portrait: 'guanhai',
   },
+  bocai: {
+    name: '波才', title: '黃巾渠帥', cls: 'cavalry', lv: 10, general: true, hpBonus: 14,
+    abilities: { strength: 80, leadership: 66, intelligence: 40 },
+    sprite: 'bocai', portrait: 'bocai',
+  },
+  zhangliang: {
+    name: '張梁', title: '人公將軍', cls: 'taoist', trait: 'talisman', lv: 12, general: true, boss: true, hpBonus: 26,
+    abilities: { strength: 52, leadership: 72, intelligence: 86 },
+    sprite: 'zhangliang', portrait: 'zhangliang',
+  },
+  // A guest: he rides with Liu Bei for part of the Yingchuan fire attack.
+  caocao: {
+    name: '曹操', zi: '孟德', title: '騎都尉', cls: 'cavalry', lv: 11, hpBonus: 8,
+    abilities: { strength: 72, leadership: 96, intelligence: 91 },
+    sprite: 'caocao', portrait: 'caocao',
+  },
 };
 
 // Speakers in story scenes who never appear as units.
@@ -131,5 +147,7 @@ export const SPEAKERS = {
   taoist: { name: '黃巾道士', portrait: 'taoist' },
   gongjing: { name: '龔景', portrait: 'gongjing' },
   messenger: { name: '信使', portrait: 'han_soldier' },
+  luzhi: { name: '盧植', portrait: 'luzhi' },
+  huangfusong: { name: '皇甫嵩', portrait: 'huangfusong' },
   trio: { name: '劉備・關羽・張飛', portrait: 'liubei' },
 };

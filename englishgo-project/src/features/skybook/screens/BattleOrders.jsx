@@ -41,7 +41,7 @@ export function RangePicker({ unit, view, onView, reach, targets, actionable, on
   </section>;
 }
 
-export function MapLegend({ move, inspect, attack, target, friendly, enemy, hasTargets, threat }) {
+export function MapLegend({ move, inspect, attack, target, friendly, enemy, hasTargets, threat, smoke }) {
   const labels = [];
   if (move) labels.push([inspect ? 'scan' : 'move', '可移動']);
   if (attack) labels.push(['reach', '移動後可攻擊']);
@@ -51,6 +51,7 @@ export function MapLegend({ move, inspect, attack, target, friendly, enemy, hasT
     labels.push([ally ? 'ally' : 'foe', (inspect ? '範圍內' : '可選') + (ally ? '友軍' : '敵軍')]);
   }
   if (threat) labels.push(['danger', '敵軍威脅']);
+  if (smoke) labels.push(['smoke', '即將起火']);
   if (!labels.length) return null;
   return <div className="sb-map-legend" aria-label="地圖圖例">{labels.map(([kind, text]) =>
     <span key={kind}><i className={`is-${kind}`} aria-hidden="true"/>{text}</span>)}</div>;

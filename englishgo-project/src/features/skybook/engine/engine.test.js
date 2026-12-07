@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAXING, QINGZHOU, ZHUO } from '../data/scenarios.js';
+import { DAXING, QINGZHOU, YINGCHUAN, ZHUO } from '../data/scenarios.js';
 import { CAMPAIGN } from '../data/story.js';
 import { TERRAIN } from '../data/classes.js';
 import { UNITS } from '../data/units.js';
@@ -16,6 +16,7 @@ import {
 import { enemyMoveRange, planTurn, threatMap } from './ai.js';
 import { key, parseMap, reachable } from './grid.js';
 import { autoPlay } from './testBot.js';
+import { fireDanger } from './fire.js';
 
 const tiny = (overrides = {}) => ({
   id: 'tiny', map: ['.....', '..f..', '.m...', '.....', 'v....'],
@@ -515,15 +516,18 @@ describe('qingzhou', () => {
     expect(state.units.filter(unit => unit.id === 'zhangfei')).toHaveLength(1);
   });
 
-  it('follows Daxing with the Qingzhou story, briefing and battle before the chapter ends', () => {
+  it('follows Daxing with the Qingzhou story, briefing and battle, then goes on to Yingchuan', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
-    expect(ids.slice(ids.indexOf('story:aftermath'))).toEqual(['story:aftermath', 'story:plea', 'briefing:qingzhou', 'battle:qingzhou', 'story:relief', 'end:chapter1']);
+    expect(ids.slice(ids.indexOf('story:aftermath'))).toEqual([
+      'story:aftermath', 'story:plea', 'briefing:qingzhou', 'battle:qingzhou', 'story:relief',
+      'story:guangzong', 'briefing:yingchuan', 'battle:yingchuan', 'story:afterfire', 'end:chapter2',
+    ]);
     expect(weaponsForBattle('qingzhou')).toHaveLength(3);
     expect(heroStageAt(ids.indexOf('battle:qingzhou'))).toBe(2);
   });
 
   it('keeps every scenario’s units and marked tiles valid', () => {
-    for (const scenario of [ZHUO, DAXING, QINGZHOU]) {
+    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN]) {
       const map = parseMap(scenario.map);
       const spawns = scenario.events.flatMap(event => event.do.flatMap(step => step.spawn || []));
       for (const entry of [...scenario.deploy, ...scenario.enemies, ...(scenario.reserve || []), ...spawns]) expect(UNITS[entry.id], entry.id).toBeTruthy();
@@ -534,13 +538,99 @@ describe('qingzhou', () => {
   });
 });
 
+describe('yingchuan', () => {
+  // A strip of dry grass north of open ground, with the wind already up.
+  const field = (extra = {}) => tiny({
+    id: 'field', fire: { wind: 'north', burn: 2, damage: 0.2, arrows: true },
+    map: ['ggggg', 'ggggg', 'ggggg', '.....', '.....'],
+    deploy: [{ id: 'militia_archer', x: 2, y: 4, lv: 5 }, { id: 'liubei', x: 0, y: 4 }, { id: 'hero', x: 4, y: 4 }],
+    enemies: [{ id: 'yt_soldier', x: 2, y: 2, lv: 3, ai: { type: 'hold', radius: 1 } }, { id: 'yt_soldier', x: 2, y: 0, lv: 3, ai: { type: 'hold', radius: 1 } }],
+    events: [{ id: 'wind', when: { start: true }, do: [{ wind: true }] }],
+    ...extra,
+  });
+
+  it('lights the grass with fire arrows only once the south wind rises', () => {
+    let state = createBattle(YINGCHUAN);
+    const sentry = state.units.find(unit => unit.id === 'yt_archer' && unit.x === 4 && unit.y === 7);
+    const early = attackUnit(state, findUnit(state, 'militia_archer').uid, sentry.uid);
+    expect(early.map.tiles[7][4]).toBe('grass');
+    expect(early.stats.struckEarly).toBe(true);
+
+    state = endPlayerPhase(state);
+    while (state.phase === 'enemy') state = enemyStep(state);
+    expect(state.fire.wind).toBe('north');
+    expect(state.fx.some(fx => fx.type === 'wind')).toBe(true);
+    const shot = attackUnit(state, findUnit(state, 'militia_archer').uid, sentry.uid);
+    expect(shot.map.tiles[7][4]).toBe('blaze');
+    expect(shot.stats.struckEarly).toBe(false);
+    expect(shot.fired).toContain('fire');
+    expect(shot.fire.caught).toEqual([sentry.uid]);
+    expect(shot.units.find(unit => unit.uid === sentry.uid).buffs).toContainEqual({ type: 'panic', turns: 2 });
+  });
+
+  it('spreads two tiles downwind and sideways through grass, scorches whoever stands in it and burns out to ashes', () => {
+    let state = createBattle(field());
+    const front = state.units.find(unit => unit.side === 'enemy' && unit.y === 2), back = state.units.find(unit => unit.side === 'enemy' && unit.y === 0);
+    state = attackUnit(state, findUnit(state, 'militia_archer').uid, front.uid);
+    expect(state.map.tiles[2][2]).toBe('blaze');
+    expect([...fireDanger(state)].sort()).toEqual(['1,2', '2,0', '2,1', '3,2']);
+
+    const hp = state.units.find(unit => unit.uid === front.uid).hp;
+    state = endPlayerPhase(state);
+    expect(['1,2', '2,0', '2,1', '3,2'].every(spot => state.fire.tiles[spot])).toBe(true);
+    expect(state.map.tiles[3][2]).toBe('plain');
+    const scorched = state.units.find(unit => unit.uid === front.uid);
+    expect(scorched.hp).toBe(hp - Math.round(scorched.stats.maxHp * 0.2));
+    expect(scorched.buffs).toContainEqual({ type: 'panic', turns: 1 });
+    expect(state.fire.caught.sort()).toEqual([front.uid, back.uid].sort());
+
+    while (state.phase === 'enemy') state = enemyStep(state);
+    state = endPlayerPhase(state);
+    expect(state.map.tiles[2][2]).toBe('ashes');
+    expect(state.fire.tiles['2,2']).toBeUndefined();
+  });
+
+  it('never burns our own troops below 1, and the fireproof cloth keeps its bearer unhurt', () => {
+    let state = createBattle(field({
+      deploy: [
+        { id: 'militia_archer', x: 2, y: 4, lv: 5 }, { id: 'liubei', x: 1, y: 2 }, { id: 'hero', x: 4, y: 4 },
+        { id: 'militia', x: 3, y: 2, equip: 'fireCloth' },
+      ],
+    }));
+    Object.assign(findUnit(state, 'liubei'), { hp: 3 });
+    state = attackUnit(state, findUnit(state, 'militia_archer').uid, state.units.find(unit => unit.side === 'enemy' && unit.y === 2).uid);
+    const militia = findUnit(state, 'militia').hp;
+    state = endPlayerPhase(state);
+    expect(state.map.tiles[2][1]).toBe('blaze');
+    expect(findUnit(state, 'liubei')).toMatchObject({ hp: 1, out: false });
+    expect(findUnit(state, 'militia').hp).toBe(militia);
+    expect(state.stats.alliesBurned).toBe(1);
+    expect(state.outcome).toBeNull();
+  });
+
+  it('brings Cao Cao and his riders on turn 6 as units we command', () => {
+    let state = createBattle(YINGCHUAN);
+    for (let turn = 1; turn < 6; turn++) {
+      state = endPlayerPhase(state);
+      while (state.phase === 'enemy' && !state.outcome) state = enemyStep(state);
+    }
+    if (state.outcome) return;
+    expect(findUnit(state, 'caocao')).toMatchObject({ side: 'player', lv: 11, acted: false });
+    expect(state.units.filter(unit => unit.id === 'han_rider' && unit.side === 'player')).toHaveLength(2);
+    expect(findUnit(state, 'zhangliang').ai.awake).toBe(true);
+  });
+});
+
 // A greedy bot plays both battles. It has no undo, no foresight and walks
 // into kill zones, so its win rate is a floor for a real player. These
 // floors keep balance changes honest: the tutorial must stay winnable and
 // the easy first chapter must stay friendly.
 describe('balance', () => {
-  const FLOOR = { zhuo: { easy: 5, normal: 4, hard: 0 }, daxing: { easy: 5, normal: 2, hard: 0 }, qingzhou: { easy: 4, normal: 2, hard: 0 } };
-  for (const scenario of [ZHUO, DAXING, QINGZHOU]) {
+  const FLOOR = {
+    zhuo: { easy: 5, normal: 4, hard: 0 }, daxing: { easy: 5, normal: 2, hard: 0 }, qingzhou: { easy: 4, normal: 2, hard: 0 },
+    yingchuan: { easy: 5, normal: 3, hard: 0 },
+  };
+  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN]) {
     for (const difficulty of ['easy', 'normal', 'hard']) {
       it(`${scenario.id} on ${difficulty} ends cleanly`, () => {
         const runs = [100, 107, 114, 121, 128, 135].map(seed => autoPlay(scenario, { difficulty, seed }));

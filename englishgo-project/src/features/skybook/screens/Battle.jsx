@@ -10,7 +10,8 @@ import {
   itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, useItem, waitUnit,
 } from '../engine/battle.js';
 import { LEVEL_EXP, PANIC, canCast, effective, inRange, previewAttack, spellAmount } from '../engine/combat.js';
-import { key, living, terrainAt, tilesWithin, unitAt } from '../engine/grid.js';
+import { key, living, terrainAt, terrainKey, tilesWithin, unitAt } from '../engine/grid.js';
+import { HEADING, WIND_ARROWS, WIND_NAMES, burnable, fireDanger, firesArrows } from '../engine/fire.js';
 import { play } from '../sound.js';
 import { GameSettings, ReadLine } from './GameAudio.jsx';
 import Duel from './Duel.jsx';
@@ -21,7 +22,7 @@ import WordPrompt from './WordPrompt.jsx';
 import { MapLegend, RangePicker, TroopArt, TroopList } from './BattleOrders.jsx';
 import { IMG, Portrait, UnitAbilities, bannerOf, fill, portraitOf, rangeText, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
 
-const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'bigtree', 'wall', 'gate']);
+const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'bigtree', 'wall', 'gate', 'grass', 'blaze']);
 const KIND_NAME = { foot: '步兵', horse: '騎兵', bow: '弓兵' };
 const byUid = (state, uid) => state.units.find(unit => unit.uid === uid) || null;
 
@@ -66,6 +67,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const [prompt, setPrompt] = useState(null);
   const [duel, setDuel] = useState(null);
   const [cinematic, setCinematic] = useState(null);
+  // The map as the animation has it, while fire spreads or burns out.
+  const [scorch, setScorch] = useState(null);
   const sceneDone = useRef(null);
   // Named officers who have already had their portrait cut-in this battle.
   const introduced = useRef(new Set());
@@ -163,6 +166,12 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     for (const unit of next.units) if (!known.has(unit.uid)) work.push({ ...unit, hidden: true });
     const find = uid => work.find(unit => unit.uid === uid);
     const push = () => setShown(work.map(unit => ({ ...unit })));
+    let painted = null;
+    const paint = (spots, terrain) => {
+      painted ||= stateRef.current.map.tiles.map(row => [...row]);
+      for (const { x, y } of spots) painted[y][x] = terrain;
+      setScorch(painted.map(row => [...row]));
+    };
     push();
     for (const fx of next.fx || []) {
       if (!mounted.current) return;
@@ -340,6 +349,38 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           play('burn');
           await wait(800);
           break;
+        case 'wind':
+          play('wind');
+          setBanner({ title: '起風了', sub: `${WIND_NAMES[fx.wind]}・火勢會往${HEADING[fx.wind]}延燒`, side: 'wind' });
+          await wait(1500);
+          setBanner(null);
+          break;
+        case 'ignite':
+          focus(fx.tiles[0]);
+          paint(fx.tiles, 'blaze');
+          for (const spot of fx.tiles) burst(spot.x, spot.y, 'burn');
+          play('burn');
+          await wait(fx.tiles.length > 1 ? 750 : 500);
+          break;
+        case 'burnout':
+          paint(fx.tiles, 'ashes');
+          await wait(220);
+          break;
+        case 'burn':
+          if (!unit) break;
+          if (fx.fireproof) { float(unit, '火浣布護身', 'note'); await wait(450); break; }
+          if (fx.dmg) {
+            unit.hp = Math.max(0, unit.hp - fx.dmg);
+            setMotion({ [unit.uid]: { hurt: true } });
+            float(unit, `${fx.dmg}`, 'dmg');
+          }
+          if (fx.panic) unit.buffs = [...(unit.buffs || []).filter(buff => buff.type !== 'panic'), { type: 'panic', turns: 2 }];
+          push();
+          await wait(fx.dmg ? 260 : 120);
+          if (fx.panic) float(unit, '混亂', 'debuff');
+          await wait(fx.dmg ? 220 : 380);
+          setMotion({});
+          break;
         case 'treasure': {
           play('treasure');
           if (unit) burst(unit.x, unit.y, 'treasure');
@@ -355,6 +396,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     stateRef.current = next;
     setState(next);
     setShown(null);
+    setScorch(null);
     setMotion({});
   }, [focus, float, burst, face, say, showTip, wait, profile, settings.cinema]);
 
@@ -464,6 +506,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   }, [selected, planning, rangeView, state, shown]);
   const area = useMemo(() => (reach && selected ? strikeArea(state, selected, reach) : null), [reach, selected, state]);
   const threat = useMemo(() => (showThreat && !shown ? threatMap(state) : null), [showThreat, state, shown]);
+  // Smoking tiles catch fire at the next spread.
+  const smoke = useMemo(() => (state.fire?.wind && !shown ? [...fireDanger(state)] : []), [state, shown]);
 
   const rangeSpell = planning ? (SPELLS[rangeView] ? rangeView : null) : spellId;
   const menuAttack = mode === 'menu' && !sub && selected && CLASSES[selected.cls].range[1] > 0;
@@ -613,7 +657,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 
   // ─── Rendering helpers ──────────────────────────────────────────────────
   const tileStyle = (x, y, extra = {}) => ({ '--x': x, '--y': y, ...extra });
-  const looks = useMemo(() => tileLooks(state.map), [state.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tiles = scorch || state.map.tiles;
+  const looks = useMemo(() => tileLooks({ tiles }), [tiles]);
   const civiliansLeft = living(state).some(unit => CLASSES[unit.cls].kind === 'civ');
   const ambushPending = state.marks?.ambush && !state.fired.includes('ambush') && scenario.ambush;
   const showTreasure = state.marks?.treasure && state.treasure && !state.treasure.found;
@@ -627,6 +672,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     <header className="sb-hud">
       <div className="sb-hud-title"><small>{scenario.chapter}</small><b>{scenario.title}</b></div>
       <div className="sb-hud-turn"><b>第 {state.turn}</b><small>/ {scenario.turnLimit} 回合</small></div>
+      {state.fire && <div className={`sb-hud-wind ${state.fire.wind ? 'is-on' : ''}`} title="風向決定火勢往哪裡延燒">
+        {state.fire.wind ? <><b aria-hidden="true">{WIND_ARROWS[state.fire.wind]}</b>{WIND_NAMES[state.fire.wind]}</> : '無風'}</div>}
       <div className="sb-hud-actions">
         <button type="button" className={`sb-chip ${zoomed ? 'is-on' : ''}`} aria-pressed={zoomed} onClick={() => setZoomed(value => !value)}>{zoomed ? '全圖' : '放大棋盤'}</button>
         <button type="button" className={`sb-chip ${showThreat ? 'is-on' : ''}`} onClick={() => { play('select'); setShowThreat(value => !value); }} aria-pressed={showThreat}>敵軍範圍</button>
@@ -640,17 +687,19 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     <div className="sb-field">
       <div className="sb-map-pane">
       <div className={`sb-scroller${zoomed ? ' is-zoomed' : ''}`} ref={scroller}>
-        <div className="sb-board" ref={board} style={{ width: state.map.w * tile, height: state.map.h * tile }}
+        <div className={`sb-board${scenario.night ? ' is-night' : ''}`} ref={board} style={{ width: state.map.w * tile, height: state.map.h * tile }}
           onPointerUp={onBoardUp} onPointerMove={onBoardMove} onPointerLeave={() => setHover(null)} onContextMenu={event => event.preventDefault()}>
-          {state.map.tiles.map((row, y) => row.map((terrain, x) => <div key={`t${x},${y}`}
+          {tiles.map((row, y) => row.map((terrain, x) => <div key={`t${x},${y}`}
             className={`sb-tile t-${terrain} ${(x + y) % 2 ? 'is-odd' : ''} ${looks[y][x].className}`} style={tileStyle(x, y, looks[y][x].style)}/>))}
           <div className="sb-clouds" aria-hidden="true"/>
-          {state.map.tiles.map((row, y) => row.map((terrain, x) => DECOR.has(terrain) && <img key={`d${x},${y}`} className={`sb-decor d-${terrain} ${(x * 7 + y * 3) % 3 === 0 ? 'is-flip' : ''}`} src={`${IMG}/decor/${terrain}.webp`} alt="" draggable="false" style={tileStyle(x, y, { zIndex: 10 + y * 10 + 1 })}/>))}
+          {state.fire?.wind && <div className={`sb-wind is-${state.fire.wind}`} aria-hidden="true"/>}
+          {tiles.map((row, y) => row.map((terrain, x) => DECOR.has(terrain) && <img key={`d${x},${y}:${terrain}`} className={`sb-decor d-${terrain} ${(x * 7 + y * 3) % 3 === 0 ? 'is-flip' : ''}`} src={`${IMG}/decor/${terrain}.webp`} alt="" draggable="false" style={tileStyle(x, y, { zIndex: 10 + y * 10 + 1 })}/>))}
 
           {civiliansLeft && (scenario.exits || []).map(exit => <div key={`x${exit.x},${exit.y}`} className="sb-mark is-exit" style={tileStyle(exit.x, exit.y)}><span>撤離</span></div>)}
           {ambushPending && scenario.ambush.map(spot => <div key={`a${spot.x},${spot.y}`} className="sb-mark is-ambush" style={tileStyle(spot.x, spot.y)}><span>伏</span></div>)}
           {showTreasure && <div className="sb-mark is-treasure" style={tileStyle(state.treasure.x, state.treasure.y)}><span>寶</span></div>}
           {signals.map(signal => <div key={`s${signal.x},${signal.y}`} className="sb-mark is-signal" style={tileStyle(signal.x, signal.y)}><span>{signal.label}</span></div>)}
+          {smoke.map(spot => { const [x, y] = spot.split(',').map(Number); return <div key={`f${spot}`} className="sb-ov is-smoke" style={tileStyle(x, y)}/>; })}
 
           {threat && [...threat.entries()].map(([spot, count]) => { const [x, y] = spot.split(',').map(Number); return <div key={`h${spot}`} className="sb-ov is-threat" style={tileStyle(x, y, { '--n': Math.min(count, 4) })}/>; })}
           {reach && [...reach.values()].filter(node => !node.blocked || (node.x === selected.x && node.y === selected.y)).map(node => <div key={`m${node.x},${node.y}`} className={`sb-ov ${selected.side === 'player' && mode === 'select' ? 'is-move' : 'is-scan'}`} style={tileStyle(node.x, node.y)}/>)}
@@ -691,7 +740,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         </div>
       </div>
       <MapLegend move={Boolean(reach)} inspect={mode === 'inspect'} attack={Boolean(area?.size)}
-        target={targetTiles && rangeLabel} friendly={friendly} enemy={selected?.side === 'enemy'} hasTargets={targets.length > 0} threat={Boolean(threat)}/>
+        target={targetTiles && rangeLabel} friendly={friendly} enemy={selected?.side === 'enemy'} hasTargets={targets.length > 0} threat={Boolean(threat)}
+        smoke={smoke.length > 0}/>
       </div>
       <aside className="sb-side" ref={sidebar} aria-label="部隊與指令">
         {selected ? <UnitCard key={selected.uid} unit={selected} state={state} profile={profile} onBack={planning && !busy ? clear : null}>
@@ -820,6 +870,7 @@ function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDue
       <p>{spellId === 'rally' ? '兩回合內攻擊加成' : '目標兵力變化'} · {enoughSp ? `天書值 ${unit.sp} → ${unit.sp - spell.cost}` : `天書值 ${unit.sp}，需要 ${spell.cost}`}</p>
       <dl className="sb-cast-values">{[['答錯', SPELL_POWER.weak], ['選對', SPELL_POWER.normal], ['拼對', SPELL_POWER.full]].map(([label, power]) =>
         <div key={label}><dt>{label}</dt><dd>{value(power)}</dd></div>)}</dl>
+      {spellId === 'fire' && state.fire?.wind && burnable(state.map, target.x, target.y) && <p className="sb-fc-fire">火借風勢：會點燃目標所在的{terrainAt(state.map, target.x, target.y).name}，讓敵人陷入混亂</p>}
       <div className="sb-row"><button type="button" className="sb-btn is-small" onClick={onCancel}>換目標</button><button type="button" className="sb-btn is-small is-primary" onClick={onCast} disabled={!enoughSp}>{enoughSp ? '翻開天書' : '天書值不足'}</button></div>
     </section>;
   }
@@ -843,6 +894,7 @@ function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDue
       <span>暴擊 {Math.round(preview.crit * 100)}%</span>
       {preview.follow && <span className="is-up">{WEAPONS[unit.weapon].name}・連斬兩次</span>}
     </p>
+    {firesArrows(state, scenarioOf(state), unit) && burnable(state.map, target.x, target.y) && <p className="sb-fc-fire">火箭：會點燃目標所在的{terrainAt(state.map, target.x, target.y).name}，讓敵人陷入混亂</p>}
     <p className="sb-fc-counter">{preview.counter ? `反擊：${preview.counter.min}–${preview.counter.max}${preview.counter.max >= unit.hp ? '（危險！）' : ''}` : preview.sure ? '' : '對方無法反擊'}</p>
     {entry && !open && entry.locked && <p className="sb-fc-locked">{entry.locked}</p>}
     <div className="sb-row">
@@ -903,6 +955,9 @@ function TerrainCard({ state, spot, threat, onClose }) {
     <p>移動消耗 · 步兵 {t.cost.foot ?? '無法通行'}・騎兵 {t.cost.horse ?? '無法通行'}</p>
     <p>防禦 {t.def ? `${t.def > 0 ? '+' : ''}${Math.round(t.def * 100)}%` : '—'}{t.heal ? `・每回合恢復 ${Math.round(t.heal * 100)}%` : ''}{t.high ? '・弓兵射程 +1' : ''}</p>
     {t.fire !== 1 && <p>烈火威力 ×{t.fire}</p>}
+    {state.fire && t.burn && <p>乾燥易燃・起風後火勢會延燒過來</p>}
+    {terrainKey(state.map, spot.x, spot.y) === 'blaze' && <p>大火燃燒中，無法通行；困在火裡的部隊每次延燒都會受傷</p>}
+    {state.fire?.wind && fireDanger(state).has(key(spot.x, spot.y)) && <p className="is-warn">冒煙中：下次延燒就會起火！</p>}
     {threat && <p>可威脅此格的敵軍 · {threat.get(key(spot.x, spot.y)) || 0} 隊</p>}
   </div>;
 }

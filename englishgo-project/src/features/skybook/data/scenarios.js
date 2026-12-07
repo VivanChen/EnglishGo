@@ -446,4 +446,185 @@ export const QINGZHOU = {
   },
 };
 
-export const SCENARIOS = { zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU };
+// ─── 第二章 · 潁川火攻 ──────────────────────────────────────────────────────
+// A night attack on rebels camped in dry grass. Once the south wind rises
+// (turn 2), fire arrows and the Fire spell set the grass alight and the
+// blaze sweeps north through the camps. Cao Cao rides in from the northwest
+// to cut off Zhang Liang's retreat.
+export const YINGCHUAN = {
+  id: 'yingchuan',
+  chapter: '第二章',
+  title: '潁川火攻',
+  en: 'Fire at Yingchuan',
+  bg: 'yingchuan',
+  night: true,
+  fire: { wind: 'north', burn: 2, damage: 0.2, arrows: true },
+  map: [
+    '=.hhhhccchhhmm',
+    '=..hhhc=chh.mm',
+    '=......=....f.',
+    '.gggggg=ggggg.',
+    '.ggccgg=ggccg.',
+    '=gggggg=gggggg',
+    '.ggggcc=ggggg.',
+    '.fggggg=gggff.',
+    '..f....=...f..',
+    '.......=....r.',
+    'ff.....=.....f',
+    'fff....=....ff',
+  ],
+  treasure: { x: 12, y: 9, item: 'fireCloth' },
+  ambush: [{ x: 0, y: 4 }, { x: 0, y: 5 }, { x: 0, y: 6 }],
+  deploy: [
+    { id: 'liubei', x: 7, y: 10, lv: 7, minLv: 7 },
+    { id: 'hero', x: 7, y: 11, lv: 7, minLv: 7 },
+    { id: 'guanyu', x: 8, y: 10, lv: 8, minLv: 8 },
+    { id: 'zhangfei', x: 6, y: 10, lv: 8, minLv: 8 },
+    { id: 'militia', x: 6, y: 9, lv: 5, minLv: 5 },
+    // The archers carry Huangfu Song's fire arrows.
+    { id: 'militia_archer', x: 4, y: 10, lv: 6, minLv: 6 },
+    { id: 'han_archer', x: 10, y: 10, lv: 6, minLv: 6 },
+  ],
+  enemies: [
+    // Zhang Liang's command post on the north hills, beyond the reach of the fire.
+    { id: 'zhangliang', x: 7, y: 0, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'yt_brute', x: 6, y: 1, lv: 8, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'yt_brute', x: 8, y: 1, lv: 8, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'yt_archer', x: 4, y: 1, lv: 7, ai: { type: 'guard', leash: 2, radius: 4 } },
+    { id: 'yt_archer', x: 10, y: 1, lv: 7, ai: { type: 'guard', leash: 2, radius: 4 } },
+    { id: 'yt_taoist', x: 6, y: 0, lv: 8, hardOnly: true, ai: { type: 'guard', leash: 1, radius: 3 } },
+    // The camps asleep in the grass wake when the flames reach them, someone
+    // comes near, or turn 5 arrives.
+    { id: 'bocai', x: 6, y: 6, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    { id: 'yt_soldier', x: 5, y: 6, lv: 7, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    { id: 'yt_soldier', x: 3, y: 4, lv: 7, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    { id: 'yt_taoist', x: 4, y: 4, lv: 7, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    { id: 'yt_archer', x: 2, y: 5, lv: 7, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    { id: 'yt_rider', x: 10, y: 4, lv: 7, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    { id: 'yt_soldier', x: 11, y: 4, lv: 7, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    { id: 'yt_archer', x: 10, y: 6, lv: 7, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    { id: 'yt_soldier', x: 9, y: 3, lv: 7, notEasy: true, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    { id: 'yt_rider', x: 3, y: 3, lv: 8, hardOnly: true, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    { id: 'yt_brute', x: 12, y: 5, lv: 8, hardOnly: true, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    // Sentries at the southern edge of the grass.
+    { id: 'yt_archer', x: 4, y: 7, lv: 6, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+    { id: 'yt_soldier', x: 9, y: 7, lv: 6, ai: { type: 'hold', radius: 2, wakeTurn: 5 } },
+  ],
+  win: { defeat: 'zhangliang', text: '擊退人公將軍張梁，火燒潁川黃巾大營' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 20,
+  par: 12,
+  objectives: {
+    win: '擊退人公將軍 張梁',
+    lose: '劉備或軍師撤退／超過 20 回合',
+  },
+  bonus: [
+    { id: 'wait', text: '等待風起：起風之前沒有出手攻擊', check: state => !state.stats.struckEarly },
+    { id: 'burn', text: '火燒連營：大火燒到 8 名以上敵兵', check: state => (state.fire?.caught.length || 0) >= 8 },
+    { id: 'duel', text: '張飛在單挑中擊敗波才', check: state => state.stats.duelsWon > 0 },
+    { id: 'treasure', text: '找到古廟裡的火浣布', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '12 回合內獲勝', check: state => state.turn <= 12 },
+  ],
+  duels: [
+    {
+      hero: 'zhangfei', foe: 'bocai',
+      intro: [T('bocai', '黑臉的！這把火是你們放的？！'), T('zhangfei', '燕人張翼德在此！波才，敢跟俺單挑嗎？'), T('bocai', '好！先宰了你這黑廝！')],
+      win: [{ who: 'narrator', text: '張飛暴喝一聲，丈八蛇矛連刺三下——波才翻身落馬，狼狽而逃！' }, T('zhangfei', '哈哈哈！痛快！這一仗可把俺憋壞了！')],
+      lose: [T('bocai', '哼，力氣倒不小！'), T('zhangfei', '可惡……再來！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('好嗆……天書……看不清了……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    zhangliang: [T('zhangliang', '天公將軍不會放過你們的……撤！'), T('rebel', '人公將軍跑了！快逃啊！')],
+    bocai: [T('bocai', '這把火……燒得我好苦！撤！')],
+    caocao: [T('caocao', '曹某先退一步，諸位保重！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
+    militia: [T('militia', '對不住，俺撐不住了！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          T('zhangliang', '官軍不敢來？哈哈哈，那就讓他們在外頭吹冷風吧！'),
+          T('liubei', '（低聲）全軍噤聲。風未起，誰都不許出手。'),
+          T('zhangfei', '（小聲）大哥，俺的蛇矛都快生鏽了……'),
+          think('天書說 wait for the wind。先把弓手帶到草叢邊，等南風一起就放火箭！'),
+        ] },
+        { tip: '夜襲潁川：黃巾兵睡在乾草叢裡。第 2 回合會吹起南風——在那之前先別出手，也別走進敵人 2 格以內把他們吵醒。先讓兩名弓兵到草叢邊就位吧！' },
+      ],
+    },
+    {
+      id: 'wind', when: { turn: 2, phase: 'player' }, do: [
+        { wind: true },
+        { say: [{ who: 'narrator', text: '夜半，南風驟起，吹得滿野乾草沙沙作響。' }, T('liubei', '風起了——放火箭！'), think('就是現在！')] },
+        { tip: '起風了！弓兵攻擊草叢或營寨裡的敵人會射出「火箭」點燃那一格，軍師的「烈火」也一樣。火每回合往北（下風處）燒一格，乾草還會往兩旁燒開；被火燒到的敵人會受傷、陷入混亂。地圖上冒煙的格子，下次延燒就會起火，別站在那裡！' },
+      ],
+    },
+    {
+      id: 'fire', when: { ignited: true }, do: [
+        { say: [T('rebel', '著、著火了！營寨著火了！'), T('zhangliang', '慌什麼！快叫醒大家，往南衝出火場！')] },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 5, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'yt_rider', side: 'enemy', x: 0, y: 5, lv: 7, tag: 'ambush' },
+          { id: 'yt_soldier', side: 'enemy', x: 0, y: 4, lv: 7, tag: 'ambush' },
+          { id: 'yt_archer', side: 'enemy', x: 0, y: 6, lv: 7, tag: 'ambush', notEasy: true },
+          { id: 'yt_rider', side: 'enemy', x: 0, y: 7, lv: 7, tag: 'ambush', notEasy: true },
+          { id: 'yt_brute', side: 'enemy', x: 0, y: 3, lv: 8, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [T('rebel', '援軍到了！從西邊殺過去，救人公將軍！'), think('西邊大路……天書說的援兵！')] },
+      ],
+    },
+    {
+      id: 'caocao', when: { turn: 6, phase: 'player' }, do: [
+        { spawn: [
+          { id: 'caocao', side: 'player', x: 0, y: 1 },
+          { id: 'han_rider', side: 'player', x: 0, y: 0, lv: 7 },
+          { id: 'han_rider', side: 'player', x: 1, y: 1, lv: 7 },
+        ] },
+        { say: [
+          T('caocao', '騎都尉曹操在此！張梁，你的退路已經斷了！'),
+          T('zhangliang', '哪、哪來的紅旗騎兵？！'),
+          T('liubei', '好一支精兵……'),
+          think('曹操！？未來的魏武帝……現在的他，只是個騎都尉。'),
+        ] },
+        { tip: '曹操率騎兵從西北方殺到，接下來由你指揮。他撤退不會敗北，但能和我軍一起夾擊張梁！' },
+        { wake: 'zhangliang' },
+      ],
+    },
+    { id: 'zhangliang-hurt', when: { hpBelow: ['zhangliang', 0.5] }, do: [{ say: [T('zhangliang', '可惡……太平道的法術，竟敵不過一把火！')] }] },
+    { id: 'bocai-down', when: { defeated: 'bocai' }, do: [{ say: [T('zhangliang', '波才！……沒用的東西！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · Yingchuan',
+    lines: [
+      { en: 'Zhang Liang, the rebel general, sits on the north hill.', zh: '黃巾大將張梁坐鎮在北邊的山丘上。' },
+      { en: 'His men sleep in the tall, dry grass.', zh: '他的部下睡在又高又乾的草叢裡。' },
+      { en: 'Wait for the south wind. Then shoot fire arrows.', zh: '等南風吹起來，再射火箭。' },
+      { en: 'The fire runs north with the wind, so stay behind it.', zh: '火會順著風往北燒，所以要待在火的後面。' },
+      { en: 'Later, more rebels will come down the west road.', zh: '稍後，會有更多黃巾兵從西邊的大路過來。' },
+      { en: 'A cloth that fire cannot burn is hidden in the old temple to the east.', zh: '一塊燒不壞的布，藏在東邊的古廟裡。' },
+    ],
+    glossary: {
+      rebel: '叛亂的；叛軍', general: '將軍', sits: '坐鎮；坐', north: '北方', hill: '山丘', sleep: '睡覺', tall: '高的',
+      dry: '乾燥的', grass: '草', wait: '等待', south: '南方', wind: '風', shoot: '射', fire: '火', arrows: '箭',
+      runs: '跑；蔓延', stay: '待著', behind: '在……後面', later: '稍後', rebels: '叛軍', west: '西方', road: '道路',
+      cloth: '布', burn: '燒', hidden: '藏起來的', old: '古老的', temple: '廟', east: '東方',
+    },
+    questions: [
+      {
+        q: '根據軍情，燒不壞的布藏在哪裡？', options: ['東邊的古廟', '北邊的山丘', '西邊的大路', '草叢裡的營寨'], answer: 0,
+        reward: 'treasure', rewardText: '天書在地圖上標出了古廟的位置！',
+      },
+      {
+        q: '稍後，更多黃巾兵會從哪裡來？', options: ['南邊的河邊', '西邊的大路', '北邊的山丘', '東邊的古廟'], answer: 1,
+        reward: 'ambush', rewardText: '援兵的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+export const SCENARIOS = { zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU, yingchuan: YINGCHUAN };

@@ -74,6 +74,18 @@ GUANHAI = ('Guan Hai, a towering fierce Yellow Turban rebel chieftain with a wil
            'fearsome confident glare')
 GONGJING = ('Gong Jing, the elderly Han-dynasty governor of Qingzhou, a thin dignified official with a grey goatee, a '
             'black official hat, dark red official robes over light armor, tired but grateful eyes')
+LUZHI = ('Lu Zhi, a tall dignified Han-dynasty general and Confucian scholar in his fifties with a long grey-streaked '
+         'beard, a black scholar official hat, dark blue robes over silver-grey armor, wise stern eyes')
+HUANGFUSONG = ('Huangfu Song, a seasoned Han imperial general in his fifties with a square jaw and a short grey beard, '
+               'a red-plumed helmet, crimson and bronze lamellar armor with a red cape, calm commanding eyes')
+CAOCAO = ('Cao Cao as an ambitious sharp-witted young Han cavalry officer of about thirty, of modest height, narrow '
+          'intelligent eyes, a long neat black beard, a black cap, dark crimson and black lamellar armor with a red '
+          'cloak, a confident sly half smile')
+ZHANGLIANG = ('Zhang Liang, a gaunt intense Yellow Turban Taoist warlord with a yellow cloth crown, long loose black '
+              'hair, a pointed black beard, a yellow robe with red and black Taoist talisman patterns over light '
+              'armor, burning zealous eyes')
+BOCAI = ('Bo Cai, a stocky battle-hardened Yellow Turban rebel commander with a yellow headband, a broad flat nose, a '
+         'thick black beard, brown leather and iron armor with yellow cloth, a scowl')
 
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
@@ -97,6 +109,11 @@ PORTRAITS = [
     ('portraits', 'gongjing', GONGJING + '.'),
     ('portraits', 'han_soldier', 'A young Han imperial army soldier in red lamellar armor and a small round helmet, '
                                  'steady loyal face.'),
+    ('portraits', 'luzhi', LUZHI + '.'),
+    ('portraits', 'huangfusong', HUANGFUSONG + '.'),
+    ('portraits', 'caocao', CAOCAO + '.'),
+    ('portraits', 'zhangliang', ZHANGLIANG + '.'),
+    ('portraits', 'bocai', BOCAI + '.'),
 ]
 
 SPRITES = [
@@ -136,6 +153,9 @@ SPRITES = [
     ('units', 'guanhai', GUANHAI + ', on foot, holding a huge heavy long-handled iron saber.'),
     ('units', 'han_soldier', 'A Han imperial army spearman in red lamellar armor and a small helmet, holding a round '
                              'shield and a spear.'),
+    ('units', 'caocao', CAOCAO + ', riding a dark bay warhorse and holding a straight long sword.'),
+    ('units', 'zhangliang', ZHANGLIANG + ', on foot, holding a peach-wood sword and a glowing paper talisman.'),
+    ('units', 'bocai', BOCAI + ', riding a brown warhorse and holding a long spear.'),
 ]
 
 DECOR = [
@@ -152,6 +172,10 @@ DECOR = [
                       'sections can line up side by side.'),
     ('decor', 'gate', 'A Han-dynasty city gate: a short grey brick wall section with a big arched wooden gate door '
                       'with iron studs and a small dark tiled gate-tower roof above it, two little red banners.'),
+    ('decor', 'grass', 'A dense clump of tall dry golden-yellow autumn grass and reeds, thick and wild, wider than it '
+                       'is tall.'),
+    ('decor', 'blaze', 'Bright orange and yellow flames roaring up from a patch of burning dry grass, with a few sparks '
+                       'and a wisp of dark smoke, no logs.'),
 ]
 
 SCENES = [
@@ -179,6 +203,9 @@ SCENES = [
                            'gate tower and red banners, countless yellow rebel banners and tents camped around it, low '
                            'wooded hills with a narrow valley road in the foreground, thin smoke rising, no close-up '
                            'people.'),
+    ('scenes', 'yingchuan', 'A vast plain of tall dry golden grass at night under a bright moon: countless yellow rebel '
+                            'tents and banners camped deep in the grass, a strong wind bending the grass, a few '
+                            'campfires glowing, a distant walled town on the horizon, no close-up people.'),
 ]
 
 

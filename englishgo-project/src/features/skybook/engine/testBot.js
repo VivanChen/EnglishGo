@@ -1,6 +1,7 @@
 // A greedy stand-in player for tests and balance checks. It plays fair (same
 // actions as the screen) but knows no tactics beyond "hit what you can,
-// keep the leaders safe, walk villagers out".
+// keep the leaders safe, walk villagers out, wait for the wind and keep out
+// of the fire's way".
 import { CLASSES } from '../data/classes.js';
 import { SPELL_POWER } from '../data/spells.js';
 import {
@@ -10,6 +11,7 @@ import {
 import { threatMap } from './ai.js';
 import { canCast, inRange, previewAttack } from './combat.js';
 import { distanceField, key, living, manhattan } from './grid.js';
+import { burnable, fireDanger, firesArrows } from './fire.js';
 
 const byUid = (state, uid) => state.units.find(unit => unit.uid === uid);
 const careful = unit => unit.id === 'liubei' || unit.id === 'hero';
@@ -19,14 +21,21 @@ function moveTo(state, unit, tile) {
   return moveUnit(state, unit.uid, tile.x, tile.y);
 }
 
+// Tiles the fire takes at its next spread.
+const scorching = state => (state.fire?.wind ? fireDanger(state) : new Set());
+// Where fire is the plan, sleeping camps are left to the flames: only troops awake count.
+const threatsNow = state => threatMap(state, 'enemy', { assumeAwake: !state.fire });
+
 function stepToward(state, unit, targets, avoid = false) {
   const reach = [...moveRange(state, unit).values()].filter(node => !node.blocked);
   const field = distanceField(state.map, unit.move, targets);
-  const threat = avoid ? threatMap(state) : null;
+  const threat = avoid ? threatsNow(state) : null;
+  const danger = scorching(state);
   let best = null;
   for (const tile of reach) {
     let score = -(Number.isFinite(field[tile.y][tile.x]) ? field[tile.y][tile.x] : 99);
     if (avoid) score -= (threat.get(key(tile.x, tile.y)) || 0) * 4;
+    if (danger.has(key(tile.x, tile.y))) score -= 50;
     if (!best || score > best.score) best = { score, tile };
   }
   return best ? moveTo(state, unit, best.tile) : state;
@@ -35,11 +44,13 @@ function stepToward(state, unit, targets, avoid = false) {
 function bestStrike(state, unit) {
   const reach = [...moveRange(state, unit).values()].filter(node => !node.blocked);
   const foes = living(state).filter(other => other.side !== unit.side && CLASSES[other.cls].trait !== 'surrender');
-  const threat = threatMap(state);
+  const threat = threatsNow(state);
   const limit = careful(unit) ? 1 : unit.hp > unit.stats.maxHp * 0.6 ? 2 : 1;
+  const danger = scorching(state);
+  const arrows = firesArrows(state, scenarioOf(state), unit);
   let best = null;
   for (const tile of reach) {
-    if ((threat.get(key(tile.x, tile.y)) || 0) > limit) continue;
+    if ((threat.get(key(tile.x, tile.y)) || 0) > limit || danger.has(key(tile.x, tile.y))) continue;
     const placed = { ...unit, x: tile.x, y: tile.y, moveDist: tile.steps };
     for (const foe of foes) {
       if (!inRange(state, placed, foe)) continue;
@@ -49,7 +60,8 @@ function bestStrike(state, unit) {
       if (careful(unit) && unit.hp - counter < unit.stats.maxHp * 0.45) continue;
       const leaders = living(state).filter(other => other.side === 'player' && careful(other));
       const menace = leaders.some(leader => manhattan(leader, foe) <= 6) ? 15 : 0;
-      const score = (preview.min + preview.max) / 2 + (preview.sure ? 40 : 0) + (foe.boss ? 10 : 0) + menace - counter * 0.6;
+      const kindles = arrows && burnable(state.map, foe.x, foe.y) ? 15 : 0;
+      const score = (preview.min + preview.max) / 2 + (preview.sure ? 40 : 0) + (foe.boss ? 10 : 0) + menace + kindles - counter * 0.6;
       if (!best || score > best.score) best = { score, tile, foe };
     }
   }
@@ -72,6 +84,8 @@ function act(state, unit, seed) {
     return waitUnit(stepToward(state, unit, signals, true), unit.uid);
   }
   if (unit.hp < unit.stats.maxHp * 0.35 && state.items.herb > 0) return useItem(state, unit.uid, 'herb', unit.uid);
+  // Before the wind rises nobody stirs, so the camps sleep on.
+  if (state.fire && !state.fire.wind) return waitUnit(state, unit.uid);
 
   if (unit.trait === 'skybook') {
     if (unit.hp < unit.stats.maxHp * 0.6 && canCast(unit, 'heal')) {
@@ -85,10 +99,13 @@ function act(state, unit, seed) {
       if (target) return castSpell(moved, unit.uid, 'heal', target.uid, SPELL_POWER.normal, { w: 'heal', ok: true });
     }
     if (canCast(unit, 'fire')) {
-      const threat = threatMap(state);
-      for (const tile of [...moveRange(state, unit).values()].filter(node => !node.blocked)) {
+      const threat = threatsNow(state);
+      const danger = scorching(state);
+      for (const tile of [...moveRange(state, unit).values()].filter(node => !node.blocked && !danger.has(key(node.x, node.y)))) {
         const placed = { ...unit, x: tile.x, y: tile.y };
-        const targets = spellTargets(state, placed, 'fire').filter(foe => CLASSES[foe.cls].trait !== 'surrender');
+        // Foes standing in dry grass first: the spell sets it alight.
+        const targets = spellTargets(state, placed, 'fire').filter(foe => CLASSES[foe.cls].trait !== 'surrender')
+          .sort((a, b) => burnable(state.map, b.x, b.y) - burnable(state.map, a.x, a.y));
         const danger = threat.get(key(tile.x, tile.y)) || 0;
         if (targets.length && danger <= (unit.hp > unit.stats.maxHp * 0.7 ? 1 : 0)) {
           const moved = moveTo(state, unit, tile);

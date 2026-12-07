@@ -6,11 +6,15 @@
 //             tiles from its post
 //   plunder – head for villages and burn them; fight whoever blocks the way
 // Taoists heal wounded friends first whatever their behaviour, while their
-// charms last.
+// charms last. Everyone keeps off ground the fire will take next.
 import { rnd } from '../../doodle-brawl/engine/rng.js';
 import { CLASSES } from '../data/classes.js';
 import { DIFFICULTY, effective, inRange, previewAttack } from './combat.js';
-import { distanceField, living, manhattan, reachable, terrainAt, terrainKey } from './grid.js';
+import { distanceField, key, living, manhattan, reachable, terrainAt, terrainKey } from './grid.js';
+import { fireDanger } from './fire.js';
+
+const SCORCH = 40;
+const scorched = (danger, tile) => (danger?.has(key(tile.x, tile.y)) ? SCORCH : 0);
 
 export function isAwake(state, unit) {
   const ai = unit.ai || { type: 'charge' };
@@ -41,19 +45,20 @@ export function planTurn(state, unit) {
   const reach = enemyMoveRange(state, unit, awake);
   let tiles = [...reach.values()].filter(node => !node.blocked);
   if (!tiles.length) tiles = [{ x: unit.x, y: unit.y, steps: 0 }];
+  const danger = state.fire?.wind ? fireDanger(state) : null;
 
   if (CLASSES[unit.cls].trait === 'talisman' && unit.charms > 0) {
-    const heal = bestHeal(state, unit, awake ? tiles : tiles.slice(0, 1), foes);
+    const heal = bestHeal(state, unit, awake ? tiles : tiles.slice(0, 1), foes, danger);
     if (heal) return heal;
   }
   if (awake && ai.type === 'plunder') {
     const plan = plunderPlan(state, unit, tiles, foes);
     if (plan) return plan;
   }
-  const attack = bestAttack(state, unit, tiles, foes);
+  const attack = bestAttack(state, unit, tiles, foes, danger);
   if (attack) return attack;
   if (!awake) return { to: null, act: null };
-  return { to: approach(state, unit, tiles, foes), act: null };
+  return { to: approach(state, unit, tiles, foes, danger), act: null };
 }
 
 // Every tile some enemy could strike next phase, with how many could.
@@ -81,7 +86,7 @@ export function threatMap(state, side = 'enemy', { assumeAwake = true } = {}) {
   return counts;
 }
 
-function bestAttack(state, unit, tiles, foes) {
+function bestAttack(state, unit, tiles, foes, danger = null) {
   const diff = DIFFICULTY[state.difficulty] || DIFFICULTY.normal;
   let best = null;
   for (const tile of tiles) {
@@ -93,7 +98,7 @@ function bestAttack(state, unit, tiles, foes) {
       const average = (preview.min + preview.max) / 2;
       const kill = preview.sure ? 1 : preview.kill ? 0.5 : 0;
       const counter = preview.counter ? (preview.counter.min + preview.counter.max) / 2 : 0;
-      let score = average + kill * diff.kill - counter * 0.5 + cover * 12;
+      let score = average + kill * diff.kill - counter * 0.5 + cover * 12 - scorched(danger, tile);
       if (target.id === 'liubei' || target.id === 'hero') score += diff.focus;
       if (state.difficulty === 'hard' && CLASSES[target.cls].kind === 'mage') score += 4;
       score += rnd(state) * diff.noise;
@@ -103,17 +108,17 @@ function bestAttack(state, unit, tiles, foes) {
   return best && { to: best.to, act: best.act };
 }
 
-function bestHeal(state, unit, tiles, foes) {
+function bestHeal(state, unit, tiles, foes, danger = null) {
   const wounded = living(state).filter(other => other.side === unit.side && other.hp < other.stats.maxHp * 0.7);
   if (!wounded.length) return null;
   let best = null;
   for (const tile of tiles) {
-    const danger = foes.filter(foe => manhattan(foe, tile) <= 1).length * 8;
+    const risk = foes.filter(foe => manhattan(foe, tile) <= 1).length * 8 + scorched(danger, tile);
     for (const friend of wounded) {
       const self = friend.uid === unit.uid;
       const d = self ? 0 : manhattan(tile, friend);
       if (!self && (d < 1 || d > 2)) continue;
-      const score = (friend.stats.maxHp - friend.hp) + (friend.boss ? 20 : friend.general ? 10 : 0) - danger;
+      const score = (friend.stats.maxHp - friend.hp) + (friend.boss ? 20 : friend.general ? 10 : 0) - risk;
       if (!best || score > best.score) best = { score, to: { x: tile.x, y: tile.y }, act: { type: 'heal', target: friend.uid } };
     }
   }
@@ -143,7 +148,7 @@ function plunderPlan(state, unit, tiles, foes) {
   return { to: { x: best.x, y: best.y }, act: target ? { type: 'attack', target: target.uid } : null };
 }
 
-function approach(state, unit, tiles, foes) {
+function approach(state, unit, tiles, foes, danger = null) {
   const field = distanceField(state.map, unit.move, foes);
   const healer = CLASSES[unit.cls].trait === 'talisman';
   const friends = healer ? living(state).filter(other => other.side === unit.side && other.uid !== unit.uid) : [];
@@ -153,7 +158,7 @@ function approach(state, unit, tiles, foes) {
   };
   let best = null;
   for (const tile of tiles) {
-    let score = -near(tile) + terrainAt(state.map, tile.x, tile.y).def * 2;
+    let score = -near(tile) + terrainAt(state.map, tile.x, tile.y).def * 2 - scorched(danger, tile);
     // Healers keep a step behind the line, near their friends.
     if (healer) {
       score -= foes.filter(foe => manhattan(foe, tile) <= 2).length * 4;

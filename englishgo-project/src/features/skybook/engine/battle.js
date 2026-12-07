@@ -9,6 +9,7 @@ import { UNITS } from '../data/units.js';
 import { heroStageForBattle } from '../data/progression.js';
 import { WEAPONS, weaponOf, weaponsForBattle } from '../data/weapons.js';
 import { collectTreasures } from './treasures.js';
+import { burnable, firesArrows, spreadTargets } from './fire.js';
 import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount } from './combat.js';
 import { planTurn } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, unitAt } from './grid.js';
@@ -33,8 +34,14 @@ export function createBattle(scenario, {
     units: [], items: { ...items }, treasures: collectTreasures(treasures, Object.values(roster).map(unit => unit.equip)),
     flags: {}, fired: [], fx: [], words: [], duels: [], queue: [],
     outcome: null, reason: '', bonus: [], undo: DIFFICULTY[difficulty]?.undo ?? 3, marks: { ...marks },
-    stats: { retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, lured: 0, mvp: {} },
+    stats: {
+      retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, lured: 0,
+      struckEarly: false, alliesBurned: 0, mvp: {},
+    },
     treasure: scenario.treasure ? { ...scenario.treasure, found: false } : null,
+    // `tiles` maps each blazing tile to how many ticks it has left and who lit it;
+    // `caught` lists the enemies the fire has reached.
+    fire: scenario.fire ? { wind: null, tiles: {}, caught: [], lit: false } : null,
     nextUid: 1,
   };
   for (const deploy of scenario.deploy) {
@@ -123,6 +130,7 @@ function matches(state, when, trigger) {
   if (when.recruited) return Boolean(trigger.recruited);
   if (when.evacuated) return when.evacuated === true ? Boolean(trigger.evacuated) : trigger.evacuated === when.evacuated;
   if (when.flag) return trigger.flag === when.flag;
+  if (when.ignited) return Boolean(trigger.ignited);
   return false;
 }
 
@@ -170,7 +178,13 @@ function applyStep(state, step) {
     state.stats.lured += caught.length;
     if (caught.length) state.fx.push({ type: 'panic', uids: caught.map(unit => unit.uid) });
   }
-  if (step.wake) for (const unit of state.units.filter(u => u.tag === step.wake || u.id === step.wake)) if (unit.ai) unit.ai.awake = true;
+  if (step.wake) {
+    for (const unit of state.units.filter(u => step.wake === true || u.tag === step.wake || u.id === step.wake)) if (unit.ai) unit.ai.awake = true;
+  }
+  if (step.wind && state.fire) {
+    state.fire.wind = scenarioOf(state).fire.wind;
+    state.fx.push({ type: 'wind', wind: state.fire.wind });
+  }
   if (step.flag) { state.flags[step.flag] = true; runEvents(state, { flag: step.flag }); }
   if (step.win) setOutcome(state, 'victory', step.win === true ? '' : step.win);
   if (step.lose) setOutcome(state, 'defeat', step.lose === true ? '' : step.lose);
@@ -254,10 +268,97 @@ function strike(state, attacker, defender, { counter = false, follow = 0 } = {})
 }
 
 function resolveAttack(state, attacker, defender) {
+  const spot = { x: defender.x, y: defender.y };
   let killed = strike(state, attacker, defender);
   const follow = WEAPONS[attacker.weapon]?.follow;
   if (follow && !killed && !state.outcome && !attacker.out) killed = strike(state, attacker, defender, { follow });
+  if (firesArrows(state, scenarioOf(state), attacker) && !state.outcome) kindle(state, spot, attacker, killed ? null : defender);
   if (!killed && !state.outcome && !attacker.out && canCounter(state, defender, attacker)) strike(state, defender, attacker, { counter: true });
+}
+
+// ─── Fire ──────────────────────────────────────────────────────────────────
+
+// Sets `spots` ablaze; each spot may name who lit it in `by`.
+function ignite(state, spots, by = null) {
+  const fire = state.fire;
+  if (!fire) return [];
+  const lit = spots.filter((spot, i) => burnable(state.map, spot.x, spot.y)
+    && spots.findIndex(other => other.x === spot.x && other.y === spot.y) === i);
+  if (!lit.length) return [];
+  const turns = scenarioOf(state).fire.burn || 2;
+  for (const spot of lit) {
+    state.map.tiles[spot.y][spot.x] = 'blaze';
+    fire.tiles[key(spot.x, spot.y)] = { turns, by: spot.by ?? by };
+  }
+  state.fx.push({ type: 'ignite', tiles: lit.map(({ x, y }) => ({ x, y })) });
+  if (!fire.lit) {
+    fire.lit = true;
+    runEvents(state, { ignited: true });
+  }
+  return lit;
+}
+
+const panics = unit => unit.side === 'enemy' && CLASSES[unit.cls].trait !== 'surrender';
+
+function catchFire(state, unit, turns) {
+  if (!panics(unit)) return;
+  unit.buffs = unit.buffs.filter(buff => buff.type !== 'panic').concat({ type: 'panic', turns });
+  if (!state.fire.caught.includes(unit.uid)) state.fire.caught.push(unit.uid);
+}
+
+// A fire arrow or a Fire spell sets the target's tile alight; whoever stands
+// in it panics at once and burns when the fire next spreads.
+function kindle(state, spot, by, target) {
+  if (!state.fire?.wind || !ignite(state, [spot], by.uid).length) return;
+  if (target && !target.out && panics(target)) {
+    catchFire(state, target, 2);
+    state.fx.push({ type: 'burn', uid: target.uid, dmg: 0, panic: true });
+  }
+}
+
+// Flames scorch a share of the troops. Fire can finish off a rebel but only
+// leaves our own units at 1, and the fireproof cloth keeps its bearer unhurt.
+function burnUnit(state, unit, igniter) {
+  if (EQUIPS[unit.equip]?.fireproof) {
+    state.fx.push({ type: 'burn', uid: unit.uid, dmg: 0, fireproof: true });
+    return;
+  }
+  const share = scenarioOf(state).fire.damage ?? 0.2;
+  let dmg = Math.min(unit.hp, Math.max(1, Math.round(unit.stats.maxHp * share)));
+  if (unit.side === 'player') {
+    dmg = Math.min(dmg, unit.hp - 1);
+    state.stats.alliesBurned += 1;
+  }
+  unit.hp -= dmg;
+  catchFire(state, unit, 1);
+  state.fx.push({ type: 'burn', uid: unit.uid, dmg, panic: panics(unit) });
+  if (unit.hp > 0) { runEvents(state, { damaged: true }); return; }
+  const by = igniter && !igniter.out && igniter.side !== unit.side ? igniter : null;
+  if (by) giveExp(state, by, expFor(by, unit, true) * 0.5);
+  knockOut(state, unit, by);
+}
+
+// At the start of each enemy phase the fire spreads, old blazes burn out and
+// everyone standing in the flames is burned.
+function fireTick(state) {
+  const fire = state.fire;
+  if (!fire || !Object.keys(fire.tiles).length) return;
+  const spread = spreadTargets(state);
+  const out = [];
+  for (const [spot, blaze] of Object.entries(fire.tiles)) {
+    blaze.turns -= 1;
+    if (blaze.turns > 0) continue;
+    const [x, y] = spot.split(',').map(Number);
+    state.map.tiles[y][x] = 'ashes';
+    delete fire.tiles[spot];
+    out.push({ x, y });
+  }
+  if (out.length) state.fx.push({ type: 'burnout', tiles: out });
+  ignite(state, spread);
+  for (const unit of living(state).filter(other => fire.tiles[key(other.x, other.y)])) {
+    if (state.outcome) break;
+    burnUnit(state, unit, byUid(state, fire.tiles[key(unit.x, unit.y)].by));
+  }
 }
 
 function finishAction(state, unit) {
@@ -322,6 +423,7 @@ export function attackUnit(input, uid, targetUid) {
   state.fx = [];
   const unit = byUid(state, uid), target = byUid(state, targetUid);
   if (!canAct(state, unit) || !target || target.out || target.side === unit.side || !inRange(state, unit, target)) return input;
+  if (state.fire && !state.fire.wind) state.stats.struckEarly = true;
   resolveAttack(state, unit, target);
   finishAction(state, unit);
   return state;
@@ -347,6 +449,8 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
   const amount = spellAmount(state, unit, spellId, target, power);
   const learned = power >= 1 ? WORD_EXP : 1;
   if (spellId === 'fire') {
+    if (state.fire && !state.fire.wind) state.stats.struckEarly = true;
+    const spot = { x: target.x, y: target.y };
     const dealt = Math.min(target.hp, amount);
     target.hp -= dealt;
     state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount, power });
@@ -354,6 +458,7 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
     giveExp(state, unit, (expFor(unit, target, killed) + 4) * learned);
     if (killed) knockOut(state, target, unit);
     else runEvents(state, { damaged: true });
+    if (!state.outcome) kindle(state, spot, unit, killed ? null : target);
   } else if (spellId === 'heal') {
     const healed = Math.min(amount, target.stats.maxHp - target.hp);
     target.hp += healed;
@@ -514,6 +619,8 @@ export function endPlayerPhase(input) {
   for (const unit of state.units.filter(other => other.side === 'enemy')) { unit.acted = false; unit.moved = false; unit.moveDist = 0; }
   phaseHeals(state, 'enemy');
   tickBuffs(state, 'enemy');
+  fireTick(state);
+  if (state.outcome) return state;
   runEvents(state, { turn: state.turn, phase: 'enemy' });
   state.queue = enemyOrder(state);
   return state;

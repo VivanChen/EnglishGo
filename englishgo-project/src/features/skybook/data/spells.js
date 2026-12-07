@@ -30,6 +30,10 @@ export const EQUIPS = {
   notes: { name: '軍師筆札', text: '策略力 +4，增強烈火、回春及抵禦策略的能力。', source: '在營中答對張飛的三道考題', int: 4 },
   mirror: { name: '護心鏡', en: 'Heart Mirror', text: '一面古舊的銅鏡，貼身佩戴。防禦 +4。', source: '在大興山西側古樹下結束行動', def: 4 },
   warDrum: { name: '破陣戰鼓', en: 'War Drum', text: '黃巾軍的牛皮大鼓，擂起來士氣大振。攻擊 +3。', source: '在青州東牆邊的黃巾營寨結束行動', atk: 3 },
+  fireCloth: {
+    name: '火浣布', en: 'Fireproof Cloth', text: '傳說中要用火來洗的布，火燒不壞。防禦 +2，站在火裡也不會被燒傷。',
+    source: '在潁川東邊的古廟結束行動', def: 2, fireproof: true,
+  },
 };
 
 export const learnedSpells = lv => Object.entries(SPELLS).filter(([, spell]) => spell.learn <= lv).map(([id]) => id);

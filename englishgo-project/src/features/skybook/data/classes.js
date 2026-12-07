@@ -3,11 +3,12 @@
 // Move costs are per move type; null means impassable. `def` is the share of
 // damage the terrain absorbs, `fire` scales the Fire spell on that tile, and
 // `heal` is the share of max HP a unit standing there recovers at the start
-// of its side's phase.
+// of its side's phase. In a battle with fire (scenario.fire), `burn` marks
+// ground a blaze spreads into; a blaze cannot be entered and burns out to ashes.
 export const TERRAIN = {
   plain: { name: '平原', en: 'Plain', cost: { foot: 1, horse: 1 }, def: 0, fire: 1 },
   road: { name: '道路', en: 'Road', cost: { foot: 1, horse: 1 }, def: 0, fire: 1 },
-  forest: { name: '樹林', en: 'Forest', cost: { foot: 2, horse: 3 }, def: 0.2, fire: 1.3 },
+  forest: { name: '樹林', en: 'Forest', cost: { foot: 2, horse: 3 }, def: 0.2, fire: 1.3, burn: true },
   hill: { name: '丘陵', en: 'Hill', cost: { foot: 2, horse: 2 }, def: 0.15, fire: 1, high: true },
   mountain: { name: '山地', en: 'Mountain', cost: { foot: 3, horse: null }, def: 0.3, fire: 1, high: true },
   river: { name: '河流', en: 'River', cost: { foot: null, horse: null }, def: 0, fire: 0.6 },
@@ -15,16 +16,20 @@ export const TERRAIN = {
   bridge: { name: '木橋', en: 'Bridge', cost: { foot: 1, horse: 1 }, def: 0, fire: 0.8 },
   village: { name: '村莊', en: 'Village', cost: { foot: 1, horse: 1 }, def: 0.1, fire: 1, heal: 0.15 },
   ruins: { name: '廢墟', en: 'Ruins', cost: { foot: 1, horse: 1 }, def: 0.05, fire: 1 },
-  camp: { name: '營寨', en: 'Camp', cost: { foot: 1, horse: 1 }, def: 0.2, fire: 1, heal: 0.15 },
-  bigtree: { name: '古樹', en: 'Old Tree', cost: { foot: 2, horse: 3 }, def: 0.2, fire: 1.3, high: true },
+  camp: { name: '營寨', en: 'Camp', cost: { foot: 1, horse: 1 }, def: 0.2, fire: 1, heal: 0.15, burn: true },
+  bigtree: { name: '古樹', en: 'Old Tree', cost: { foot: 2, horse: 3 }, def: 0.2, fire: 1.3, high: true, burn: true },
   wall: { name: '城牆', en: 'City Wall', cost: { foot: null, horse: null }, def: 0, fire: 0.5 },
   gate: { name: '城門', en: 'City Gate', cost: { foot: 1, horse: 1 }, def: 0.25, fire: 0.8, heal: 0.15 },
+  grass: { name: '草叢', en: 'Tall Grass', cost: { foot: 1, horse: 2 }, def: 0.1, fire: 1.3, burn: true },
+  blaze: { name: '烈焰', en: 'Blaze', cost: { foot: null, horse: null }, def: 0, fire: 1 },
+  ashes: { name: '焦土', en: 'Ashes', cost: { foot: 1, horse: 1 }, def: 0, fire: 0.5 },
 };
 
 // One character per tile in a scenario's map rows.
 export const MAP_KEYS = {
   '.': 'plain', '=': 'road', f: 'forest', h: 'hill', m: 'mountain', '~': 'river', _: 'ford',
   b: 'bridge', v: 'village', r: 'ruins', c: 'camp', T: 'bigtree', W: 'wall', G: 'gate',
+  g: 'grass', '*': 'blaze', a: 'ashes',
 };
 
 // `kind` drives the advantage triangle: horse beats foot, foot beats bow,

@@ -38,7 +38,8 @@ export function speakerOf(who, profile) {
   if (who === 'hero') return { name: profile.name, portrait: heroArt(profile), side: 'left' };
   const unit = UNITS[who];
   if (unit) {
-    const enemy = /^(yt_|refugee|leihu|dengmao|cheng)/.test(who);
+    // Rebels, and Cao Cao, who is no sworn friend, speak from the right.
+    const enemy = /^(yt_|refugee|leihu|dengmao|cheng|guanhai|bocai|zhangliang|caocao)/.test(who);
     return { name: fill(unit.name, profile), portrait: unit.portrait, side: enemy ? 'right' : 'left' };
   }
   const speaker = SPEAKERS[who] || SPEAKERS.narrator;
