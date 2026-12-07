@@ -4,6 +4,9 @@ import { Score } from '../music.js';
 
 const ChineseAudio = createContext({});
 export const NarrationProvider = ChineseAudio.Provider;
+// `speaking` is true while a narrated line plays; `spoken` counts the lines
+// that have started, so a page can tell its own line from an earlier one.
+export const useNarration = () => useContext(ChineseAudio);
 
 // Delay until the page settles so a skipped line never starts a pending voice request.
 export function ReadLine({ text, automatic = true }) {

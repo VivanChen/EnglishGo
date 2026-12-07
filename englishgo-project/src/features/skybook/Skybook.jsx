@@ -25,7 +25,7 @@ const noop = () => {};
 export const DEFAULT_SAVE = {
   v: 1, profile: DEFAULT_PROFILE, difficulty: 'normal', step: 0,
   roster: {}, items: { herb: 2, tonic: 1 }, treasures: [], records: {}, flags: {}, missed: [], briefing: {}, suspended: null,
-  settings: { sfx: true, speed: 1, voice: true, narration: true, music: true, cinema: true },
+  settings: { sfx: true, speed: 1, voice: true, narration: true, music: true, cinema: true, autoStory: false },
 };
 
 export function loadSave() {
@@ -93,9 +93,11 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   const kind = view === 'play' ? (entry.type === 'battle' && result ? 'result' : entry.type) : view;
   const quiet = useQuietMode();
   const duckMusic = useScore(kind === 'battle' ? 'march' : 'lanterns', settings.music && !quiet);
+  const [voice, setVoice] = useState({ speaking: false, spoken: 0 });
   const narrate = useCallback(text => {
-    const release = () => duckMusic(false);
-    speak(text, 'zh-TW', 1, { apiTts: true, onstart: () => duckMusic(true), onend: release, oncancel: release, onerror: release });
+    const release = () => { duckMusic(false); setVoice(current => (current.speaking ? { ...current, speaking: false } : current)); };
+    const start = () => { duckMusic(true); setVoice(current => ({ speaking: true, spoken: current.spoken + 1 })); };
+    speak(text, 'zh-TW', 1, { apiTts: true, onstart: start, onend: release, oncancel: release, onerror: release });
   }, [speak, duckMusic]);
   useEffect(() => () => stopSpeech(), [kind, save.step, stopSpeech]);
 
@@ -213,7 +215,8 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   if (view === 'new') screen = <NewGameScreen hadSave={save.step > 0 || Boolean(save.suspended)} onStart={startNew} onBack={() => setView('title')}/>;
   else if (view === 'play') {
     if (entry.type === 'story') screen = <Story key={`story-${save.step}`} id={entry.id} profile={save.profile} flags={save.flags} speak={speak}
-      autoRead={settings.narration} onNarration={value => setSetting('narration', value)} onDone={advance}/>;
+      autoRead={settings.narration} onNarration={value => setSetting('narration', value)}
+      autoPlay={Boolean(settings.autoStory)} onAutoPlay={value => setSetting('autoStory', value)} onDone={advance}/>;
     else if (entry.type === 'camp') screen = <Camp key={`camp-${save.step}`} save={save} onEquip={equip} onEarnTreasure={earnTreasure} profile={save.profile} pool={pool} speak={speak} onDone={({ herbs, words }) => {
       for (const word of words) trackWeak?.(word.w, word.ok ? -1 : 1);
       setSave(previous => ({
@@ -231,7 +234,7 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
     } else screen = <EndScreen save={save} onEquip={equip} onTitle={() => setView('title')}/>;
   } else screen = <TitleScreen save={save} settings={settings} onSetting={setSetting} onBack={onBack} onNew={() => setView('new')} onContinue={() => { setBattle(null); setView('play'); }}/>;
 
-  return <NarrationProvider value={{ narrate, stop: stopSpeech, autoRead: settings.narration, quiet }}>
+  return <NarrationProvider value={{ narrate, stop: stopSpeech, autoRead: settings.narration, quiet, speaking: voice.speaking, spoken: voice.spoken }}>
     <div ref={root} className={`sb-root is-${kind}`}>{screen}</div>
   </NarrationProvider>;
 }

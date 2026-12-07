@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { DAXING } from '../data/scenarios.js';
 import { attackUnit, createBattle, findUnit } from '../engine/battle.js';
 import Battle from './Battle.jsx';
+import { defeatTip } from './Result.jsx';
 import { DEFAULT_PROFILE } from './common.jsx';
 
 afterEach(cleanup);
@@ -214,3 +215,33 @@ it('fast-forwards the enemy phase from the end-turn button and hands the turn ba
   expect(screen.queryByRole('button', { name: /快轉/ })).toBeNull();
   expect(document.querySelector('.sb-hud-turn').textContent).toContain('第 2');
 }, 20000);
+
+it('warns when a unit whose retreat loses the battle stands where foes will strike next turn', () => {
+  openBattle(state => {
+    Object.assign(findUnit(state, 'liubei'), { x: 8, y: 8 });
+    // A wounded rider is awake and will come for him.
+    const rider = findUnit(state, 'yt_rider');
+    Object.assign(rider, { x: 8, y: 6, hp: rider.hp - 1 });
+  });
+  fireEvent.click(button(/劉備/));
+  fireEvent.click(button('原地行動'));
+  const warning = document.querySelector('.sb-danger');
+  expect(warning.classList.contains('is-vital')).toBe(true);
+  expect(warning.textContent).toContain('劉備撤退就會敗北');
+});
+
+it('turns the turn counter red for the last three turns', () => {
+  openBattle(state => { state.turn = DAXING.turnLimit - 3; });
+  expect(document.querySelector('.sb-hud-turn').classList.contains('is-late')).toBe(false);
+  cleanup();
+  openBattle(state => { state.turn = DAXING.turnLimit - 2; });
+  expect(document.querySelector('.sb-hud-turn').classList.contains('is-late')).toBe(true);
+});
+
+it('gives advice that fits how the battle was lost', () => {
+  const lost = reason => ({ ...createBattle(DAXING, { seed: 7 }), outcome: 'defeat', reason });
+  expect(defeatTip(lost('劉備撤退了'))).toMatch(/^劉備撤退就會敗北/);
+  expect(defeatTip(lost('韓忠逃走了'))).toMatch(/^韓忠會朝發光的「退路」逃跑/);
+  expect(defeatTip(lost(`超過 ${DAXING.turnLimit} 回合`))).toContain(`只有 ${DAXING.turnLimit} 回合`);
+  expect(defeatTip(lost('村子被燒光了'))).toBeTruthy();
+});

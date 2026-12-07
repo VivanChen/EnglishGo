@@ -40,6 +40,9 @@ function strikeArea(state, unit, reach) {
   return area;
 }
 
+// The last few turns before the turn limit are announced and shown in red.
+const LATE = 3;
+
 const foesInRange = (state, unit) => living(state).filter(other => other.side !== unit.side && inRange(state, unit, other));
 
 export default function Battle({ initial, profile, pool, settings, onSetting, speak, onSuspend, onEnd, onQuit }) {
@@ -107,6 +110,10 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const [shownPhase, setShownPhase] = useState('player');
   const pace = useCallback(() => speedRef.current * (rush.current ? 3 : 1), []);
   const wait = useCallback(ms => new Promise(resolve => setTimeout(resolve, ms / pace())), [pace]);
+  const lastTurns = useCallback(turn => {
+    const left = scenario.turnLimit ? scenario.turnLimit - turn + 1 : Infinity;
+    return left === 1 ? '・最後一回合！' : left <= LATE ? `・最後 ${left} 回合` : '';
+  }, [scenario]);
 
   const units = shown || state.units;
   const selected = sel ? byUid(state, sel) : null;
@@ -204,7 +211,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         case 'phase':
           setShownPhase(fx.phase);
           if (fx.phase === 'player') setRush(false);
-          setBanner({ title: fx.phase === 'player' ? `第 ${fx.turn} 回合` : '敵軍行動', sub: fx.phase === 'player' ? '我軍行動' : `第 ${fx.turn} 回合`, side: fx.phase });
+          setBanner({ title: fx.phase === 'player' ? `第 ${fx.turn} 回合` : '敵軍行動', sub: fx.phase === 'player' ? `我軍行動${lastTurns(fx.turn)}` : `第 ${fx.turn} 回合`, side: fx.phase });
           play(fx.phase === 'player' ? 'phase' : 'enemy');
           await wait(1050);
           setBanner(null);
@@ -471,7 +478,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     setShown(null);
     setScorch(null);
     setMotion({});
-  }, [focus, float, burst, face, say, showTip, wait, pace, setRush, profile, settings.cinema]);
+  }, [focus, float, burst, face, say, showTip, wait, pace, setRush, lastTurns, profile, settings.cinema]);
 
   const finishBattle = useCallback(async next => {
     setRush(false);
@@ -694,6 +701,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   // ─── Turn controls ──────────────────────────────────────────────────────
   const idle = living(state).filter(unit => unit.side === 'player' && !unit.acted);
   const enemyTurn = !state.outcome && shownPhase === 'enemy';
+  const turnsLeft = scenario.turnLimit ? scenario.turnLimit - state.turn + 1 : Infinity;
   const endTurn = async (force = false) => {
     if (busy || state.phase !== 'player' || state.outcome) return;
     if (!force && idle.length) { setPanel('confirm-end'); return; }
@@ -765,6 +773,15 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   // it again to look at the map until the next step of the order.
   const ordering = ['menu', 'attack', 'spell', 'item', 'recruit'].includes(mode) && !busy && !modal;
   const sheetShown = !docked || (ordering ? !peek : sheetOpen);
+  // How exposed the unit giving orders stands: foes that will strike next
+  // turn, and sleeping guards that would if woken.
+  const danger = useMemo(() => {
+    if (!ordering || !selected || selected.side !== 'player') return null;
+    const spot = key(selected.x, selected.y);
+    const awake = threatMap(state, 'enemy', { assumeAwake: false }).get(spot) || 0;
+    const all = threatMap(state).get(spot) || 0;
+    return { awake, sleeping: Math.max(0, all - awake), vital: Boolean(scenario.lose?.includes(selected.id)) };
+  }, [ordering, selected, state, scenario]);
   useEffect(() => { setPeek(false); }, [mode, sub, aim]);
   const toggleSheet = () => { play('select'); if (ordering) setPeek(value => !value); else setSheetOpen(value => !value); };
   // When the panel opens over part of the map, keep the unit in play in view.
@@ -778,7 +795,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   return <div className={`sb-battle phase-${state.phase}`} style={{ '--t': `${tile}px` }}>
     <header className="sb-hud">
       <div className="sb-hud-title"><small>{scenario.chapter}</small><b>{scenario.title}</b></div>
-      <div className="sb-hud-turn"><b>第 {state.turn}</b><small>/ {scenario.turnLimit} 回合</small></div>
+      <div className={`sb-hud-turn${turnsLeft <= LATE ? ' is-late' : ''}`} title={turnsLeft <= LATE ? `還剩 ${turnsLeft} 回合，超過就算敗北` : undefined}>
+        <b>第 {state.turn}</b><small>/ {scenario.turnLimit} 回合</small></div>
       {state.fire && <div className={`sb-hud-wind ${state.fire.wind ? 'is-on' : ''}`} title="風向決定火勢往哪裡延燒">
         {state.fire.wind ? <><b aria-hidden="true">{WIND_ARROWS[state.fire.wind]}</b>{WIND_NAMES[state.fire.wind]}</> : '無風'}</div>}
       {state.altars && <div className={`sb-hud-wind is-sorcery ${altarsLeft.length ? 'is-on' : ''}`} title="法壇立著，張寶就有妖術護體，每回合還會變出紙人兵">
@@ -869,6 +887,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           {planning && !busy && !modal && <RangePicker unit={selected} view={rangeView} onView={setRangeView}
             reach={effective(state, selected).range} targets={targets} actionable={mode === 'select'}
             onStand={() => doMove(selected, selected.x, selected.y)} onTarget={() => chooseTarget(rangeAction, rangeSpell)}/>}
+          {danger && <DangerLine {...danger} name={unitName(selected, profile)}/>}
           {mode === 'menu' && !busy && !modal && <ActionMenu unit={selected} state={state} menu={menu} sub={sub} onPick={pickAction}
             onSpell={id => chooseTarget('spell', id)} onItem={id => { setSub(id); setMode('item'); setAim(null); }} onCancel={back}/>}
           {['attack', 'spell', 'item', 'recruit'].includes(mode) && !busy && !modal && (
@@ -935,6 +954,18 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 }
 
 // ─── Pieces ──────────────────────────────────────────────────────────────────
+
+// Where the unit stands, as the enemy will see it next turn.
+function DangerLine({ awake, sleeping, vital, name }) {
+  if (awake) {
+    return <p className={`sb-danger ${vital ? 'is-vital' : 'is-warn'}`} role="status">
+      <b aria-hidden="true">⚠</b>下回合有 {awake} 隊敵軍打得到這裡{vital ? `，${name}撤退就會敗北！` : '。'}</p>;
+  }
+  if (sleeping) {
+    return <p className="sb-danger is-wary" role="status"><b aria-hidden="true">!</b>{sleeping} 隊守備中的敵軍打得到這裡，驚動了就會攻過來。</p>;
+  }
+  return <p className="sb-danger is-safe" role="status"><b aria-hidden="true">✓</b>這裡下回合不會被攻擊。</p>;
+}
 
 function ActionMenu({ unit, state, menu, sub, onPick, onSpell, onItem, onCancel }) {
   return <section className="sb-orders">

@@ -14,6 +14,16 @@ const DEFEAT_TIPS = [
   '走錯一步？右上角的「天命」可以悔棋，回到上一個行動之前。',
 ];
 
+// Advice for the way this battle was lost, or a general hint for a scripted loss.
+export function defeatTip(state) {
+  const reason = state.reason || '';
+  if (reason.endsWith('撤退了')) return `${reason.slice(0, -3)}撤退就會敗北。下指令時看一下面板上的提醒：紅色的「下回合有幾隊敵軍打得到這裡」就是危險位置，讓他站到後排、樹林或村莊裡。`;
+  if (reason.endsWith('逃走了')) return `${reason.slice(0, -3)}會朝發光的「退路」逃跑。早一點派騎兵擋在他和退路之間，或集中火力，在他跑到之前擊倒他。`;
+  const limit = scenarioOf(state).turnLimit;
+  if (limit && reason === `超過 ${limit} 回合`) return `這一戰只有 ${limit} 回合。別在小兵身上花太多時間，直接朝目標前進；回合數變紅時就要加快腳步。`;
+  return DEFEAT_TIPS[(state.turn + state.stats.defeated) % DEFEAT_TIPS.length];
+}
+
 export default function Result({ result, profile, speak, onContinue, onRetry, onTitle }) {
   const { state, log } = result;
   const scenario = scenarioOf(state);
@@ -51,7 +61,7 @@ export default function Result({ result, profile, speak, onContinue, onRetry, on
         {!won && <small className="sb-muted">敗北時的成長不會保留。</small>}
       </div>}
 
-      {!won && <div className="sb-defeat-tip"><h4>軍師的反省</h4><p>{DEFEAT_TIPS[(state.turn + state.stats.defeated) % DEFEAT_TIPS.length]}</p></div>}
+      {!won && <div className="sb-defeat-tip"><h4>軍師的反省</h4><p>{defeatTip(state)}</p></div>}
 
       {words.length > 0 && <div className="sb-result-words"><h4>這一戰唸過的單字</h4>
         <ul>{words.map(word => <li key={word.w} className={word.ok ? 'is-ok' : 'is-bad'}>
