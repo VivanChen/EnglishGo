@@ -265,7 +265,8 @@ export const DAXING = {
 // the army pushes back to the walls, Governor Gong Jing sallies out.
 const ambushed = state => ['gong', 'gong-late'].some(id => state.fired.includes(id));
 const sallied = state => ['sally', 'sally-late'].some(id => state.fired.includes(id));
-const BROTHERS = [{ id: 'guanyu', side: 'player', x: 3, y: 5 }, { id: 'zhangfei', side: 'player', x: 10, y: 5 }];
+// They wait in the woods on either slope, halfway down the valley.
+const BROTHERS = [{ id: 'guanyu', side: 'player', x: 4, y: 7 }, { id: 'zhangfei', side: 'player', x: 9, y: 7 }];
 const SALLY = [
   { spawn: [{ id: 'han_soldier', side: 'player', x: 6, y: 0 }, { id: 'han_rider', side: 'player', x: 6, y: 0 }] },
   { say: [
@@ -287,13 +288,14 @@ export const QINGZHOU = {
     '.cc...=...cc..',
     '..c.f.=.f..c..',
     '......=.......',
-    'f.....=.....f.',
-    'hhhh..=...hhhh',
-    'mhhf..=...fhhm',
-    'mhTf..==..fhhm',
-    'hhhh...=..hhhh',
-    'f......=.....f',
-    '.......=......',
+    // The valley: a four-tile road between wooded slopes, under mountain ridges.
+    'mhf...=....fhm',
+    'mmhhf.=..fhhmm',
+    'mmmhf.=..fhmmm',
+    'mmThf.==.fhhmm',
+    'mmhhf..=.fhmmm',
+    'mhhf...=..fhhm',
+    'hf.....=....fh',
     'ff.....=....ff',
     'fff....=....ff',
   ],
@@ -337,6 +339,8 @@ export const QINGZHOU = {
     { id: 'yt_soldier', x: 7, y: 2, lv: 5, ai: { type: 'charge' } },
     { id: 'yt_taoist', x: 8, y: 3, lv: 5, ai: { type: 'charge' } },
     { id: 'yt_soldier', x: 4, y: 3, lv: 4, notEasy: true, ai: { type: 'charge' } },
+    // One more rider keeps the narrow valley from making the feint a walkover.
+    { id: 'yt_rider', x: 9, y: 3, lv: 5, notEasy: true, ai: { type: 'charge' } },
     { id: 'yt_rider', x: 10, y: 3, lv: 6, hardOnly: true, ai: { type: 'charge' } },
   ],
   win: { defeat: 'guanhai', text: '擊退黃巾渠帥管亥，解青州之圍' },
