@@ -1235,3 +1235,23 @@ html[data-eg-calm=true] .sb-decor.d-altar { animation: none; }
 .sb-backlog-sheet li p { margin: 2px 0 0; font-size: 16px; line-height: 1.6; }
 .sb-backlog-sheet li.is-narrator p { color: #d9c9a6; font-style: italic; }
 .sb-backlog-sheet li.is-book p { font-family: var(--sb-kai); color: #ffe7a8; }
+
+/* ── Allies: our side, but they act on their own in the ally phase. Green
+   marks them apart from our own (blue) troops. ── */
+.sb-unit.is-ally .sb-unit-base { background: radial-gradient(ellipse, rgba(70, 200, 120, .72), rgba(30, 140, 80, .25) 70%); box-shadow: 0 0 0 1.5px rgba(150, 240, 180, .9); }
+.sb-unit.is-ally .sb-unit-hp i { background: linear-gradient(180deg, #8fe8a8, #2f9f5a); }
+.sb-unit-flag.is-ally { --flag: linear-gradient(180deg, #34a865, #17663a); }
+.sb-unit-badge.is-ally { background: #1f7a45; }
+.sb-card.is-ally { border-color: rgba(110, 220, 150, .45); background: rgba(40, 150, 85, .08); }
+.sb-card-line.is-ally { color: #b9f0c9; }
+.sb-hint.is-ally { background: rgba(40, 150, 85, .2); color: #c9f5d6; }
+.sb-banner.is-ally > div { background: linear-gradient(90deg, transparent, rgba(16, 84, 46, .92) 20%, rgba(16, 84, 46, .92) 80%, transparent); border-color: rgba(150, 240, 180, .75); }
+.sb-banner.is-ally small { color: #d3f8df; }
+.sb-dock-label.is-ally { color: #a9ecbe; font: 900 16px var(--sb-kai); letter-spacing: .1em; }
+.sb-dock-unit.is-ally .sb-dock-hp em { background: linear-gradient(90deg, #2f9f5a, #8fe8a8); }
+.sb-dock-count.is-ally { padding-left: 6px; border-left: 1px solid #4f4232; color: #a9ecbe; }
+.sb-side .sb-dock-troops button.is-ally { border-color: #3f9a63; }
+.sb-troops header.is-ally { margin-top: 4px; }
+.sb-troops header.is-ally h3 { color: #b9f0c9; }
+.sb-troops header.is-ally span { color: #8fd3a6; }
+.sb-troop-list.is-ally button { border-color: rgba(110, 220, 150, .5); }

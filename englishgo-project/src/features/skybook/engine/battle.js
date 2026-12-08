@@ -10,8 +10,8 @@ import { heroStageForBattle } from '../data/progression.js';
 import { WEAPONS, weaponOf, weaponsForBattle } from '../data/weapons.js';
 import { collectTreasures } from './treasures.js';
 import { burnable, firesArrows, spreadTargets } from './fire.js';
-import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount } from './combat.js';
-import { escapeField, planTurn, threatMap } from './ai.js';
+import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount } from './combat.js';
+import { escapeField, planAlly, planTurn, threatMap } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, tilesWithin, unitAt } from './grid.js';
 
 const extraScenarios = {};
@@ -21,6 +21,9 @@ export const scenarioOf = state => extraScenarios[state.id] || SCENARIOS[state.i
 const clone = value => (typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value)));
 const byUid = (state, uid) => state.units.find(unit => unit.uid === uid);
 export const findUnit = (state, idOrTag) => state.units.find(unit => unit.id === idOrTag || unit.tag === idOrTag) || null;
+// Our own troops, who take the player's orders. Allies (unit.ally) fight on
+// our side but act on their own in the ally phase (see allyStep).
+export const commandable = unit => Boolean(unit && unit.side === 'player' && !unit.ally);
 
 // `weapons` lists the named weapons forged so far (data/weapons.js).
 export function createBattle(scenario, {
@@ -90,11 +93,15 @@ export function drillGains(scenario, roster = {}) {
   }).filter(gain => gain.to > gain.from);
 }
 
+// A scenario's `allies` maps a unit id to how that ally behaves (see planAlly
+// in ai.js); every unit of ours with that id in that battle is an ally.
 function addUnit(state, entry) {
   const template = UNITS[entry.id];
   if (!template) throw new Error(`Unknown unit ${entry.id}`);
   const cls = CLASSES[template.cls];
-  const lv = deployLevel(entry);
+  const ally = entry.side === 'player' ? scenarioOf(state)?.allies?.[entry.id] || null : null;
+  // The difficulty raises or lowers every enemy's level.
+  const lv = entry.side === 'enemy' ? enemyLevel(deployLevel(entry), state.difficulty) : deployLevel(entry);
   const heroStage = entry.heroStage || 0;
   const stats = battleStats(entry.id, lv, entry.side, state.difficulty, heroStage);
   const spot = unitAt(state, entry.x, entry.y) ? freeTileNear(state, entry.x, entry.y, template.move || cls.move) : { x: entry.x, y: entry.y };
@@ -106,7 +113,8 @@ function addUnit(state, entry) {
     stats, hp: entry.wounded ? Math.max(1, Math.round(stats.maxHp * entry.wounded)) : stats.maxHp, sp: stats.maxSp, x: spot.x, y: spot.y,
     ...(entry.ward ? { ward: true } : {}), ...(entry.bound != null ? { bound: entry.bound } : {}),
     moved: false, acted: false, moveDist: 0, from: null,
-    ai: entry.side === 'enemy' ? { type: 'charge', ...(entry.ai || {}), post: { x: spot.x, y: spot.y } } : null,
+    ai: entry.side === 'enemy' || ally ? { type: 'charge', ...(ally || {}), ...(entry.ai || {}), post: { x: spot.x, y: spot.y } } : null,
+    ...(ally ? { ally: true } : {}),
     buffs: [], equip: entry.equip || null, weapon: entry.weapon || null, general: Boolean(template.general), boss: Boolean(template.boss), out: false,
     ...(cls.magic ? { charms: charmsFor(state.difficulty), maxCharms: charmsFor(state.difficulty) } : {}),
   };
@@ -272,8 +280,9 @@ function setMood(unit, mood) {
   else if (CLASSES[unit.cls].trait !== 'surrender') unit.buffs.push({ type: 'panic', turns: 1 });
 }
 
+// Allies fight under their own banners and learn nothing that stays with us.
 function giveExp(state, unit, amount) {
-  if (unit.side !== 'player' || unit.out || amount <= 0) return;
+  if (!commandable(unit) || unit.out || amount <= 0) return;
   const ups = addExp(unit, amount);
   state.fx.push({ type: 'exp', uid: unit.uid, amount: Math.round(amount) });
   for (const up of ups) state.fx.push({ type: 'levelup', uid: unit.uid, ...up });
@@ -453,7 +462,7 @@ function conjure(state) {
 function finishAction(state, unit) {
   unit.acted = true;
   unit.moved = true;
-  if (unit.side === 'player' && state.treasure && !state.treasure.found && unit.x === state.treasure.x && unit.y === state.treasure.y) {
+  if (commandable(unit) && state.treasure && !state.treasure.found && unit.x === state.treasure.x && unit.y === state.treasure.y) {
     state.treasure.found = true;
     const { item } = state.treasure;
     let equipped = false;
@@ -476,7 +485,7 @@ function finishAction(state, unit) {
 export const moveRange = (state, unit) => reachable(state, unit, effective(state, unit).mov);
 
 export function canAct(state, unit) {
-  return Boolean(unit && !unit.out && unit.side === 'player' && state.phase === 'player' && !state.outcome && !unit.acted);
+  return Boolean(unit && !unit.out && commandable(unit) && state.phase === 'player' && !state.outcome && !unit.acted);
 }
 
 // Where `unit` should stand to strike `target` this turn, for a player who taps
@@ -652,13 +661,17 @@ export function evacuateUnit(input, uid) {
   state.fx = [];
   const unit = byUid(state, uid);
   if (!canAct(state, unit) || !canEvacuate(state, unit)) return input;
+  leave(state, unit);
+  finishAction(state, unit);
+  return state;
+}
+
+function leave(state, unit) {
   unit.out = true;
   unit.safe = true;
   state.stats.evacuated.push(unit.id);
-  state.fx.push({ type: 'evacuate', uid });
+  state.fx.push({ type: 'evacuate', uid: unit.uid });
   runEvents(state, { evacuated: unit.id });
-  finishAction(state, unit);
-  return state;
 }
 
 export function waitUnit(input, uid) {
@@ -683,7 +696,10 @@ export function resolveDuel(input, heroUid, foeUid, won, words = []) {
   state.fx = [];
   const hero = byUid(state, heroUid), foe = byUid(state, foeUid);
   const duel = hero && foe && duelFor(state, hero, foe);
-  if (!canAct(state, hero) || !duel || foe.out) return input;
+  // An ally's duel is the one allyStep stopped for.
+  const allied = state.phase === 'ally' && state.pendingDuel?.hero === heroUid && state.pendingDuel?.foe === foeUid;
+  if (!(allied || canAct(state, hero)) || !duel || foe.out) return input;
+  state.pendingDuel = null;
   state.duels.push(`${duel.hero}:${duel.foe}`);
   state.words.push(...words.map(word => ({ ...word, duel: true })));
   if (won) {
@@ -737,8 +753,21 @@ export function endPlayerPhase(input) {
   const state = clone(input);
   state.fx = [];
   if (state.phase !== 'player' || state.outcome) return input;
-  for (const unit of state.units) { unit.from = null; if (unit.side === 'player') { unit.acted = true; unit.moved = true; } }
+  for (const unit of state.units) { unit.from = null; if (commandable(unit)) { unit.acted = true; unit.moved = true; } }
+  const allies = living(state).filter(unit => unit.ally);
+  if (!allies.length) return startEnemyPhase(state);
+  state.phase = 'ally';
+  state.fx.push({ type: 'phase', phase: 'ally', turn: state.turn });
+  for (const unit of allies) { unit.acted = false; unit.moved = false; unit.moveDist = 0; }
+  state.queue = allyOrder(state);
+  return state;
+}
+
+function startEnemyPhase(state) {
+  // `state` is already a private copy here.
   state.phase = 'enemy';
+  state.queue = [];
+  state.pendingDuel = null;
   state.fx.push({ type: 'phase', phase: 'enemy', turn: state.turn });
   for (const unit of state.units.filter(other => other.side === 'enemy')) { unit.acted = false; unit.moved = false; unit.moveDist = 0; }
   phaseHeals(state, 'enemy');
@@ -750,6 +779,89 @@ export function endPlayerPhase(input) {
   state.queue = enemyOrder(state);
   return state;
 }
+
+// Allies who fight go first, nearest the enemy first; then the villagers and
+// guests heading for the exits, so the fighters can clear their way.
+function allyOrder(state) {
+  const foes = living(state).filter(unit => unit.side === 'enemy');
+  const near = unit => Math.min(99, ...foes.map(foe => manhattan(foe, unit)));
+  return living(state).filter(unit => unit.ally)
+    .sort((a, b) => escorted(state, a) - escorted(state, b) || near(a) - near(b))
+    .map(unit => unit.uid);
+}
+
+// The next unit in the phase's queue still to act, taken off the queue.
+function nextInQueue(state) {
+  while (state.queue.length) {
+    const next = byUid(state, state.queue.shift());
+    if (next && !next.out && !next.acted) return next;
+  }
+  return null;
+}
+
+const waitingInQueue = state => state.queue.some(uid => { const next = byUid(state, uid); return next && !next.out && !next.acted; });
+
+function walk(state, unit, to) {
+  if (!to || (to.x === unit.x && to.y === unit.y)) return;
+  const path = pathTo(moveRange(state, unit), to.x, to.y);
+  unit.moveDist = path.length - 1;
+  unit.x = to.x;
+  unit.y = to.y;
+  state.fx.push({ type: 'move', uid: unit.uid, path });
+}
+
+// A duel the scenario offers this ally and where it would step to fight it.
+function allyDuel(state, unit) {
+  for (const foe of living(state).filter(other => other.side !== unit.side)) {
+    if (!duelFor(state, unit, foe)) continue;
+    const spot = [...moveRange(state, unit).values()].filter(node => !node.blocked && inRange(state, unit, foe, node))
+      .sort((a, b) => a.steps - b.steps)[0];
+    if (spot) return { to: { x: spot.x, y: spot.y }, foe };
+  }
+  return null;
+}
+
+// One ally acts. Call repeatedly while `state.phase === 'ally'`. When an ally
+// gets its chance at a scenario duel, the step stops with `state.pendingDuel`
+// set ({ hero, foe } uids): the screen plays the duel and passes the result
+// to resolveDuel, and the phase goes on from the next step.
+export function allyStep(input) {
+  const state = clone(input);
+  state.fx = [];
+  if (state.phase !== 'ally' || state.outcome || state.pendingDuel) return input;
+  const unit = nextInQueue(state);
+  if (!unit) return startEnemyPhase(state);
+  const duel = allyDuel(state, unit);
+  if (duel) {
+    walk(state, unit, duel.to);
+    state.pendingDuel = { hero: unit.uid, foe: duel.foe.uid };
+    state.fx.push({ type: 'challenge', uid: unit.uid, target: duel.foe.uid });
+    return state;
+  }
+  const scenario = scenarioOf(state);
+  const plan = planAlly(state, unit, {
+    escort: escorted(state, unit),
+    exits: scenario.exits || [],
+    signals: (scenario.signals || []).filter(signal => signal.who === unit.id && !signal.until?.some(id => state.fired.includes(id))),
+  });
+  walk(state, unit, plan.to);
+  const act = plan.act;
+  if (act?.type === 'attack') {
+    const target = byUid(state, act.target);
+    if (target && !target.out && inRange(state, unit, target)) {
+      if (state.fire && !state.fire.wind) state.stats.struckEarly = true;
+      resolveAttack(state, unit, target);
+    }
+  } else if (act?.type === 'evacuate' && canEvacuate(state, unit)) {
+    leave(state, unit);
+  }
+  finishAction(state, unit);
+  if (!state.outcome && !waitingInQueue(state)) return startEnemyPhase(state);
+  return state;
+}
+
+// Whichever side's computer turn is running: the allies' or the enemy's.
+export const aiStep = state => (state.phase === 'ally' ? allyStep(state) : enemyStep(state));
 
 // Healers go first so they can patch up last turn's wounds; then whoever is
 // closest to the player's units. Fleeing rebels run first, the front of the
@@ -775,11 +887,7 @@ export function enemyStep(input) {
   const state = clone(input);
   state.fx = [];
   if (state.phase !== 'enemy' || state.outcome) return input;
-  let unit = null;
-  while (state.queue.length && !unit) {
-    const next = byUid(state, state.queue.shift());
-    if (next && !next.out && !next.acted) unit = next;
-  }
+  const unit = nextInQueue(state);
   if (!unit) return startPlayerTurn(state);
   const plan = planTurn(state, unit);
   setMood(unit, plan.mood);
@@ -790,14 +898,7 @@ export function enemyStep(input) {
     state.fx.push({ type: 'desperate', uid: unit.uid });
     runEvents(state, { cornered: true });
   }
-  if (plan.to && (plan.to.x !== unit.x || plan.to.y !== unit.y)) {
-    const reach = moveRange(state, unit);
-    const path = pathTo(reach, plan.to.x, plan.to.y);
-    unit.moveDist = path.length - 1;
-    unit.x = plan.to.x;
-    unit.y = plan.to.y;
-    state.fx.push({ type: 'move', uid: unit.uid, path });
-  }
+  walk(state, unit, plan.to);
   const act = plan.act;
   if (act?.type === 'attack') {
     const target = byUid(state, act.target);
@@ -821,8 +922,7 @@ export function enemyStep(input) {
   unit.acted = true;
   unit.moved = true;
   checkOutcome(state);
-  const waiting = state.queue.some(uid => { const next = byUid(state, uid); return next && !next.out && !next.acted; });
-  if (!state.outcome && !waiting) return startPlayerTurn(state);
+  if (!state.outcome && !waitingInQueue(state)) return startPlayerTurn(state);
   return state;
 }
 
@@ -846,7 +946,7 @@ function startPlayerTurn(state) {
   return state;
 }
 
-export const allActed = state => living(state).filter(unit => unit.side === 'player').every(unit => unit.acted);
+export const allActed = state => living(state).filter(commandable).every(unit => unit.acted);
 
 // Named officers who fell back. Rank only counts them: militia are expected
 // to give way.
@@ -865,10 +965,11 @@ export function battleRank(state) {
   return score >= 92 ? 'S' : score >= 75 ? 'A' : score >= 55 ? 'B' : 'C';
 }
 
-// The survivors' progress to carry into the next battle.
+// The survivors' progress to carry into the next battle. Allies fight under
+// their own banners, so what they learn leaves with them.
 export function rosterAfter(state, roster = {}) {
   const next = { ...roster };
-  for (const unit of state.units.filter(other => other.side === 'player' && CLASSES[other.cls].trait !== 'evacuate')) {
+  for (const unit of state.units.filter(other => commandable(other) && CLASSES[other.cls].trait !== 'evacuate')) {
     next[unit.id] = { lv: unit.lv, exp: unit.exp, equip: unit.equip || null };
   }
   return next;

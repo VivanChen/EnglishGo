@@ -7,7 +7,8 @@ export function TroopArt({ unit, profile }) {
   return <img className="sb-troop-art" src={`${IMG}/units/${spriteOf(unit, profile)}.webp`} alt="" draggable="false"/>;
 }
 
-export function TroopList({ units, profile, onSelect, busy }) {
+// Our own troops, then any allies (who act on their own and only show their details).
+export function TroopList({ units, allies = [], profile, onSelect, busy }) {
   const ready = units.filter(unit => !unit.acted).length;
   return <section className="sb-troops">
     <header><h3>我軍部隊</h3><span>{ready} 隊可行動</span></header>
@@ -17,19 +18,27 @@ export function TroopList({ units, profile, onSelect, busy }) {
       <span><b>{unitName(unit, profile)}</b><small>{career(unit.cls, unit.lv, unit.heroStage, unit.id).name}</small></span>
       {unit.acted && <em>已行動</em>}
     </button>)}</div>
+    {allies.length > 0 && <>
+      <header className="is-ally"><h3>友軍</h3><span>由電腦指揮</span></header>
+      <div className="sb-troop-list is-ally">{allies.map(unit => <button type="button" key={unit.uid} disabled={busy} onClick={() => onSelect(unit)}>
+        <TroopArt unit={unit} profile={profile}/>
+        <span><b>{unitName(unit, profile)}</b><small>{career(unit.cls, unit.lv, unit.heroStage, unit.id).name}</small></span>
+      </button>)}</div>
+    </>}
   </section>;
 }
 
 // On a phone held upright the orders panel folds into this bar under the map.
 // Folded, it still names the selected unit or tile, or lets the player pick a
 // troop by portrait; the button opens the full panel above it.
-export function DockBar({ units, selected, hint, terrain, enemyPhase, busy, open, toggleLabel, profile, onSelect, onClose, onToggle }) {
+export function DockBar({ units, allies = [], selected, hint, terrain, phase, busy, open, toggleLabel, profile, onSelect, onClose, onToggle }) {
   const ready = units.filter(unit => !unit.acted).length;
   let body;
-  if (enemyPhase) body = <p className="sb-dock-label is-enemy">敵軍行動中……</p>;
+  if (phase === 'enemy') body = <p className="sb-dock-label is-enemy">敵軍行動中……</p>;
+  else if (phase === 'ally') body = <p className="sb-dock-label is-ally">友軍行動中……</p>;
   else if (selected) {
     const pct = Math.max(0, Math.round((selected.hp / selected.stats.maxHp) * 100));
-    body = <div className={`sb-dock-unit side-${selected.side}`}>
+    body = <div className={`sb-dock-unit side-${selected.side}${selected.ally ? ' is-ally' : ''}`}>
       <TroopArt unit={selected} profile={profile}/>
       <span>
         <b>{unitName(selected, profile)}<small>Lv {selected.lv}</small></b>
@@ -45,6 +54,11 @@ export function DockBar({ units, selected, hint, terrain, enemyPhase, busy, open
       <small className="sb-dock-count"><b>{ready}</b>/{units.length}</small>
       {units.map(unit => <button type="button" key={unit.uid} disabled={busy} className={unit.acted ? 'is-spent' : ''}
         aria-label={`${unitName(unit, profile)}${unit.acted ? '（已行動）' : ''}`} onClick={() => onSelect(unit)}>
+        <TroopArt unit={unit} profile={profile}/>
+      </button>)}
+      {allies.length > 0 && <small className="sb-dock-count is-ally">友軍</small>}
+      {allies.map(unit => <button type="button" key={unit.uid} disabled={busy} className="is-ally"
+        aria-label={`${unitName(unit, profile)}（友軍）`} onClick={() => onSelect(unit)}>
         <TroopArt unit={unit} profile={profile}/>
       </button>)}
     </div>;

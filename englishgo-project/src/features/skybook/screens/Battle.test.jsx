@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { DAXING } from '../data/scenarios.js';
+import { DAXING, GUANGZONG } from '../data/scenarios.js';
 import { attackUnit, createBattle, findUnit } from '../engine/battle.js';
 import Battle from './Battle.jsx';
 import { defeatTip } from './Result.jsx';
@@ -244,4 +244,21 @@ it('gives advice that fits how the battle was lost', () => {
   expect(defeatTip(lost('韓忠逃走了'))).toMatch(/^韓忠會朝發光的「退路」逃跑/);
   expect(defeatTip(lost(`超過 ${DAXING.turnLimit} 回合`))).toContain(`只有 ${DAXING.turnLimit} 回合`);
   expect(defeatTip(lost('村子被燒光了'))).toBeTruthy();
+});
+
+it('marks allies apart, only describes them when tapped, and gives them a phase of their own', async () => {
+  const state = createBattle(GUANGZONG, { seed: 7 });
+  state.fx = [];
+  render(<Battle initial={state} profile={DEFAULT_PROFILE} settings={{ speed: 3, voice: false }} pool={[]} onSuspend={vi.fn()}/>);
+  expect(document.querySelectorAll('.sb-unit.is-ally')).toHaveLength(3);
+  expect(screen.getByRole('heading', { name: '友軍' })).toBeTruthy();
+  fireEvent.click(button(/董卓/));
+  expect(document.querySelector('.sb-card.is-ally')).toBeTruthy();
+  expect(screen.getByText(/在「友軍行動」時由電腦指揮/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '原地行動' })).toBeNull();
+  fireEvent.click(button('部隊一覽'));
+  fireEvent.click(button('結束回合'));
+  fireEvent.click(within(screen.getByText('結束回合？').parentElement).getByRole('button', { name: '結束回合' }));
+  expect(await screen.findByText('友軍行動')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /快轉/ })).toBeTruthy();
 });

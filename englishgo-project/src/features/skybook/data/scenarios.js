@@ -35,6 +35,8 @@ export const ZHUO = {
     { id: 'zhangfei', x: 8, y: 6, lv: 5 },
     { id: 'militia', x: 7, y: 7, lv: 2 },
   ],
+  // The villagers flee to the exits on their own; we can only shield them.
+  allies: { elder: {}, lian: {} },
   enemies: [
     // The raiders are busy looting on turn 1, giving the player one calm
     // turn to start the villagers on their way, unless someone walks up.
@@ -72,7 +74,7 @@ export const ZHUO = {
         { tip: '點選我軍，藍格可以移動，外圈橘色斜紋是移動後能打到的地方——直接點那裡的敵人，部隊就會走過去準備攻擊。劉備或主角撤退就會敗北，別讓他們衝在最前面。' },
       ],
     },
-    { id: 'tip-evac', when: { turn: 1, phase: 'player' }, do: [{ tip: '「百姓」不會打仗。賊兵正忙著搶糧，趁這回合帶王老伯和阿蓮往右下角發光的撤離點走，到了選「撤離」就能平安離開。' }] },
+    { id: 'tip-evac', when: { turn: 1, phase: 'player' }, do: [{ tip: '頭上有綠色「友」字的王老伯和阿蓮是「友軍」，不聽我們指揮：按下「結束回合」後，他們會在「友軍行動」時自己往右下角發光的撤離點逃。賊兵正忙著搶糧——擋在百姓和賊兵之間，護送他們平安離開！' }] },
     { id: 'tip-book', when: { turn: 2, phase: 'player' }, do: [{ tip: '主角選「天書」可以施展策略：答對英文單字發揮全力，經驗也多 50%；選「全力詠唱」拼出單字，威力 ×1.4！答錯也能施放，只是威力減半。' }] },
     {
       id: 'ambush', when: { turn: 3, phase: 'player' }, do: [
@@ -127,6 +129,8 @@ export const DAXING = {
     { id: 'militia', x: 5, y: 9, lv: 2, drill: 2 },
     { id: 'militia_archer', x: 4, y: 10, lv: 4 },
   ],
+  // Zou Jing's relief column (turn 4) fights under his own command.
+  allies: { zoujing: {}, han_archer: {} },
   enemies: [
     { id: 'cheng', x: 6, y: 1, ai: { type: 'guard', leash: 3, radius: 4, wakeTurn: 8 } },
     { id: 'yt_taoist', x: 7, y: 2, lv: 4, ai: { type: 'guard', leash: 4, radius: 5 } },
@@ -211,6 +215,7 @@ export const DAXING = {
           { id: 'han_archer', side: 'player', x: 7, y: 11 },
         ] },
         { say: [T('zoujing', '玄德，鄒靖前來接應！'), T('liubei', '來得正好！')] },
+        { tip: '鄒靖的官軍是「友軍」（綠色）：他們聽鄒靖的號令，在我軍結束回合後的「友軍行動」時自己出擊。' },
       ],
     },
     {
@@ -266,6 +271,8 @@ export const DAXING = {
 const ambushed = state => ['gong', 'gong-late'].some(id => state.fired.includes(id));
 const sallied = state => ['sally', 'sally-late'].some(id => state.fired.includes(id));
 // They wait in the woods on either slope, halfway down the valley.
+// Zou Jing and his archers keep beside Liu Bei through the feint.
+const QZ_FOLLOW = { type: 'follow', who: 'liubei', until: ['gong', 'gong-late'] };
 const BROTHERS = [{ id: 'guanyu', side: 'player', x: 4, y: 7 }, { id: 'zhangfei', side: 'player', x: 9, y: 7 }];
 const SALLY = [
   { spawn: [{ id: 'han_soldier', side: 'player', x: 6, y: 0 }, { id: 'han_rider', side: 'player', x: 6, y: 0 }] },
@@ -317,6 +324,9 @@ export const QINGZHOU = {
   ],
   // Hidden on the ridges until the gong sounds.
   reserve: [{ id: 'guanyu', lv: 7 }, { id: 'zhangfei', lv: 7 }],
+  // Zou Jing's men fall back with Liu Bei until the gong sounds; the garrison
+  // that sallies from the gate fights its own way.
+  allies: { zoujing: QZ_FOLLOW, han_archer: QZ_FOLLOW, han_soldier: {}, han_rider: {} },
   enemies: [
     // The siege line before the gate. Guan Hai leaves it only when the garrison sallies.
     { id: 'guanhai', x: 6, y: 1, ai: { type: 'guard', leash: 2, radius: 3, wakeTurn: 9 } },
@@ -385,7 +395,7 @@ export const QINGZHOU = {
           T('zoujing', '擂鼓！做做樣子就好，別真的殺進去。'),
           think('先佯敗，把賊兵引進山谷。等玄德公退到南邊的鳴金處，雲長和翼德就會殺出來！'),
         ] },
-        { tip: '這一仗要「誘敵」：讓劉備退回南邊發光的「鳴金」處，在那裡結束行動，就會敲鑼發動伏兵。追進山谷的敵兵越多，伏兵越有效；拖到第 4 回合，關羽、張飛也會自己殺出來，但敵軍就不會亂了。' },
+        { tip: '這一仗要「誘敵」：讓劉備退回南邊發光的「鳴金」處，在那裡結束行動，就會敲鑼發動伏兵。追進山谷的敵兵越多，伏兵越有效；拖到第 4 回合，關羽、張飛也會自己殺出來，但敵軍就不會亂了。鄒靖和官軍弩手是友軍（綠色），會在「友軍行動」時自己跟著劉備後撤。' },
       ],
     },
     { id: 'chase', when: { turn: 1, phase: 'enemy' }, do: [{ say: [T('rebel', '劉備又要逃了！弟兄們，追啊！'), T('guanhai', '一個也別放跑！')] }] },
@@ -489,6 +499,8 @@ export const YINGCHUAN = {
     { id: 'militia_archer', x: 4, y: 10, lv: 6, minLv: 6 },
     { id: 'han_archer', x: 10, y: 10, lv: 6, minLv: 6 },
   ],
+  // Cao Cao's riders (turn 6) fight their own way.
+  allies: { caocao: {}, han_rider: {} },
   enemies: [
     // Zhang Liang's command post on the north hills, beyond the reach of the fire.
     { id: 'zhangliang', x: 7, y: 0, ai: { type: 'guard', leash: 1, radius: 2 } },
@@ -595,7 +607,7 @@ export const YINGCHUAN = {
           T('liubei', '好一支精兵……'),
           think('曹操！？未來的魏武帝……現在的他，只是個騎都尉。'),
         ] },
-        { tip: '曹操率騎兵從西北方殺到，接下來由你指揮。他撤退不會敗北，但能和我軍一起夾擊張梁！' },
+        { tip: '曹操率騎兵從西北方殺到！他們是友軍（綠色），會在「友軍行動」時自己出擊。曹操撤退不會敗北——趁他從背後牽制，我軍一起夾擊張梁！' },
         { wake: 'zhangliang' },
       ],
     },
@@ -669,11 +681,13 @@ export const GUANGZONG = {
     { id: 'militia', x: 5, y: 9, lv: 6, minLv: 6 },
     { id: 'militia_archer', x: 4, y: 10, lv: 7, minLv: 7 },
     { id: 'han_archer', x: 8, y: 10, lv: 7, minLv: 7 },
-    // The guests, routed and hurt: they take orders from us for this battle.
+    // The guests, routed and hurt. They are allies: they act on their own.
     { id: 'dongzhuo', x: 6, y: 4, wounded: 0.6 },
     { id: 'liang_rider', x: 5, y: 4, lv: 8, wounded: 0.6 },
     { id: 'liang_rider', x: 7, y: 4, lv: 8, wounded: 0.6 },
   ],
+  // Dong Zhuo and his riders make for the camp on their own once we open a way.
+  allies: { dongzhuo: {}, liang_rider: {} },
   enemies: [
     // Zhang Jiao waits at the city gate until turn 6, or until we come close.
     { id: 'zhangjiao', x: 6, y: 0, ai: { type: 'hold', radius: 2, wakeTurn: 6 } },
@@ -725,7 +739,7 @@ export const GUANGZONG = {
           T('liubei', '雲長、翼德，先打通橋頭，接董將軍過河！'),
           think('董卓……將來會火燒洛陽的那個董卓。可是現在，他只是一個快被殺死的人。'),
         ] },
-        { tip: '這一仗由你指揮受傷的董卓和兩名西涼騎兵。黃巾騎兵會死命追殺董卓，木橋和兩處淺灘都被黃巾兵堵住了。打通一條路，讓董卓走到南邊大營發光的「撤離」處，選「撤離」就能讓他平安脫身。董卓撤退就會敗北！' },
+        { tip: '受傷的董卓和兩名西涼騎兵是友軍（綠色），不聽我們指揮：他們會在「友軍行動」時自己往南邊大營發光的「撤離」處逃。黃巾騎兵會死命追殺董卓，木橋和兩處淺灘都被黃巾兵堵住了——替他打通一條路、擋住追兵！董卓撤退就會敗北！' },
       ],
     },
     {
@@ -1163,11 +1177,13 @@ export const WANCHENG = {
     { id: 'militia', x: 5, y: 9, lv: 9, minLv: 9 },
     { id: 'militia_archer', x: 4, y: 10, lv: 9, minLv: 9 },
     { id: 'han_archer', x: 8, y: 10, lv: 10, minLv: 10 },
-    // The guests: Sun Jian and his Jiangdong men, ours to command for this battle.
+    // The guests: Sun Jian and his Jiangdong men, our allies for this battle.
     { id: 'sunjian', x: 11, y: 10 },
     { id: 'wu_soldier', x: 12, y: 10, lv: 11 },
     { id: 'wu_soldier', x: 12, y: 9, lv: 11 },
   ],
+  // Sun Jian climbs to the gatehouse on his own; his men fight their own way.
+  allies: { sunjian: {}, wu_soldier: {} },
   enemies: [
     // Zhao Hong waits in the hall until the walls fall, then holds the square before it.
     { id: 'zhaohong', x: 6, y: 2, ai: { type: 'guard', leash: 3, radius: 2, prey: 'sunjian', wakeTurn: 99 } },
@@ -1238,7 +1254,7 @@ export const WANCHENG = {
           T('liubei', '有勞孫將軍！弟兄們，先掃清城外的賊兵，等城門一開就殺進去！'),
           think('東門沒有圍……就是天書說的 leave a way out。孫仲多半會往那裡跑。'),
         ] },
-        { tip: '南門緊閉，只有「先登」的孫堅能攀爬城牆（每格移動力 2）。讓孫堅站上南門兩旁發光的「開門」處結束行動，就能從城頭打開南門。孫堅撤退不會敗北，拖到第 6 回合，朱儁的衝車也會撞開城門。' },
+        { tip: '南門緊閉，只有「先登」的孫堅能攀爬城牆（每格移動力 2）。孫堅和江東子弟是友軍（綠色），會在「友軍行動」時自己爬上南門兩旁發光的「開門」處，從城頭打開南門——先替他掃掉城上的守軍吧！孫堅撤退不會敗北，拖到第 6 回合，朱儁的衝車也會撞開城門。' },
       ],
     },
     {
@@ -1251,7 +1267,7 @@ export const WANCHENG = {
           T('sunzhong', '城破了……快，從東門走！'),
         ] },
         { wake: 'zhaohong' }, { wake: 'sunzhong' }, { wake: 'runners' },
-        { tip: '南門開了！趙弘守在府衙前的廣場上；等他兵力低於 60%，孫堅攻擊他時就能「單挑」。孫仲正往東門外發紅光的「退路」逃走——攔下他能達成額外目標。' },
+        { tip: '南門開了！趙弘守在府衙前的廣場上；先把他打到兵力低於 60%，孫堅就會上前「單挑」，到時由你替孫堅應戰。孫仲正往東門外發紅光的「退路」逃走——攔下他能達成額外目標。' },
       ],
     },
     {

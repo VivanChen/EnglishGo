@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import Skybook, { battleFor } from './Skybook.jsx';
-import { ZHUO } from './data/scenarios.js';
+import { GUANGZONG, ZHUO } from './data/scenarios.js';
 import { createBattle, findUnit } from './engine/battle.js';
 
 afterEach(() => { cleanup(); localStorage.removeItem('eg_skybook_save'); });
@@ -38,4 +38,15 @@ it('recalculates legacy suspended stats for both armies and keeps the position a
   expect(findUnit(resumed, 'hero').sp).toBe(2);
   expect(battleFor({ suspended: resumed }, 'zhuo')).toEqual(resumed);
   expect(guanyu.stats.atk).toBe(28);
+});
+
+it('marks every battle’s treasure on easy, and hands an older save’s guests over to the computer', () => {
+  const save = { difficulty: 'easy', roster: {}, items: {}, treasures: [], briefing: {} };
+  expect(battleFor(save, 'daxing', { resume: false }).marks.treasure).toBe(true);
+  expect(battleFor({ ...save, difficulty: 'normal' }, 'daxing', { resume: false }).marks.treasure).toBeFalsy();
+  const suspended = createBattle(GUANGZONG, { seed: 4 });
+  for (const unit of suspended.units.filter(other => other.side === 'player')) { delete unit.ally; unit.ai = null; }
+  const resumed = battleFor({ suspended }, 'guangzong');
+  expect(findUnit(resumed, 'dongzhuo')).toMatchObject({ ally: true, ai: { type: 'charge' } });
+  expect(findUnit(resumed, 'liubei').ally).toBeUndefined();
 });

@@ -11,17 +11,27 @@
 //             our troops close every way out they turn and fight to the death
 //             (desperate). Refugees only run.
 // Taoists heal wounded friends first whatever their behaviour, while their
-// charms last. Everyone keeps off ground the fire will take next. A unit with
-// `ai.prey` hunts that one target first (Zhang Jiao's riders after Dong Zhuo).
+// charms last. Everyone keeps off ground the fire will take next. Rebels hit
+// whoever they can hurt most, preferring the foe in front of them to one they
+// must run around to reach; they single out nobody, unless the scenario gives
+// a unit `ai.prey`: it hunts that one target first (Zhang Jiao's riders after
+// Dong Zhuo). The enemy plays the same way on every difficulty.
+// Allies (our side, unit.ally) are planned by planAlly at the end of the file.
 import { rnd } from '../../doodle-brawl/engine/rng.js';
 import { CLASSES } from '../data/classes.js';
-import { DIFFICULTY, effective, inRange, previewAttack } from './combat.js';
+import { effective, inRange, previewAttack } from './combat.js';
 import { distanceField, key, living, manhattan, reachable, terrainAt, terrainKey } from './grid.js';
 import { fireDanger } from './fire.js';
 
 const SCORCH = 40;
 const scorched = (danger, tile) => (danger?.has(key(tile.x, tile.y)) ? SCORCH : 0);
 const HUNT = 30;
+// How much a sure kill is worth, and how much chance sways a choice.
+const KILL = 25;
+const NOISE = 6;
+// What each step walked to reach a target costs: troops strike the foe in
+// front of them rather than run past it to someone further back.
+const REACH = 1;
 const isPrey = (unit, target) => Boolean(unit.ai?.prey && (target.id === unit.ai.prey || target.tag === unit.ai.prey));
 
 export function isAwake(state, unit) {
@@ -85,27 +95,42 @@ export function planTurn(state, unit) {
 export function threatMap(state, side = 'enemy', { assumeAwake = true } = {}) {
   const counts = new Map();
   for (const unit of living(state).filter(other => other.side === side && CLASSES[other.cls].range[1] > 0)) {
-    const awake = assumeAwake || isAwake(state, unit);
-    const tiles = [...enemyMoveRange(state, unit, awake).values()].filter(node => !node.blocked);
-    const seen = new Set();
-    for (const tile of tiles) {
-      const { range } = effective(state, { ...unit, x: tile.x, y: tile.y });
-      for (let dy = -range[1]; dy <= range[1]; dy++) {
-        for (let dx = -range[1]; dx <= range[1]; dx++) {
-          const d = Math.abs(dx) + Math.abs(dy);
-          const x = tile.x + dx, y = tile.y + dy;
-          if (d < range[0] || d > range[1] || x < 0 || y < 0 || x >= state.map.w || y >= state.map.h) continue;
-          seen.add(`${x},${y}`);
-        }
-      }
-    }
-    for (const k of seen) counts.set(k, (counts.get(k) || 0) + 1);
+    for (const k of strikeZone(state, unit, assumeAwake || isAwake(state, unit))) counts.set(k, (counts.get(k) || 0) + 1);
   }
   return counts;
 }
 
+// Every tile `unit` could strike after its next move.
+function strikeZone(state, unit, awake) {
+  const tiles = [...enemyMoveRange(state, unit, awake).values()].filter(node => !node.blocked);
+  const seen = new Set();
+  for (const tile of tiles) {
+    const { range } = effective(state, { ...unit, x: tile.x, y: tile.y });
+    for (let dy = -range[1]; dy <= range[1]; dy++) {
+      for (let dx = -range[1]; dx <= range[1]; dx++) {
+        const d = Math.abs(dx) + Math.abs(dy);
+        const x = tile.x + dx, y = tile.y + dy;
+        if (d < range[0] || d > range[1] || x < 0 || y < 0 || x >= state.map.w || y >= state.map.h) continue;
+        seen.add(key(x, y));
+      }
+    }
+  }
+  return seen;
+}
+
+// How much harm the enemy could do to `target` on each tile next phase, if
+// every foe that can reach it struck it there.
+function harmMap(state, target) {
+  const harm = new Map();
+  for (const foe of living(state).filter(other => other.side !== target.side && CLASSES[other.cls].range[1] > 0)) {
+    const hit = previewAttack(state, foe, target);
+    const dmg = (hit.min + hit.max) / 2;
+    for (const k of strikeZone(state, foe, true)) harm.set(k, (harm.get(k) || 0) + dmg);
+  }
+  return harm;
+}
+
 function bestAttack(state, unit, tiles, foes, danger = null) {
-  const diff = DIFFICULTY[state.difficulty] || DIFFICULTY.normal;
   let best = null;
   for (const tile of tiles) {
     const placed = { ...unit, x: tile.x, y: tile.y, moveDist: tile.steps || 0 };
@@ -116,11 +141,9 @@ function bestAttack(state, unit, tiles, foes, danger = null) {
       const average = (preview.min + preview.max) / 2;
       const kill = preview.sure ? 1 : preview.kill ? 0.5 : 0;
       const counter = preview.counter ? (preview.counter.min + preview.counter.max) / 2 : 0;
-      let score = average + kill * diff.kill - counter * 0.5 + cover * 12 - scorched(danger, tile);
-      if (target.id === 'liubei' || target.id === 'hero') score += diff.focus;
+      let score = average + kill * KILL - counter * 0.5 + cover * 12 - scorched(danger, tile) - (tile.steps || 0) * REACH;
       if (isPrey(unit, target)) score += HUNT;
-      if (state.difficulty === 'hard' && CLASSES[target.cls].kind === 'mage') score += 4;
-      score += rnd(state) * diff.noise;
+      score += rnd(state) * NOISE;
       if (!best || score > best.score) best = { score, to: { x: tile.x, y: tile.y }, act: { type: 'attack', target: target.uid } };
     }
   }
@@ -217,4 +240,139 @@ function approach(state, unit, tiles, foes, danger = null) {
     if (!best || score > best.score) best = { score, tile };
   }
   return best ? { x: best.tile.x, y: best.tile.y } : null;
+}
+
+// ─── Allies ────────────────────────────────────────────────────────────────
+// Allies fight beside us but take no orders: each acts on its own in the
+// ally phase, between ours and the enemy's. Behaviours (unit.ai.type):
+//   charge – hit the best target in reach, else close in on the enemy
+//   follow – keep within two tiles of `who`, striking only from there, until
+//            one of the events in `until` has fired; then charge
+//   hold   – as for rebels: wait until a foe comes within `radius`, the unit
+//            is hurt or turn `wakeTurn` comes
+// Before any of that: villagers and guests we must `escort` walk to the exits
+// (fighting on the way only while healthy) and leave; a unit a scenario
+// signal waits for (Sun Jian and the gatehouse) climbs there first; a badly
+// hurt ally falls back to our lines; and at a fire battle nobody stirs before
+// the wind rises. Allies never strike refugees: those are ours to talk round.
+// Unlike rebels they mind their lives: they strike only from where they would
+// keep half their troops even if every foe in reach answered. With nowhere
+// that safe, a fresh ally fights from the safest tile it has and a hurt one
+// falls back to our lines.
+// Returns { to, act } like planTurn, where act may also be { type: 'evacuate' }.
+export function planAlly(state, unit, { escort = false, exits = [], signals = [] } = {}) {
+  const ai = unit.ai || (unit.ai = { type: 'charge', post: { x: unit.x, y: unit.y } });
+  const stay = { to: null, act: null };
+  if (state.fire && !state.fire.wind) return stay;
+  const foes = living(state).filter(other => other.side !== unit.side && CLASSES[other.cls].trait !== 'surrender');
+  let tiles = [...enemyMoveRange(state, unit, true).values()].filter(node => !node.blocked);
+  if (!tiles.length) tiles = [{ x: unit.x, y: unit.y, steps: 0 }];
+  const danger = state.fire?.wind ? fireDanger(state) : null;
+  if (escort) return escortPlan(state, unit, tiles, foes, exits, danger);
+  if (signals.length) return signalPlan(state, unit, tiles, foes, signals, danger);
+  if (!foes.length) return stay;
+  const harm = harmMap(state, unit);
+  if (unit.hp < unit.stats.maxHp * 0.35) return fallBack(state, unit, tiles, foes, harm, danger);
+  if (ai.type === 'follow' && !ai.until?.some(id => state.fired.includes(id))) {
+    const plan = followPlan(state, unit, tiles, foes, harm, danger);
+    if (plan) return plan;
+  }
+  const awake = isAwake(state, unit);
+  if (awake) ai.awake = true;
+  if (!awake) return bestAttack(state, unit, [{ x: unit.x, y: unit.y, steps: 0 }], foes, danger) || stay;
+  let ground = safeTiles(unit, tiles, harm);
+  if (!ground.length) {
+    if (unit.hp < unit.stats.maxHp * 0.6) return fallBack(state, unit, tiles, foes, harm, danger);
+    ground = safest(tiles, harm);
+  }
+  return bestAttack(state, unit, ground, foes, danger) || advance(state, unit, tiles, foes, harm, danger);
+}
+
+const harmAt = (harm, tile) => harm.get(key(tile.x, tile.y)) || 0;
+// Where an ally would keep half its troops even if every foe in reach struck it.
+const safeTiles = (unit, tiles, harm) => tiles.filter(tile => harmAt(harm, tile) <= unit.hp - unit.stats.maxHp * 0.5);
+const safest = (tiles, harm) => {
+  const least = Math.min(...tiles.map(tile => harmAt(harm, tile)));
+  return tiles.filter(tile => harmAt(harm, tile) <= least);
+};
+
+// Closes in on the nearest foe, around the enemy's kill zones.
+function advance(state, unit, tiles, foes, harm, danger) {
+  const field = distanceField(state.map, unit.move, foes);
+  const wary = unit.hp < unit.stats.maxHp * 0.8;
+  let best = null;
+  for (const tile of tiles) {
+    const d = field[tile.y][tile.x];
+    const hurt = harmAt(harm, tile);
+    const score = -(Number.isFinite(d) ? d : 99) - (hurt > unit.hp - unit.stats.maxHp * 0.5 ? 20 : 0)
+      - (wary ? hurt / unit.stats.maxHp * 20 : 0) - scorched(danger, tile);
+    if (!best || score > best.score) best = { score, tile };
+  }
+  return { to: { x: best.tile.x, y: best.tile.y }, act: null };
+}
+
+const isExit = (exits, tile) => exits.some(exit => exit.x === tile.x && exit.y === tile.y);
+
+function escortPlan(state, unit, tiles, foes, exits, danger) {
+  const out = tiles.filter(tile => isExit(exits, tile)).sort((a, b) => (a.steps || 0) - (b.steps || 0))[0];
+  if (out) return { to: { x: out.x, y: out.y }, act: { type: 'evacuate' } };
+  const field = distanceField(state.map, unit.move, exits);
+  const threat = threatMap(state, 'enemy');
+  let best = null;
+  for (const tile of tiles) {
+    const d = field[tile.y][tile.x];
+    const score = -(Number.isFinite(d) ? d : 99) - (threat.get(key(tile.x, tile.y)) || 0) * 4 - scorched(danger, tile);
+    if (!best || score > best.score) best = { score, tile };
+  }
+  const to = { x: best.tile.x, y: best.tile.y };
+  // A guest who can fight strikes whatever stands in the way, unless badly hurt.
+  if (CLASSES[unit.cls].range[1] > 0 && unit.hp > unit.stats.maxHp * 0.45) {
+    const strike = bestAttack(state, unit, [best.tile], foes, danger);
+    if (strike) return strike;
+  }
+  return { to, act: null };
+}
+
+function signalPlan(state, unit, tiles, foes, signals, danger) {
+  let spot = tiles.find(tile => signals.some(signal => signal.x === tile.x && signal.y === tile.y));
+  if (!spot) {
+    const field = distanceField(state.map, unit.move, signals);
+    for (const tile of tiles) {
+      const d = field[tile.y][tile.x];
+      if (!spot || d < field[spot.y][spot.x]) spot = tile;
+    }
+  }
+  return bestAttack(state, unit, [spot], foes, danger) || { to: { x: spot.x, y: spot.y }, act: null };
+}
+
+// Keeps beside its leader. Null when the leader has left the field.
+function followPlan(state, unit, tiles, foes, harm, danger) {
+  const leader = living(state).find(other => other.side === unit.side && other.id === unit.ai.who);
+  if (!leader) return null;
+  const near = safeTiles(unit, tiles.filter(tile => manhattan(tile, leader) <= 2), harm);
+  const strike = near.length ? bestAttack(state, unit, near, foes, danger) : null;
+  if (strike) return strike;
+  let best = null;
+  for (const tile of tiles) {
+    const score = -manhattan(tile, leader) * 4 - harmAt(harm, tile) / unit.stats.maxHp * 10
+      + terrainAt(state.map, tile.x, tile.y).def * 10 - scorched(danger, tile);
+    if (!best || score > best.score) best = { score, tile };
+  }
+  return { to: { x: best.tile.x, y: best.tile.y }, act: null };
+}
+
+// Badly hurt: out of the enemy's reach if it can, else beside our own
+// troops (Liu Bei's benevolence heals whoever stands next to him). Still in
+// reach where it stops, it hits back at whatever it can.
+function fallBack(state, unit, tiles, foes, harm, danger) {
+  const ours = living(state).filter(other => other.side === unit.side && other.uid !== unit.uid && !other.ally);
+  let best = null;
+  for (const tile of tiles) {
+    const terrain = terrainAt(state.map, tile.x, tile.y);
+    const company = ours.length ? Math.min(...ours.map(other => manhattan(other, tile))) : 0;
+    const score = -harmAt(harm, tile) / unit.stats.maxHp * 40 - company + terrain.def * 10 + (terrain.heal ? 8 : 0) - scorched(danger, tile);
+    if (!best || score > best.score) best = { score, tile };
+  }
+  const cornered = harmAt(harm, best.tile) > 0 && bestAttack(state, unit, [best.tile], foes, danger);
+  return cornered || { to: { x: best.tile.x, y: best.tile.y }, act: null };
 }

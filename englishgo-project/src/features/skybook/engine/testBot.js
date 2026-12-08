@@ -6,7 +6,7 @@
 import { CLASSES } from '../data/classes.js';
 import { SPELL_POWER } from '../data/spells.js';
 import {
-  attackUnit, canEvacuate, castSpell, createBattle, duelFor, endPlayerPhase, enemyStep, escorted, evacuateUnit, moveRange,
+  aiStep, attackUnit, canEvacuate, castSpell, commandable, createBattle, duelFor, endPlayerPhase, escorted, evacuateUnit, moveRange,
   moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, useItem, waitUnit,
 } from './battle.js';
 import { threatMap } from './ai.js';
@@ -176,7 +176,7 @@ function act(state, unit, seed) {
   if (careful(unit)) {
     const refugee = recruitTargets(state, unit)[0];
     if (refugee) return recruitUnit(state, unit.uid, refugee.uid);
-    const friends = living(state).filter(other => other.side === 'player' && !careful(other) && CLASSES[other.cls].trait !== 'evacuate');
+    const friends = living(state).filter(other => commandable(other) && !careful(other) && CLASSES[other.cls].trait !== 'evacuate');
     const moved = stepToward(state, unit, friends.length ? friends : living(state).filter(other => other.side === 'enemy'), true);
     const near = recruitTargets(moved, byUid(moved, unit.uid))[0];
     return near ? recruitUnit(moved, unit.uid, near.uid) : waitUnit(moved, unit.uid);
@@ -196,9 +196,15 @@ export function autoPlay(scenario, { difficulty = 'normal', seed = 1, maxSteps =
   let steps = 0;
   while (!state.outcome && steps++ < maxSteps) {
     trace?.(state);
-    if (state.phase === 'enemy') { state = enemyStep(state); continue; }
+    // An ally's duel: the bot wins about two in three, as with its own.
+    if (state.pendingDuel) {
+      const { hero, foe } = state.pendingDuel;
+      state = resolveDuel(state, hero, foe, (seed + byUid(state, foe).x) % 3 !== 0);
+      continue;
+    }
+    if (state.phase !== 'player') { state = aiStep(state); continue; }
     // Clear the way first, then walk the guests out.
-    const ready = living(state).filter(other => other.side === 'player' && !other.acted);
+    const ready = living(state).filter(other => commandable(other) && !other.acted);
     const unit = ready.find(other => !escorted(state, other)) || ready[0];
     if (!unit) { state = endPlayerPhase(state); continue; }
     const next = act(state, unit, seed);

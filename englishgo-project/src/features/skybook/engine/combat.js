@@ -20,12 +20,28 @@ const K = 28; // defence softening: damage × K / (K + defence)
 export const WARD = 0.35;
 export const warded = (state, unit) => Boolean(unit?.ward && state.altars?.some(altar => !altar.broken));
 
-// Enemy stats by difficulty.
+// What each difficulty changes. The enemy plays the same way on all three:
+// only how strong it is, how many come and what we start with differ.
+//   level    – share of its level every enemy gains or loses (bosses and
+//              later arrivals too): a level 10 rebel is level 7 on easy and
+//              level 12 on hard; on hard every enemy gains at least one
+//   supplies – the herbs and tonics a new campaign starts with
+//   scout    – map marks the Skybook gives away before every battle
+//   undo     – how many moves the "天命" can take back
+//   charms   – how often a Yellow Turban taoist can heal
+// Which enemies come at all is up to each scenario (notEasy, hardOnly).
 export const DIFFICULTY = {
-  easy: { name: '初陣', en: 'Recruit', enemy: 0.8, undo: Infinity, kill: 10, noise: 14, focus: 0, charms: 2 },
-  normal: { name: '標準', en: 'Officer', enemy: 1, undo: 3, kill: 25, noise: 6, focus: 2, charms: 3 },
-  hard: { name: '名將', en: 'General', enemy: 1.12, undo: 0, kill: 55, noise: 0, focus: 8, charms: 4 },
+  easy: { name: '初陣', en: 'Recruit', level: -0.3, supplies: { herb: 4, tonic: 2 }, scout: { treasure: true }, undo: Infinity, charms: 2 },
+  normal: { name: '標準', en: 'Officer', level: 0, supplies: { herb: 2, tonic: 1 }, scout: {}, undo: 3, charms: 3 },
+  hard: { name: '名將', en: 'General', level: 0.2, supplies: { herb: 1, tonic: 0 }, scout: {}, undo: 0, charms: 4 },
 };
+
+// An enemy's level on this difficulty.
+export function enemyLevel(lv, difficulty) {
+  const share = DIFFICULTY[difficulty]?.level || 0;
+  const shift = share > 0 ? Math.max(1, Math.round(lv * share)) : -Math.round(lv * -share);
+  return Math.max(1, Math.min(MAX_LEVEL, lv + shift));
+}
 
 // An ability of 80 gives the class's standard growth rate, 100 gives 120%.
 // Keep the same hundredths shown to players, then round once at the target level.
@@ -68,17 +84,10 @@ export function baseStats(id, lv, heroStage = 0) {
   };
 }
 
+// Enemies are no longer scaled by difficulty (their level is), so this is
+// the same as baseStats; the side and difficulty stay for older callers.
 export function battleStats(id, lv, side, difficulty, heroStage = 0) {
-  const stats = baseStats(id, lv, heroStage);
-  if (side !== 'enemy') return stats;
-  const scale = DIFFICULTY[difficulty]?.enemy ?? 1;
-  return {
-    ...stats,
-    maxHp: Math.round(stats.maxHp * scale),
-    atk: Math.round(stats.atk * scale),
-    def: Math.round(stats.def * (1 + (scale - 1) / 2)),
-    int: Math.round(stats.int * scale),
-  };
+  return baseStats(id, lv, heroStage);
 }
 
 export const weaponOf = unit => (unit.weapon ? WEAPONS[unit.weapon] : null);

@@ -61,9 +61,9 @@ export function TitleScreen({ save, onContinue, onNew, onBack, settings, onSetti
 }
 
 const DIFF_TEXT = {
-  easy: ['第一次玩戰棋', '敵人較弱、行動較隨性。「天命」悔棋不限次數。'],
-  normal: ['推薦', '要好好運用兵種相剋與地形。可以悔棋 3 次。'],
-  hard: ['給戰棋老手', '敵軍更強，而且會集中攻擊劉備與軍師。不能悔棋。'],
+  easy: ['第一次玩戰棋', '敵軍等級約低三成，有些敵兵不會出現。出征多帶傷藥與清心丹，每一戰的寶物都標在地圖上。「天命」悔棋不限次數。'],
+  normal: ['推薦', '敵軍照原本的等級出陣，要好好運用兵種相剋與地形。出征帶 2 份傷藥、1 份清心丹，可以悔棋 3 次。'],
+  hard: ['給戰棋老手', '敵軍等級約高兩成，還會多出幾支部隊。出征只帶 1 份傷藥，不能悔棋。'],
 };
 
 export function NewGameScreen({ onStart, onBack, hadSave }) {

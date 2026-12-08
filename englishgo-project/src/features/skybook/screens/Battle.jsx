@@ -6,7 +6,7 @@ import { WEAPONS } from '../data/weapons.js';
 import { EQUIPS, ITEMS, SPELLS, SPELL_POWER, learnedSpells } from '../data/spells.js';
 import { enemyMoveRange, isAwake, threatMap } from '../engine/ai.js';
 import {
-  attackUnit, canAct, canEvacuate, cancelMove, castSpell, duelEntry, duelFor, endPlayerPhase, enemyStep, escorted, evacuateUnit,
+  aiStep, attackUnit, canAct, canEvacuate, cancelMove, castSpell, commandable, duelEntry, duelFor, endPlayerPhase, escorted, evacuateUnit,
   itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, strikeSpot, useItem, waitUnit,
 } from '../engine/battle.js';
 import { DESPERATE, LEVEL_EXP, PANIC, WARD, canCast, effective, inRange, previewAttack, spellAmount, warded } from '../engine/combat.js';
@@ -164,7 +164,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 
   useEffect(() => {
     if (busy || cameraReady.current || state.phase !== 'player') return;
-    const ready = living(state).filter(unit => unit.side === 'player' && !unit.acted);
+    const ready = living(state).filter(unit => commandable(unit) && !unit.acted);
     focus(ready.find(unit => unit.id === 'liubei') || ready[0]);
     cameraReady.current = true;
   }, [busy, focus, state]);
@@ -211,8 +211,12 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         case 'phase':
           setShownPhase(fx.phase);
           if (fx.phase === 'player') setRush(false);
-          setBanner({ title: fx.phase === 'player' ? `第 ${fx.turn} 回合` : '敵軍行動', sub: fx.phase === 'player' ? `我軍行動${lastTurns(fx.turn)}` : `第 ${fx.turn} 回合`, side: fx.phase });
-          play(fx.phase === 'player' ? 'phase' : 'enemy');
+          setBanner({
+            title: fx.phase === 'player' ? `第 ${fx.turn} 回合` : fx.phase === 'ally' ? '友軍行動' : '敵軍行動',
+            sub: fx.phase === 'player' ? `我軍行動${lastTurns(fx.turn)}` : fx.phase === 'ally' ? `第 ${fx.turn} 回合・由電腦指揮` : `第 ${fx.turn} 回合`,
+            side: fx.phase,
+          });
+          play(fx.phase === 'enemy' ? 'enemy' : 'phase');
           await wait(1050);
           setBanner(null);
           break;
@@ -387,6 +391,15 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           unit.out = true;
           push();
           break;
+        case 'challenge':
+          if (!unit || !target) break;
+          focus(target);
+          face(unit.uid, target.x - unit.x);
+          face(target.uid, unit.x - target.x);
+          float(unit, '單挑！', 'buff');
+          play('crit');
+          await wait(700);
+          break;
         case 'desperate':
           if (!unit) break;
           focus(unit);
@@ -506,13 +519,27 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     else setBusy(false);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The enemy phase plays itself, one unit at a time.
+  // The ally and enemy phases play themselves, one unit at a time. An ally
+  // who gets a duel stops the phase: the player fights it for them.
+  const allyDuel = useRef(null);
   useEffect(() => {
-    if (busy || panel || state.outcome || state.phase !== 'enemy') return undefined;
+    if (busy || panel || duel || state.outcome || state.phase === 'player') return undefined;
+    if (state.pendingDuel) {
+      const asked = `${state.turn}:${state.pendingDuel.hero}:${state.pendingDuel.foe}`;
+      if (allyDuel.current === asked) return undefined;
+      allyDuel.current = asked;
+      const hero = byUid(state, state.pendingDuel.hero), foe = byUid(state, state.pendingDuel.foe);
+      const entry = duelFor(state, hero, foe);
+      (async () => {
+        if (entry?.intro) await say(entry.intro);
+        if (mounted.current) setDuel({ hero, foe, ally: true });
+      })();
+      return undefined;
+    }
     let cancelled = false;
-    const timer = setTimeout(() => { if (!cancelled) run(enemyStep(stateRef.current)); }, 140 / pace());
+    const timer = setTimeout(() => { if (!cancelled) run(aiStep(stateRef.current)); }, 140 / pace());
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [busy, panel, state, run, pace]);
+  }, [busy, panel, duel, state, run, pace, say]);
 
   // ─── Selection and actions ──────────────────────────────────────────────
   const clear = () => { setSel(null); setMode('idle'); setRangeView('move'); setSub(null); setAim(null); setSpellId(null); setTerrainSpot(null); beforeMove.current = null; };
@@ -699,8 +726,10 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   };
 
   // ─── Turn controls ──────────────────────────────────────────────────────
-  const idle = living(state).filter(unit => unit.side === 'player' && !unit.acted);
-  const enemyTurn = !state.outcome && shownPhase === 'enemy';
+  const idle = living(state).filter(unit => commandable(unit) && !unit.acted);
+  const ours = living(state).filter(commandable);
+  const allies = living(state).filter(unit => unit.ally);
+  const computerTurn = !state.outcome && shownPhase !== 'player';
   const turnsLeft = scenario.turnLimit ? scenario.turnLimit - state.turn + 1 : Infinity;
   const endTurn = async (force = false) => {
     if (busy || state.phase !== 'player' || state.outcome) return;
@@ -789,7 +818,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     if (docked && sheetShown) focus(aimUnit || selected);
   }, [docked, sheetShown, mode, sub, aim, sel]); // eslint-disable-line react-hooks/exhaustive-deps
   const dockHint = !selected ? '' : state.phase !== 'player' ? '' : mode === 'select' ? '點藍格移動・點自己原地行動'
-    : planning ? (selected.side === 'enemy' ? '敵軍' : selected.acted ? '已行動' : '我軍')
+    : planning ? (selected.side === 'enemy' ? '敵軍' : selected.ally ? '友軍・由電腦指揮' : selected.acted ? '已行動' : '我軍')
       : mode === 'menu' ? '下達指令' : '選擇目標';
 
   return <div className={`sb-battle phase-${state.phase}`} style={{ '--t': `${tile}px` }}>
@@ -808,8 +837,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         <button type="button" className="sb-chip is-undo" onClick={undo} disabled={!canUndo} title="回到上一個行動之前">天命 <b>{undoLabel}</b></button>
         <button type="button" className="sb-chip" onClick={() => setPanel('menu')} aria-label="選單">☰</button>
       </div>
-      {enemyTurn ? <button type="button" className={`sb-end-turn is-rush ${rushing ? 'is-on' : ''}`} aria-pressed={rushing} onClick={() => { play('select'); setRush(true); }}
-        title="這一輪敵軍行動加快三倍，並略過攻防特寫">{rushing ? '快轉中' : '快轉'} <b aria-hidden="true">▶▶</b></button>
+      {computerTurn ? <button type="button" className={`sb-end-turn is-rush ${rushing ? 'is-on' : ''}`} aria-pressed={rushing} onClick={() => { play('select'); setRush(true); }}
+        title="這一輪友軍與敵軍的行動加快三倍，並略過攻防特寫">{rushing ? '快轉中' : '快轉'} <b aria-hidden="true">▶▶</b></button>
         : <button type="button" className={`sb-end-turn ${!idle.length && !busy ? 'is-ready' : ''}`} onClick={() => endTurn(false)} disabled={busy || state.phase !== 'player' || Boolean(state.outcome)}>結束回合</button>}
     </header>
 
@@ -844,20 +873,21 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
             const pct = Math.max(0, Math.round((unit.hp / unit.stats.maxHp) * 100));
             const vital = unit.side === 'player' && scenario.lose?.includes(unit.id);
             const asleep = unit.side === 'enemy' && !shown && !isAwake(state, unit) && CLASSES[unit.cls].trait !== 'surrender';
-            const classes = ['sb-unit', `side-${unit.side}`, `k-${CLASSES[unit.cls].kind}`,
-              unit.acted && unit.side === 'player' && state.phase === 'player' ? 'is-acted' : '',
+            const classes = ['sb-unit', `side-${unit.side}`, `k-${CLASSES[unit.cls].kind}`, unit.ally ? 'is-ally' : '',
+              unit.acted && commandable(unit) && state.phase === 'player' ? 'is-acted' : '',
               sel === unit.uid ? 'is-selected' : '', unit.fading ? 'is-fading' : '', unit.arriving ? 'is-arriving' : '',
               m.hurt ? 'is-hurt' : '', m.lunge ? 'is-lunging' : '', m.walk ? 'is-walking' : '', unit.flag ? 'is-flag' : ''].filter(Boolean).join(' ');
             const looking = facing[unit.uid] ?? (unit.side === 'enemy' ? -1 : 1);
             const banner = bannerOf(unit, profile);
-            const flagTone = unit.boss ? 'boss' : vital ? 'vital' : unit.side;
+            const flagTone = unit.boss ? 'boss' : vital ? 'vital' : unit.ally ? 'ally' : unit.side;
             // Idle breathing starts at a different moment for each unit.
             const idle = `${-((Number(unit.uid.slice(1)) * 0.37) % 2.6).toFixed(2)}s`;
             return <div key={unit.uid} className={classes} style={tileStyle(unit.x, unit.y, { zIndex: 10 + unit.y * 10 + 5, '--lx': m.lunge?.[0] || 0, '--ly': m.lunge?.[1] || 0, '--idle-delay': idle })}>
               <span className="sb-unit-base"/>
               <img src={`${IMG}/units/${spriteOf(unit, profile)}.webp`} alt={unitName(unit, profile)} draggable="false" className={looking < 0 ? 'is-mirrored' : ''}/>
               {banner ? <span className={`sb-unit-flag is-${flagTone}`} title={vital ? '撤退就會敗北' : unit.boss ? '敵軍主帥' : undefined}><i>{banner}</i></span>
-                : (unit.boss || unit.general || vital) && <span className={`sb-unit-badge ${unit.boss ? 'is-boss' : vital ? 'is-lord' : ''}`} title={vital ? '撤退就會敗北' : undefined}>{unit.boss ? '帥' : vital ? (unit.trait === 'skybook' ? '師' : '主') : '將'}</span>}
+                : (unit.boss || unit.general || vital || unit.ally) && <span className={`sb-unit-badge ${unit.boss ? 'is-boss' : vital ? 'is-lord' : unit.ally ? 'is-ally' : ''}`}
+                  title={vital ? '撤退就會敗北' : unit.ally ? '友軍：由電腦指揮' : undefined}>{unit.boss ? '帥' : vital ? (unit.trait === 'skybook' ? '師' : '主') : unit.ally ? '友' : '將'}</span>}
               {asleep && <span className="sb-unit-sleep" title="守備中">守</span>}
               {unit.buffs?.some(buff => buff.type === 'rally') && <span className="sb-unit-buff" title="鼓舞">▲</span>}
               {unit.buffs?.some(buff => buff.type === 'panic') && <span className="sb-unit-buff is-down" title="混亂">亂</span>}
@@ -877,9 +907,9 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         smoke={smoke.length > 0}/>
       </div>
       <aside className={`sb-side${docked ? ' is-docked' : ''}`} aria-label="部隊與指令">
-        {docked && <DockBar units={living(state).filter(unit => unit.side === 'player')} selected={selected} hint={dockHint}
+        {docked && <DockBar units={ours} allies={allies} selected={selected} hint={dockHint}
           terrain={!selected && terrainSpot ? terrainAt(state.map, terrainSpot.x, terrainSpot.y) : null}
-          enemyPhase={state.phase === 'enemy'} busy={busy || modal || state.phase !== 'player'} open={sheetShown} profile={profile}
+          phase={state.phase} busy={busy || modal || state.phase !== 'player'} open={sheetShown} profile={profile}
           toggleLabel={ordering ? '指令' : selected || terrainSpot ? '詳情' : '展開'} onSelect={select} onToggle={toggleSheet}
           onClose={selected ? (planning && !busy ? clear : null) : terrainSpot ? () => setTerrainSpot(null) : null}/>}
         <div className="sb-side-body" id="sb-side-body" ref={sidebar} hidden={!sheetShown}>
@@ -902,11 +932,11 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
               </button>)}</div></section>)}
         </UnitCard> : <>
           {terrainSpot && <TerrainCard state={state} spot={terrainSpot} threat={threat} onClose={() => setTerrainSpot(null)}/>}
-          <TroopList units={living(state).filter(unit => unit.side === 'player')} profile={profile} onSelect={select}
+          <TroopList units={ours} allies={allies} profile={profile} onSelect={select}
             busy={busy || modal || state.phase !== 'player'}/>
           {!terrainSpot && hover && <TerrainCard state={state} spot={hover} threat={threat}/>}
         </>}
-        {state.phase === 'enemy' && <p className="sb-hint is-enemy">敵軍行動中……</p>}
+        {state.phase !== 'player' && <p className={`sb-hint is-${state.phase}`}>{state.phase === 'ally' ? '友軍行動中……' : '敵軍行動中……'}</p>}
         </div>
       </aside>
     </div>
@@ -930,10 +960,11 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       }}/>}
     {duel && <Duel hero={duel.hero} foe={duel.foe} profile={profile} pool={pool} holder={holder} recent={recent} difficulty={state.difficulty} speak={speak}
       onDone={(won, words) => {
-        const { hero, foe } = duel;
+        const { hero, foe, ally } = duel;
         setDuel(null);
         log.current.words.push(...words);
-        commit(resolveDuel(stateRef.current, hero.uid, foe.uid, won, words));
+        // An ally's duel happens in the ally phase, which the 天命 cannot take back.
+        commit(resolveDuel(stateRef.current, hero.uid, foe.uid, won, words), !ally);
       }}/>}
     {panel === 'goals' && <Goals scenario={scenario} state={state} goals={goals} onClose={() => setPanel(null)}/>}
     {panel === 'help' && <Help onClose={() => setPanel(null)}/>}
@@ -1078,13 +1109,13 @@ function UnitCard({ unit, state, profile, onBack, children }) {
   const asleep = unit.side === 'enemy' && !isAwake(state, unit) && cls.trait !== 'surrender';
   const job = career(unit.cls, unit.lv, unit.heroStage, unit.id).name;
   const weapon = unit.weapon && WEAPONS[unit.weapon];
-  return <div className={`sb-card side-${unit.side}`}>
+  return <div className={`sb-card side-${unit.side}${unit.ally ? ' is-ally' : ''}`}>
     <div className="sb-card-head">
       <TroopArt unit={unit} profile={profile}/>
       <div>
         <b>{unitName(unit, profile)}</b>
         <small>{unit.title && unit.title !== cls.name ? `${fill(unit.title, profile)} ・ ` : ''}<span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {job}{hasOwnLine(unit.id) && job !== cls.name && <em className="sb-own-line">專屬</em>}</small>
-        <small>Lv {unit.lv} · {unit.side === 'player' ? (unit.acted ? '已行動' : '我軍') : (asleep ? '敵軍・守備中' : '敵軍')}{unit.side === 'player' && cls.kind !== 'civ' ? `　EXP ${unit.exp}/${LEVEL_EXP}` : ''}</small>
+        <small>Lv {unit.lv} · {unit.ally ? '友軍' : unit.side === 'player' ? (unit.acted ? '已行動' : '我軍') : (asleep ? '敵軍・守備中' : '敵軍')}{commandable(unit) && cls.kind !== 'civ' ? `　EXP ${unit.exp}/${LEVEL_EXP}` : ''}</small>
       </div>
       {onBack && <button type="button" className="sb-order-back" onClick={onBack}>部隊一覽</button>}
     </div>
@@ -1092,7 +1123,8 @@ function UnitCard({ unit, state, profile, onBack, children }) {
     {unit.stats.maxSp > 0 && <div className="sb-bar is-sp"><span>天書</span><i><em style={{ width: `${(unit.sp / unit.stats.maxSp) * 100}%` }}/></i><b>{unit.sp}/{unit.stats.maxSp}</b></div>}
     {unit.maxCharms > 0 && <div className="sb-bar is-charm"><span>符咒</span><i><em style={{ width: `${(unit.charms / unit.maxCharms) * 100}%` }}/></i><b>{unit.charms}/{unit.maxCharms}</b></div>}
     {unit.side === 'player' && state.outcome == null && scenarioOf(state).lose?.includes(unit.id) && <p className="sb-card-line is-vital">撤退就會敗北{unit.trait === 'skybook' ? `・天書護主${unit.guardUsed ? '本戰已用過' : '可擋下一次致命傷'}` : ''}</p>}
-    {cls.kind !== 'civ' && state.outcome == null && escorted(state, unit) && <p className="sb-card-line is-vital">護送中：走到南邊發光的「撤離」處，選「撤離」就能平安脫身</p>}
+    {unit.ally && state.outcome == null && <p className="sb-card-line is-ally">友軍：聽自己將領的號令，在「友軍行動」時由電腦指揮，不能下令。{escorted(state, unit) ? '會自己往發光的「撤離」處走，替他打通道路、擋住追兵吧！' : ''}</p>}
+    {!unit.ally && cls.kind !== 'civ' && state.outcome == null && escorted(state, unit) && <p className="sb-card-line is-vital">護送中：走到發光的「撤離」處，選「撤離」就能平安脫身</p>}
     {warded(state, unit) && <p className="sb-card-line is-buff">妖術護體：法壇還立著，受到的傷害只剩約 {Math.round(WARD * 100)}%</p>}
     {unit.trait === 'paper' && <p className="sb-card-line is-buff">紙人：召喚它的法壇一破，就會變回廢紙</p>}
     {unit.side === 'enemy' && unit.ai?.type === 'flee' && !asleep && <p className="sb-card-line is-buff">{unit.cornered ? '退路被堵死，只能拚命了' : '正往發紅光的「退路」逃走，走到那裡就會離開戰場'}</p>}

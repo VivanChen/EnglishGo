@@ -7,7 +7,7 @@ import { heroStageAt, heroStageForBattle } from './data/progression.js';
 import { weaponOf, weaponsAt, weaponsForBattle } from './data/weapons.js';
 import { CLASSES } from './data/classes.js';
 import { battleRank, charmsFor, createBattle, rosterAfter } from './engine/battle.js';
-import { battleStats } from './engine/combat.js';
+import { DIFFICULTY, battleStats } from './engine/combat.js';
 import { assignTreasure, collectTreasures, ownedTreasures } from './engine/treasures.js';
 import { play, setSoundEnabled } from './sound.js';
 import Battle from './screens/Battle.jsx';
@@ -62,7 +62,10 @@ export function battleFor(save, id, { resume = true } = {}) {
       // Battles saved before named weapons existed: arm the brothers who have forged theirs.
       const own = weaponOf(unit.id);
       const weapon = unit.side === 'player' && unit.weapon === undefined ? { weapon: weapons.includes(own) ? own : null } : {};
-      return { ...unit, ...charms, ...weapon, heroStage, stats: battleStats(unit.id, unit.lv, unit.side, state.difficulty, heroStage) };
+      // Battles saved before allies acted on their own: hand the guests over to the computer.
+      const plan = unit.side === 'player' && unit.ally === undefined ? SCENARIOS[id].allies?.[unit.id] : null;
+      const ally = plan ? { ally: true, ai: { type: 'charge', ...plan, post: { x: unit.x, y: unit.y } } } : {};
+      return { ...unit, ...charms, ...weapon, ...ally, heroStage, stats: battleStats(unit.id, unit.lv, unit.side, state.difficulty, heroStage) };
     });
     const collected = state.treasure?.found ? [state.treasure.item] : [];
     const treasures = collectTreasures(ownedTreasures(save), state.treasures, collected, units.map(unit => unit.equip));
@@ -70,7 +73,9 @@ export function battleFor(save, id, { resume = true } = {}) {
   }
   const brief = save.briefing?.[id] || {};
   // In the prologue the Skybook has already warned of the ambush in the woods.
-  const marks = id === 'zhuo' ? { ambush: true } : { ...(brief.marks || {}) };
+  // On easy it always marks where the battle's treasure lies.
+  const scout = DIFFICULTY[save.difficulty]?.scout || {};
+  const marks = id === 'zhuo' ? { ambush: true, ...scout } : { ...scout, ...(brief.marks || {}) };
   const state = createBattle(SCENARIOS[id], {
     roster: save.roster, difficulty: save.difficulty, items: save.items, treasures: ownedTreasures(save),
     seed: makeSeed(), marks, heroStage: stage, weapons,
@@ -158,7 +163,9 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   const suspend = useCallback(state => setSave(previous => ({ ...previous, suspended: state })), []);
 
   const startNew = ({ profile, difficulty }) => {
-    setSave(previous => ({ ...DEFAULT_SAVE, settings: previous.settings, profile, difficulty }));
+    // The supplies the army sets out with depend on the difficulty.
+    const items = { ...DEFAULT_SAVE.items, ...(DIFFICULTY[difficulty]?.supplies || {}) };
+    setSave(previous => ({ ...DEFAULT_SAVE, settings: previous.settings, profile, difficulty, items }));
     setBattle(null);
     setResult(null);
     setView('play');
