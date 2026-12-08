@@ -13,7 +13,7 @@ import { play, setSoundEnabled } from './sound.js';
 import Battle from './screens/Battle.jsx';
 import Briefing from './screens/Briefing.jsx';
 import Camp from './screens/Camp.jsx';
-import { EndScreen, NewGameScreen, TitleScreen } from './screens/Menus.jsx';
+import { EndScreen, NewGameScreen, SaveSlots, TitleScreen } from './screens/Menus.jsx';
 import Result from './screens/Result.jsx';
 import Story from './screens/Story.jsx';
 import { DEFAULT_PROFILE } from './screens/common.jsx';
@@ -21,6 +21,7 @@ import { NarrationProvider, useQuietMode, useScore } from './screens/GameAudio.j
 import './skybook.css';
 
 const SAVE_KEY = 'eg_skybook_save';
+const SLOTS_KEY = 'eg_skybook_slots';
 const noop = () => {};
 export const DEFAULT_SAVE = {
   v: 1, profile: DEFAULT_PROFILE, difficulty: 'normal', step: 0,
@@ -28,9 +29,8 @@ export const DEFAULT_SAVE = {
   settings: { sfx: true, speed: 1, voice: true, narration: true, music: true, cinema: true, autoStory: false },
 };
 
-export function loadSave() {
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { /* a broken save starts fresh */ }
+// Fill in what an older or partial save lacks.
+export function normalizeSave(saved = {}) {
   const merged = {
     ...DEFAULT_SAVE, ...saved,
     profile: { ...DEFAULT_SAVE.profile, ...(saved.profile || {}) },
@@ -42,6 +42,27 @@ export function loadSave() {
   if (merged.suspended && merged.suspended.undo == null) merged.suspended = { ...merged.suspended, undo: Infinity };
   if (merged.suspended && !SCENARIOS[merged.suspended.id]) merged.suspended = null;
   return merged;
+}
+
+export function loadSave() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { /* a broken save starts fresh */ }
+  return normalizeSave(saved);
+}
+
+// The manual save slots. Each keeps the whole campaign, and the battle in
+// progress if there is one; the settings stay with the device.
+export const SLOT_COUNT = 5;
+export function loadSlots() {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(SLOTS_KEY)) || []; } catch { /* broken slots start empty */ }
+  return Array.from({ length: SLOT_COUNT }, (_, i) => (saved[i]?.data && CAMPAIGN[saved[i].data.step] ? saved[i] : null));
+}
+
+export function makeSlot(save, battle = null) {
+  const data = { ...save };
+  delete data.settings;
+  return { at: Date.now(), data: { ...data, suspended: battle ? { ...battle, fx: [] } : data.suspended } };
 }
 
 const RANK_ORDER = ['C', 'B', 'A', 'S'];
@@ -90,8 +111,11 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   const [view, setView] = useState('title');
   const [pool, setPool] = useState(() => buildRunePool(V?.[lv] || []));
   const [battle, setBattle] = useState(null);
-  const [battleKey, setBattleKey] = useState(0);
+  const [screenKey, setScreenKey] = useState(0);
   const [result, setResult] = useState(null);
+  const [slots, setSlots] = useState(loadSlots);
+  // The open save sheet: { mode: 'save' | 'load', battle, canSave }.
+  const [slotSheet, setSlotSheet] = useState(null);
   const root = useRef(null);
   const settings = save.settings;
   const entry = CAMPAIGN[save.step] || CAMPAIGN[0];
@@ -162,6 +186,27 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   const advance = useCallback(() => setSave(previous => ({ ...previous, step: Math.min(CAMPAIGN.length - 1, previous.step + 1) })), []);
   const suspend = useCallback(state => setSave(previous => ({ ...previous, suspended: state })), []);
 
+  // Write the campaign as it stands, with the battle on the field, to a slot.
+  const saveSlot = index => {
+    const next = slots.map((slot, i) => (i === index ? makeSlot(save, slotSheet?.battle) : slot));
+    try { localStorage.setItem(SLOTS_KEY, JSON.stringify(next)); } catch { return false; }
+    setSlots(next);
+    return true;
+  };
+  const loadSlot = index => {
+    const slot = slots[index];
+    if (!slot) return;
+    stopSpeech();
+    setSave(previous => ({ ...normalizeSave(slot.data), settings: previous.settings }));
+    setBattle(null);
+    setResult(null);
+    setScreenKey(value => value + 1);
+    setSlotSheet(null);
+    setView('play');
+  };
+  const openSlots = useCallback((mode, battleState = null, canSave = true) => setSlotSheet({ mode, battle: battleState, canSave }), []);
+  const saveHere = useCallback(() => openSlots('save'), [openSlots]);
+
   const startNew = ({ profile, difficulty }) => {
     // The supplies the army sets out with depend on the difficulty.
     const items = { ...DEFAULT_SAVE.items, ...(DIFFICULTY[difficulty]?.supplies || {}) };
@@ -205,7 +250,7 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   const retry = () => {
     setResult(null);
     setBattle(battleFor(save, entry.id, { resume: false }));
-    setBattleKey(value => value + 1);
+    setScreenKey(value => value + 1);
   };
 
   const toTitle = () => {
@@ -221,27 +266,33 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   let screen;
   if (view === 'new') screen = <NewGameScreen hadSave={save.step > 0 || Boolean(save.suspended)} onStart={startNew} onBack={() => setView('title')}/>;
   else if (view === 'play') {
-    if (entry.type === 'story') screen = <Story key={`story-${save.step}`} id={entry.id} profile={save.profile} flags={save.flags} speak={speak}
+    if (entry.type === 'story') screen = <Story key={`story-${save.step}-${screenKey}`} id={entry.id} profile={save.profile} flags={save.flags} speak={speak}
       autoRead={settings.narration} onNarration={value => setSetting('narration', value)}
-      autoPlay={Boolean(settings.autoStory)} onAutoPlay={value => setSetting('autoStory', value)} onDone={advance}/>;
-    else if (entry.type === 'camp') screen = <Camp key={`camp-${save.step}`} save={save} onEquip={equip} onEarnTreasure={earnTreasure} profile={save.profile} pool={pool} speak={speak} onDone={({ herbs, words }) => {
+      autoPlay={Boolean(settings.autoStory)} onAutoPlay={value => setSetting('autoStory', value)} onDone={advance}
+      paused={Boolean(slotSheet)} onSave={saveHere}/>;
+    else if (entry.type === 'camp') screen = <Camp key={`camp-${save.step}-${screenKey}`} save={save} onEquip={equip} onSave={saveHere} onEarnTreasure={earnTreasure} profile={save.profile} pool={pool} speak={speak} onDone={({ herbs, words }) => {
       for (const word of words) trackWeak?.(word.w, word.ok ? -1 : 1);
       setSave(previous => ({
         ...previous, items: { ...previous.items, herb: (previous.items.herb || 0) + herbs },
         missed: [], step: previous.step + 1,
       }));
     }}/>;
-    else if (entry.type === 'briefing') screen = <Briefing key={`brief-${save.step}`} id={entry.id} save={save} onEquip={equip} speak={speak} onStart={({ marks, undo }) => {
+    else if (entry.type === 'briefing') screen = <Briefing key={`brief-${save.step}-${screenKey}`} id={entry.id} save={save} onEquip={equip} onSave={saveHere} speak={speak} onStart={({ marks, undo }) => {
       setSave(previous => ({ ...previous, briefing: { ...previous.briefing, [entry.id]: { marks, undo } }, step: previous.step + 1 }));
     }}/>;
     else if (entry.type === 'battle') {
       if (result) screen = <Result result={result} profile={save.profile} speak={speak} onContinue={() => { play('pick'); keepVictory(); }} onRetry={retry} onTitle={toTitle}/>;
-      else if (battle) screen = <Battle key={`battle-${battleKey}-${save.step}`} initial={battle} profile={save.profile} pool={pool} settings={settings} onSetting={setSetting} speak={speak} onSuspend={suspend} onEnd={battleEnded} onQuit={leaveBattle}/>;
+      else if (battle) screen = <Battle key={`battle-${screenKey}-${save.step}`} initial={battle} profile={save.profile} pool={pool} settings={settings} onSetting={setSetting} speak={speak} onSuspend={suspend} onEnd={battleEnded} onQuit={leaveBattle} onSlots={openSlots}/>;
       else screen = <div className="sb-loading">佈陣中……</div>;
     } else screen = <EndScreen save={save} onEquip={equip} onTitle={() => setView('title')}/>;
-  } else screen = <TitleScreen save={save} settings={settings} onSetting={setSetting} onBack={onBack} onNew={() => setView('new')} onContinue={() => { setBattle(null); setView('play'); }}/>;
+  } else screen = <TitleScreen save={save} settings={settings} onSetting={setSetting} onBack={onBack} onNew={() => setView('new')} onContinue={() => { setBattle(null); setView('play'); }}
+    onLoad={() => openSlots('load')}/>;
 
   return <NarrationProvider value={{ narrate, stop: stopSpeech, autoRead: settings.narration, quiet, speaking: voice.speaking, spoken: voice.spoken }}>
-    <div ref={root} className={`sb-root is-${kind}`}>{screen}</div>
+    <div ref={root} className={`sb-root is-${kind}`}>{screen}
+      {slotSheet && <SaveSlots mode={slotSheet.mode} slots={slots} canSave={slotSheet.canSave}
+        onMode={view === 'play' ? mode => setSlotSheet(sheet => ({ ...sheet, mode })) : null}
+        onSave={saveSlot} onLoad={loadSlot} onClose={() => setSlotSheet(null)}/>}
+    </div>
   </NarrationProvider>;
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SCENARIOS } from '../data/scenarios.js';
 import { CAMPAIGN, SEALS, sealsLitAt } from '../data/story.js';
 import { AWAKENINGS, career, heroStageAt } from '../data/progression.js';
@@ -29,7 +29,7 @@ export const stepLabel = step => {
   return entry ? STEP_LABEL[entry.type]?.(entry.id) || '' : '';
 };
 
-export function TitleScreen({ save, onContinue, onNew, onBack, settings, onSetting }) {
+export function TitleScreen({ save, onContinue, onNew, onLoad, onBack, settings, onSetting }) {
   const [panel, setPanel] = useState(null);
   const started = save && (save.step > 0 || save.suspended);
   return <div className="sb-title" style={{ backgroundImage: `url(${IMG}/scenes/title.webp)` }}>
@@ -46,6 +46,7 @@ export function TitleScreen({ save, onContinue, onNew, onBack, settings, onSetti
       </button>}
       <button type="button" className={`sb-btn is-wide ${started ? '' : 'is-primary'}`} onClick={() => { play('pick'); onNew(); }}><span>{started ? '重新開始' : '開始新的征途'}</span><small>序章～第三章・黃巾之亂</small></button>
       <div className="sb-row">
+        {onLoad && <button type="button" className="sb-btn" onClick={() => { play('pick'); onLoad(); }}>讀取進度</button>}
         <button type="button" className="sb-btn" onClick={() => setPanel('help')}>兵法要略</button>
         <button type="button" className="sb-btn" onClick={() => setPanel('settings')}>設定</button>
         {onBack && <button type="button" className="sb-btn is-ghost" onClick={onBack}>離開</button>}
@@ -93,7 +94,7 @@ export function NewGameScreen({ onStart, onBack, hadSave }) {
       <div className="sb-diffs">{Object.entries(DIFFICULTY).map(([id, diff]) => <button type="button" key={id} className={difficulty === id ? 'is-on' : ''} onClick={() => { play('select'); setDifficulty(id); }}>
         <b>{diff.name}</b><small>{DIFF_TEXT[id][0]}</small><span>{DIFF_TEXT[id][1]}</span>
       </button>)}</div>
-      {confirm && <p className="sb-warn">重新開始會覆蓋目前的進度，確定嗎？</p>}
+      {confirm && <p className="sb-warn">重新開始會覆蓋目前的進度（手動存檔不受影響），確定嗎？</p>}
       <div className="sb-row">
         <button type="button" className="sb-btn is-ghost" onClick={onBack}>返回</button>
         <button type="button" className="sb-btn is-primary" onClick={start}>{confirm ? '確定，重新開始' : '翻開天書'}</button>
@@ -126,4 +127,77 @@ export function EndScreen({ save, onEquip, onTitle }) {
       <button type="button" className="sb-btn is-primary" onClick={onTitle}>回到標題</button>
     </div>
   </div>;
+}
+
+// ─── Save slots ──────────────────────────────────────────────────────────────
+
+const stamp = at => {
+  const date = new Date(at);
+  const pad = value => String(value).padStart(2, '0');
+  return `${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+// Where a saved campaign stands: the step, and the turn if a battle is on.
+export function slotSummary(data) {
+  const entry = CAMPAIGN[data.step];
+  const battle = entry?.type === 'battle' && data.suspended?.id === entry.id ? data.suspended : null;
+  const hero = battle?.units?.find(unit => unit.id === 'hero');
+  return {
+    where: stepLabel(data.step),
+    turn: battle ? `第 ${battle.turn} 回合` : '',
+    who: `${data.profile?.name || DEFAULT_PROFILE.name} Lv ${hero?.lv || data.roster?.hero?.lv || 1}`,
+    difficulty: DIFFICULTY[data.difficulty]?.name || '',
+  };
+}
+
+export function SaveSlots({ mode, slots, canSave = true, onMode, onSave, onLoad, onClose }) {
+  const [pick, setPick] = useState(null);
+  const [note, setNote] = useState(null);
+  const saving = mode === 'save';
+  useEffect(() => {
+    const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+  const switchTo = next => { play('select'); setPick(null); setNote(null); onMode(next); };
+  const write = index => {
+    const ok = onSave(index);
+    play(ok ? 'pick' : 'cancel');
+    setPick(null);
+    setNote(ok ? { ok, text: `已存入存檔 ${index + 1}` } : { ok, text: '存檔失敗：瀏覽器的儲存空間不夠了。' });
+  };
+  const choose = index => {
+    setNote(null);
+    if (!saving) { play('select'); setPick(index); return; }
+    // An empty slot takes the save at once; a used one asks first.
+    if (slots[index]) { play('select'); setPick(index); } else write(index);
+  };
+  const picked = pick == null ? null : slots[pick];
+  return <div className="sb-modal" onClick={onClose}><div className="sb-sheet is-small sb-save-sheet" role="dialog" aria-label={saving ? '存檔' : '讀取進度'} onClick={event => event.stopPropagation()}>
+    <header><small>天書錦囊</small><h3>{saving ? '存檔' : '讀取進度'}</h3></header>
+    {onMode && <div className="sb-seg" role="tablist">
+      <button type="button" role="tab" aria-selected={saving} className={saving ? 'is-on' : ''} onClick={() => switchTo('save')}>存檔</button>
+      <button type="button" role="tab" aria-selected={!saving} className={saving ? '' : 'is-on'} onClick={() => switchTo('load')}>讀取</button>
+    </div>}
+    {saving && !canSave && <p className="sb-warn">友軍和敵軍行動時不能存檔，等輪到我軍再存吧。</p>}
+    <div className="sb-saves">{slots.map((slot, index) => {
+      const info = slot && slotSummary(slot.data);
+      return <button type="button" key={index} className={`sb-save ${pick === index ? 'is-on' : ''}`}
+        disabled={saving ? !canSave : !slot} onClick={() => choose(index)}>
+        <b>存檔 {index + 1}</b>
+        {info ? <span><strong>{info.where}{info.turn && `・${info.turn}`}</strong><small>{info.who}・{info.difficulty}・{stamp(slot.at)}</small></span>
+          : <span className="sb-save-empty">（空）</span>}
+      </button>;
+    })}</div>
+    {picked && <div className="sb-save-ask">
+      <p>{saving ? `要覆蓋存檔 ${pick + 1} 嗎？原本的進度會不見。` : `讀取存檔 ${pick + 1}？現在還沒存檔的進度會被取代。`}</p>
+      <div className="sb-row is-end">
+        <button type="button" className="sb-btn is-small is-ghost" onClick={() => { play('cancel'); setPick(null); }}>取消</button>
+        <button type="button" className="sb-btn is-small is-primary" onClick={() => (saving ? write(pick) : onLoad(pick))}>{saving ? '覆蓋' : '讀取'}</button>
+      </div>
+    </div>}
+    {note && <p className={note.ok ? 'sb-reward' : 'sb-warn'} role="status">{note.text}</p>}
+    <p className="sb-muted sb-save-note">每次行動後也會自動記錄，在標題畫面按「繼續征途」就能接著玩。</p>
+    <button type="button" className="sb-btn" onClick={onClose}>{note?.ok ? '完成' : '返回'}</button>
+  </div></div>;
 }

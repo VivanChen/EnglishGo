@@ -14,7 +14,7 @@ const tokens = text => text.split(/(\b[A-Za-z']+\b)/).filter(Boolean);
 
 // Before the battle the Skybook shows a scout report in English. Reading it
 // well pays off: each right answer marks something on the battle map.
-export default function Briefing({ id, save, onEquip, speak, onStart }) {
+export default function Briefing({ id, save, onEquip, speak, onStart, onSave }) {
   const scenario = SCENARIOS[id];
   const report = scenario.report;
   const [zh, setZh] = useState(false);
@@ -89,6 +89,7 @@ export default function Briefing({ id, save, onEquip, speak, onStart }) {
       <Treasury save={save} onEquip={onEquip}/>
       <div className="sb-row is-end">
         {!done && <small className="sb-muted">也可以不回答，直接出陣。</small>}
+        {onSave && <button type="button" className="sb-btn is-ghost" onClick={() => { play('pick'); onSave(); }}>存檔</button>}
         <button type="button" className="sb-btn is-primary" onClick={start}>出　陣</button>
       </div>
     </div>

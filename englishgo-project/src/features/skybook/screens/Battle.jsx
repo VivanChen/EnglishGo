@@ -45,7 +45,7 @@ const LATE = 3;
 
 const foesInRange = (state, unit) => living(state).filter(other => other.side !== unit.side && inRange(state, unit, other));
 
-export default function Battle({ initial, profile, pool, settings, onSetting, speak, onSuspend, onEnd, onQuit }) {
+export default function Battle({ initial, profile, pool, settings, onSetting, speak, onSuspend, onEnd, onQuit, onSlots }) {
   const scenario = scenarioOf(initial);
   const [state, setState] = useState(initial);
   const stateRef = useRef(initial);
@@ -756,6 +756,15 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     setTimeout(() => setBanner(null), 1100);
   };
 
+  // Save between actions in our own turn. A unit caught mid-move is saved
+  // where it started, as ending the turn would leave it.
+  const canSave = !busy && state.phase === 'player' && !state.outcome;
+  const openSlots = mode => {
+    play('pick');
+    const snapshot = canSave ? { ...(beforeMove.current || stateRef.current), fx: [] } : null;
+    onSlots(mode, snapshot, canSave);
+  };
+
   // ─── Action menu ────────────────────────────────────────────────────────
   const menu = useMemo(() => {
     if (mode !== 'menu' || !selected) return [];
@@ -976,6 +985,10 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       <h3>軍帳</h3>
       <GameSettings settings={settings} onSetting={onSetting}/>
       <div className="sb-col">
+        {onSlots && <div className="sb-row sb-save-row">
+          <button type="button" className="sb-btn" onClick={() => openSlots('save')}>存檔</button>
+          <button type="button" className="sb-btn" onClick={() => openSlots('load')}>讀檔</button>
+        </div>}
         <button type="button" className="sb-btn" onClick={() => setPanel('help')}>兵法要略</button>
         <button type="button" className="sb-btn" onClick={() => setPanel(null)}>回到戰場</button>
         <button type="button" className="sb-btn is-ghost" onClick={onQuit}>暫離戰場（進度會保留）</button>

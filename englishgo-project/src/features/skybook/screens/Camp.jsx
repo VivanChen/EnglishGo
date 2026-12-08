@@ -18,7 +18,7 @@ const ROUNDS = 3;
 
 // A night in camp between battles: look over the troops, and let Zhang Fei
 // quiz the strategist on words for a few spare herbs.
-export default function Camp({ save, profile, pool, speak, onEquip, onEarnTreasure, onDone }) {
+export default function Camp({ save, profile, pool, speak, onEquip, onEarnTreasure, onDone, onSave }) {
   const [stage, setStage] = useState('camp');
   const [round, setRound] = useState(0);
   const [score, setScore] = useState(0);
@@ -83,6 +83,7 @@ export default function Camp({ save, profile, pool, speak, onEquip, onEarnTreasu
           <div className="sb-row">
             <button type="button" className="sb-btn is-primary" onClick={() => { play('pick'); setStage('quiz'); }}>好，來吧！（{ROUNDS} 題）</button>
             <button type="button" className="sb-btn is-ghost" onClick={leave}>今晚先休息</button>
+            {onSave && <button type="button" className="sb-btn is-ghost" onClick={() => { play('pick'); onSave(); }}>存檔</button>}
           </div>
           {missed.length > 0 && <small className="sb-muted">會優先複習你在戰場上唸錯的字：{missed.slice(0, 4).map(word => word.w).join('、')}</small>}
         </div>

@@ -1255,3 +1255,23 @@ html[data-eg-calm=true] .sb-decor.d-altar { animation: none; }
 .sb-troops header.is-ally h3 { color: #b9f0c9; }
 .sb-troops header.is-ally span { color: #8fd3a6; }
 .sb-troop-list.is-ally button { border-color: rgba(110, 220, 150, .5); }
+
+/* ── Save slots ── */
+.sb-save-sheet .sb-seg { justify-self: start; }
+.sb-saves { display: grid; gap: 8px; }
+.sb-save {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; width: 100%; min-height: 56px;
+  padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--sb-line); background: rgba(0, 0, 0, .04);
+  color: var(--sb-ink); text-align: left;
+}
+.sb-save:hover:not(:disabled) { background: rgba(200, 64, 47, .07); }
+.sb-save:disabled { opacity: .5; }
+.sb-save.is-on { border-color: var(--sb-red); background: rgba(200, 64, 47, .12); box-shadow: 0 0 0 1px var(--sb-red) inset; }
+.sb-save > b { font: 900 15px var(--sb-kai); color: var(--sb-red-2); white-space: nowrap; }
+.sb-save strong { display: block; font-weight: 800; line-height: 1.35; }
+.sb-save small { display: block; font-size: 12px; color: #7a6a4c; }
+.sb-save-empty { color: #9a8a6c; font-weight: 700; }
+.sb-save-ask { padding: 10px 12px; border-radius: 10px; border: 1.5px dashed var(--sb-red); background: rgba(200, 64, 47, .06); }
+.sb-save-ask p { margin: 0 0 8px; font-weight: 700; }
+.sb-sheet .sb-save-note { font-size: 12px; line-height: 1.5; }
+.sb-save-row > .sb-btn { flex: 1; }

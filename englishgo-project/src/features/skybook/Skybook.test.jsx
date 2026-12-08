@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import Skybook, { battleFor } from './Skybook.jsx';
-import { GUANGZONG, ZHUO } from './data/scenarios.js';
+import { DAXING, GUANGZONG, ZHUO } from './data/scenarios.js';
 import { createBattle, findUnit } from './engine/battle.js';
 
-afterEach(() => { cleanup(); localStorage.removeItem('eg_skybook_save'); });
+afterEach(() => { cleanup(); localStorage.removeItem('eg_skybook_save'); localStorage.removeItem('eg_skybook_slots'); });
 
 it('sends the full Chinese line to the configured speech provider and replays it without advancing the story', async () => {
   localStorage.setItem('eg_skybook_save', JSON.stringify({ step: 2, settings: { music: false, narration: true, sfx: false } }));
@@ -49,4 +49,61 @@ it('marks every battle’s treasure on easy, and hands an older save’s guests 
   const resumed = battleFor({ suspended }, 'guangzong');
   expect(findUnit(resumed, 'dongzhuo')).toMatchObject({ ally: true, ai: { type: 'charge' } });
   expect(findUnit(resumed, 'liubei').ally).toBeUndefined();
+});
+
+const QUIET = { music: false, narration: false, sfx: false, voice: false, cinema: false };
+const slotsSaved = () => JSON.parse(localStorage.getItem('eg_skybook_slots'));
+
+it('saves a story scene to a slot, asking before it overwrites one', async () => {
+  localStorage.setItem('eg_skybook_save', JSON.stringify({ step: 2, difficulty: 'hard', settings: QUIET }));
+  render(<Skybook/>);
+  fireEvent.click(screen.getByRole('button', { name: /繼續征途/ }));
+  fireEvent.click(await screen.findByRole('button', { name: '存檔' }));
+  fireEvent.click(screen.getByRole('button', { name: /存檔 2/ }));
+  expect(screen.getByRole('status').textContent).toContain('已存入存檔 2');
+  const [first, second] = slotsSaved();
+  expect(first).toBeNull();
+  expect(second.data).toMatchObject({ step: 2, difficulty: 'hard' });
+  expect(second.data.settings).toBeUndefined();
+  expect(screen.getByRole('button', { name: /存檔 2/ }).textContent).toContain('序章・桃園之誓');
+
+  // A used slot asks first.
+  fireEvent.click(screen.getByRole('button', { name: /存檔 2/ }));
+  expect(screen.getByText(/要覆蓋存檔 2 嗎/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '覆蓋' }));
+  expect(slotsSaved()[1].at).toBeGreaterThanOrEqual(second.at);
+});
+
+it('saves the battle in progress from the war tent and loads it back from the title', async () => {
+  const suspended = createBattle(DAXING, { difficulty: 'easy', seed: 3 });
+  Object.assign(suspended, { turn: 4, undo: Infinity });
+  Object.assign(findUnit(suspended, 'guanyu'), { x: 5, y: 5, hp: 11 });
+  localStorage.setItem('eg_skybook_save', JSON.stringify({ step: 6, difficulty: 'easy', suspended, settings: QUIET }));
+  const { unmount } = render(<Skybook/>);
+  fireEvent.click(screen.getByRole('button', { name: /繼續征途/ }));
+  await waitFor(() => expect(screen.getByRole('button', { name: '結束回合' }).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: '選單' }));
+  fireEvent.click(screen.getByRole('button', { name: '存檔' }));
+  fireEvent.click(screen.getByRole('button', { name: /存檔 1/ }));
+  const slot = slotsSaved()[0];
+  expect(slot.data.step).toBe(6);
+  expect(slot.data.suspended).toMatchObject({ id: 'daxing', turn: 4 });
+  expect(findUnit(slot.data.suspended, 'guanyu')).toMatchObject({ x: 5, y: 5, hp: 11 });
+  unmount();
+
+  // Play on somewhere else, then read the slot back from the title.
+  localStorage.setItem('eg_skybook_save', JSON.stringify({ step: 0, settings: QUIET }));
+  render(<Skybook/>);
+  fireEvent.click(screen.getByRole('button', { name: '讀取進度' }));
+  expect(screen.queryByRole('tab')).toBeNull();
+  const row = screen.getByRole('button', { name: /存檔 1/ });
+  expect(row.textContent).toContain('第 4 回合');
+  expect(screen.getByRole('button', { name: /存檔 2/ }).disabled).toBe(true);
+  fireEvent.click(row);
+  fireEvent.click(screen.getByRole('button', { name: '讀取' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: '結束回合' }).disabled).toBe(false));
+  expect(document.querySelector('.sb-turn, .sb-hud')?.textContent).toContain('第 4');
+  const resumed = JSON.parse(localStorage.getItem('eg_skybook_save'));
+  expect(resumed).toMatchObject({ step: 6, difficulty: 'easy' });
+  expect(resumed.settings).toMatchObject(QUIET);
 });

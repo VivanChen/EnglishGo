@@ -31,7 +31,7 @@ export function SealsPage({ lit = [], fresh = [] }) {
 const readTime = length => Math.min(7000, 1500 + length * 110);
 const voiceWait = length => Math.min(15000, 4000 + length * 200);
 
-export default function Story({ id, profile, flags = {}, speak, autoRead, onNarration, autoPlay = false, onAutoPlay, onDone }) {
+export default function Story({ id, profile, flags = {}, speak, autoRead, onNarration, autoPlay = false, onAutoPlay, onDone, onSave, paused = false }) {
   const steps = useMemo(() => (STORY[id] || []).filter(step => keep(step, flags)), [id, flags]);
   const [index, setIndex] = useState(0);
   const [bg, setBg] = useState(null);
@@ -97,7 +97,7 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
     play('select');
     setIndex(i => i + 1);
   };
-  useAdvanceKey(next, !backlog);
+  useAdvanceKey(next, !backlog && !paused);
   const advance = useRef(next);
   advance.current = next;
 
@@ -105,13 +105,13 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
   // spoken when the narration is on.
   const voiced = Boolean(autoRead && !quiet && narration && !english);
   useEffect(() => {
-    if (!autoPlay || backlog || !step || step.bg || step.fx || (isLine && !typer.done)) return undefined;
+    if (!autoPlay || paused || backlog || !step || step.bg || step.fx || (isLine && !typer.done)) return undefined;
     if (voiced && voicing) return undefined;
     const length = narration?.length || 0;
     const delay = voiced ? (heardOwn ? 700 : voiceWait(length)) : isLine ? readTime(length) : 3500;
     const timer = setTimeout(() => advance.current(), delay);
     return () => clearTimeout(timer);
-  }, [autoPlay, backlog, step, isLine, typer.done, voiced, voicing, heardOwn, narration]);
+  }, [autoPlay, paused, backlog, step, isLine, typer.done, voiced, voicing, heardOwn, narration]);
 
   // What has been said so far in this scene, to read again.
   const said = useMemo(() => steps.slice(0, index + 1).flatMap(line => {
@@ -164,6 +164,7 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
         event.stopPropagation(); play('select'); onAutoPlay(!autoPlay);
       }}>自動播放{autoPlay ? '開' : '關'}</button>}
       {said.length > 0 && <button type="button" className="sb-read-line" onClick={event => { event.stopPropagation(); play('page'); setBacklog(true); }}>回顧</button>}
+      {onSave && <button type="button" className="sb-read-line" onClick={event => { event.stopPropagation(); play('pick'); onSave(); }}>存檔</button>}
     </div>
     {backlog && <div className="sb-backlog" role="dialog" aria-label="劇情回顧" onClick={event => { event.stopPropagation(); setBacklog(false); }}>
       <div className="sb-backlog-sheet" onClick={event => event.stopPropagation()}>
