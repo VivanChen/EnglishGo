@@ -4,7 +4,9 @@ import { CAMPAIGN, SEALS, sealsLitAt, sealsLitBy } from '../data/story.js';
 import { CLASSES, TERRAIN } from '../data/classes.js';
 import { UNITS } from '../data/units.js';
 import { career, heroStageAt, personalAbilities } from '../data/progression.js';
-import { WEAPONS, weaponsAt, weaponsForBattle } from '../data/weapons.js';
+import { weaponsAt, weaponsForBattle } from '../data/weapons.js';
+import { GEAR, gearBonus } from '../data/gear.js';
+import { armoryAfter, canWield, equipGear, gearChoices, issuedKit, kitFor, kitOf, trainGear } from './gear.js';
 import { assignTreasure, ownedTreasures } from './treasures.js';
 import {
   aiStep, allActed, allyStep, attackUnit, battleRank, canAct, canEvacuate, cancelMove, castSpell, createBattle, drillGains, endPlayerPhase, enemyStep, evacuateUnit,
@@ -198,7 +200,7 @@ describe('battle', () => {
     const equipped = createBattle(tiny(), { roster: { hero: { equip: 'notes' }, liubei: { equip: 'marchMap' } } });
     const hero = findUnit(equipped, 'hero'), leader = findUnit(equipped, 'liubei');
     expect(effective(equipped, leader).mov).toBe(5);
-    expect(effective(equipped, hero).int).toBe(hero.stats.int + 4);
+    expect(effective(equipped, hero).int).toBe(hero.stats.int + 4 + gearBonus(hero.weapon).int);
     leader.equip = 'peachKnot';
     leader.hp -= 12;
     const start = { ...equipped, phase: 'enemy', queue: [] };
@@ -215,7 +217,7 @@ describe('battle', () => {
     const bearer = findUnit(after, 'guanyu');
     expect(after.treasures).toEqual(['marchMap', 'mirror']);
     expect(bearer.equip).toBe('mirror');
-    expect(effective(after, bearer).def).toBe(bearer.stats.def + 4);
+    expect(effective(after, bearer).def).toBe(bearer.stats.def + 4 + gearBonus(bearer.armor).def);
     expect(start.treasures).toEqual(['marchMap']);
   });
   it('opens the prologue with lines, a tip and seven player units', () => {
@@ -428,15 +430,17 @@ describe('battle', () => {
 
   it('forges the brothers’ weapons in the march scene, before Daxing', () => {
     expect([1, 4, 5].map(step => weaponsAt(step).length)).toEqual([0, 0, 3]);
-    expect(createBattle(ZHUO).units.filter(unit => unit.weapon)).toEqual([]);
+    // At Zhuo the brothers still carry standard issue.
+    const zhuo = createBattle(ZHUO);
+    expect(['liubei', 'guanyu', 'zhangfei', 'hero'].map(id => findUnit(zhuo, id).weapon.item)).toEqual(['ironSword', 'longSpear', 'saber', 'featherFan']);
     const daxing = createBattle(DAXING);
-    expect(['liubei', 'guanyu', 'zhangfei', 'hero'].map(id => findUnit(daxing, id).weapon))
-      .toEqual(['twinSwords', 'qinglong', 'serpent', null]);
+    expect(['liubei', 'guanyu', 'zhangfei', 'hero'].map(id => findUnit(daxing, id).weapon.item))
+      .toEqual(['twinSwords', 'qinglong', 'serpent', 'featherFan']);
     const guanyu = findUnit(daxing, 'guanyu');
-    expect(effective(daxing, guanyu).atk).toBe(guanyu.stats.atk + WEAPONS.qinglong.atk);
+    expect(effective(daxing, guanyu).atk).toBe(guanyu.stats.atk + GEAR.qinglong.atk + guanyu.weapon.lv - 1);
     expect(previewAttack(daxing, guanyu, findUnit(daxing, 'yt_soldier')).crit).toBeCloseTo(0.2);
-    // A weapon is the hero's own: it never lands in the roster or the treasure chest.
-    expect(rosterAfter(daxing).guanyu).toEqual({ lv: guanyu.lv, exp: guanyu.exp, equip: null });
+    // A forged weapon takes its owner's weapon slot and goes back into the roster with him.
+    expect(rosterAfter(daxing).guanyu).toEqual({ lv: guanyu.lv, exp: guanyu.exp, equip: null, weapon: 'qinglong', armor: 'guanyu:armor' });
   });
 
   it('lets Zhang Fei’s spear strike and answer from two tiles away', () => {
@@ -523,8 +527,8 @@ describe('qingzhou', () => {
     Object.assign(findUnit(state, 'liubei'), { x: 6, y: 11 });
     state = waitUnit(state, findUnit(state, 'liubei').uid);
     expect(state.fired).toContain('gong');
-    expect(findUnit(state, 'guanyu')).toMatchObject({ side: 'player', lv: 9, exp: 40, equip: 'mirror', weapon: 'qinglong', acted: false });
-    expect(findUnit(state, 'zhangfei')).toMatchObject({ lv: 8, weapon: 'serpent' });
+    expect(findUnit(state, 'guanyu')).toMatchObject({ side: 'player', lv: 9, exp: 40, equip: 'mirror', weapon: { item: 'qinglong' }, acted: false });
+    expect(findUnit(state, 'zhangfei')).toMatchObject({ lv: 8, weapon: { item: 'serpent' } });
     const panicked = state.units.filter(unit => unit.buffs.some(buff => buff.type === 'panic'));
     expect(panicked.map(unit => unit.uid).sort()).toEqual(chasers.map(unit => unit.uid).sort());
     expect(state.stats.lured).toBe(2);
@@ -980,9 +984,10 @@ describe('allies and difficulty', () => {
 describe('balance', () => {
   // Wins the greedy bot must reach on seeds 100–135. Quyang on normal wins
   // 14 of 36 seeds with allies acting on their own, as it did before; these
-  // six seeds happen to hold two of them.
+  // six seeds happen to hold two of them. Zhuo on easy wins 16 of 18 seeds
+  // with both sides armed; two of the losses fall on these six.
   const FLOOR = {
-    zhuo: { easy: 5, normal: 4, hard: 0 }, daxing: { easy: 5, normal: 2, hard: 0 }, qingzhou: { easy: 4, normal: 2, hard: 0 },
+    zhuo: { easy: 4, normal: 4, hard: 0 }, daxing: { easy: 5, normal: 2, hard: 0 }, qingzhou: { easy: 4, normal: 2, hard: 0 },
     yingchuan: { easy: 5, normal: 3, hard: 0 }, guangzong: { easy: 5, normal: 4, hard: 0 }, quyang: { easy: 5, normal: 2, hard: 0 },
     openside: { easy: 5, normal: 3, hard: 0 }, wancheng: { easy: 5, normal: 4, hard: 0 },
   };
@@ -1000,4 +1005,75 @@ describe('balance', () => {
       }, 20000); // six whole battles; slower when other test files share the CPU
     }
   }
+});
+
+describe('weapons and armour', () => {
+  it('arms every fighter by class, rebels a level worse than guests, and leaves villagers bare', () => {
+    const state = createBattle(GUANGZONG, { seed: 2 });
+    const dongzhuo = findUnit(state, 'dongzhuo'), zhangjiao = findUnit(state, 'zhangjiao');
+    expect(dongzhuo.armor.item).toBe('xiliang');
+    expect(zhangjiao.weapon).toMatchObject({ item: 'nineStaff' });
+    expect(issuedKit('yt_soldier', 9, true).weapon.lv).toBe(issuedKit('yt_soldier', 9).weapon.lv - 1);
+    expect(findUnit(createBattle(ZHUO), 'elder').weapon).toBeNull();
+    expect(canWield('militia', 'bigSaber')).toBe(true);
+    expect(canWield('militia_archer', 'bigSaber')).toBe(false);
+    expect(canWield('zhangfei', 'qinglong')).toBe(false);
+    expect(canWield('hero', 'nineStaff')).toBe(true);
+  });
+
+  it('trains a weapon with each blow and armour with each blow taken', () => {
+    const scenario = tiny({ id: 'drill', map: ['.....'], deploy: [{ id: 'zhangfei', x: 1, y: 0 }, { id: 'liubei', x: 4, y: 0 }, { id: 'hero', x: 3, y: 0 }],
+      enemies: [{ id: 'yt_soldier', x: 2, y: 0, lv: 1, ai: { type: 'hold', radius: 0 } }] });
+    const state = createBattle(scenario, { armory: { 'zhangfei:weapon': { item: 'saber', lv: 1, exp: 7 } }, roster: { zhangfei: { weapon: 'zhangfei:weapon' } } });
+    const zhangfei = findUnit(state, 'zhangfei'), foe = findUnit(state, 'yt_soldier');
+    foe.hp = foe.stats.maxHp = 500;
+    const next = attackUnit(state, zhangfei.uid, foe.uid);
+    expect(findUnit(next, 'zhangfei').weapon).toMatchObject({ item: 'saber', lv: 2, exp: 0 });
+    expect(next.fx).toContainEqual(expect.objectContaining({ type: 'gearup', slot: 'weapon', item: 'saber', lv: 2 }));
+    // The counter trained his armour; the rebel's gear learns nothing.
+    expect(findUnit(next, 'zhangfei').armor.exp).toBe(1);
+    expect(findUnit(next, 'yt_soldier').armor).toEqual(foe.armor);
+    const top = { item: 'saber', lv: 4, exp: 19 };
+    expect(trainGear({ weapon: top }, 'weapon', 5)).toEqual([5]);
+    expect(top).toEqual({ item: 'saber', lv: 5, exp: 0 });
+  });
+
+  it('seizes a beaten officer’s prize gear and adds it, with the battle’s gifts, to the armory', () => {
+    const state = createBattle(DAXING, { seed: 4 });
+    const cheng = findUnit(state, 'cheng'), guanyu = findUnit(state, 'guanyu');
+    expect(cheng.armor.item).toBe('ironMail');
+    Object.assign(guanyu, { x: cheng.x - 1, y: cheng.y });
+    cheng.hp = 1;
+    const next = attackUnit(state, guanyu.uid, cheng.uid);
+    expect(next.loot).toEqual([{ uid: 'daxing:ironMail', item: 'ironMail', lv: 1, exp: 0 }]);
+    expect(next.fx).toContainEqual(expect.objectContaining({ type: 'loot', item: 'ironMail' }));
+    const armory = armoryAfter(next, {});
+    expect(armory['daxing:ironMail']).toEqual({ item: 'ironMail', lv: 1, exp: 0 });
+    expect(armory.qinglong).toMatchObject({ item: 'qinglong' });
+    expect(Object.keys(armoryAfter({ ...next, id: 'qingzhou' }, {}))).toContain('qingzhou:hornBow');
+  });
+
+  it('hands shared gear between troops of the right kind; standard issue and own weapons stay put', () => {
+    const save = {
+      step: 5, roster: { zhangfei: { lv: 6 }, militia: { lv: 3 }, liubei: { lv: 5 }, guanyu: { lv: 6 } },
+      armory: { 'zhuo:bigSaber': { item: 'bigSaber', lv: 2, exp: 3 } },
+    };
+    expect(kitOf(save, 'zhangfei').weapon.item).toBe('serpent');
+    expect(gearChoices(save, 'militia', 'weapon').map(gear => gear.item)).toEqual(['saber', 'bigSaber']);
+    expect(gearChoices(save, 'zhangfei', 'weapon').map(gear => gear.item)).toEqual(['saber', 'bigSaber', 'serpent']);
+    expect(gearChoices(save, 'liubei', 'weapon').map(gear => gear.item)).toEqual(['ironSword', 'twinSwords']);
+    const militia = equipGear(save, 'militia', 'weapon', 'zhuo:bigSaber');
+    expect(kitOf(militia, 'militia').weapon).toMatchObject({ item: 'bigSaber', lv: 2, exp: 3 });
+    // Zhang Fei takes it over: the militia falls back on his own saber, at the level it had.
+    const taken = equipGear(militia, 'zhangfei', 'weapon', 'zhuo:bigSaber');
+    expect(kitOf(taken, 'zhangfei').weapon.item).toBe('bigSaber');
+    expect(kitOf(taken, 'militia').weapon).toMatchObject({ uid: 'militia:weapon', item: 'saber' });
+    expect(taken.armory.serpent).toMatchObject({ item: 'serpent' });
+    expect(equipGear(taken, 'liubei', 'weapon', 'zhuo:bigSaber')).toBe(taken);
+    expect(equipGear(taken, 'militia', 'weapon', 'serpent')).toBe(taken);
+    // In battle he carries what the roster gave him.
+    const battle = createBattle(DAXING, { roster: taken.roster, armory: taken.armory });
+    expect(findUnit(battle, 'zhangfei').weapon).toMatchObject({ uid: 'zhuo:bigSaber', item: 'bigSaber', lv: 2 });
+    expect(kitFor('guanyu', { forged: ['qinglong'], lv: 9 }).weapon).toMatchObject({ uid: 'qinglong', lv: 4 });
+  });
 });

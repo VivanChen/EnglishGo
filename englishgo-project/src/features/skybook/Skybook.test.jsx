@@ -107,3 +107,31 @@ it('saves the battle in progress from the war tent and loads it back from the ti
   expect(resumed).toMatchObject({ step: 6, difficulty: 'easy' });
   expect(resumed.settings).toMatchObject(QUIET);
 });
+
+it('arms the units of a battle saved before weapons and armour', () => {
+  const suspended = createBattle(DAXING, { seed: 5 });
+  for (const unit of suspended.units) { unit.weapon = ['liubei', 'guanyu', 'zhangfei'].includes(unit.id) ? { liubei: 'twinSwords', guanyu: 'qinglong', zhangfei: 'serpent' }[unit.id] : null; delete unit.armor; }
+  const resumed = battleFor({ step: 6, suspended, roster: {}, armory: {} }, 'daxing');
+  expect(findUnit(resumed, 'guanyu')).toMatchObject({ weapon: { item: 'qinglong' }, armor: { item: 'leather' } });
+  expect(findUnit(resumed, 'militia').weapon.item).toBe('saber');
+  expect(findUnit(resumed, 'cheng').armor.item).toBe('ironMail');
+});
+
+it('puts the forged weapons in the brothers’ hands and lets the briefing hand out seized gear', async () => {
+  localStorage.setItem('eg_skybook_save', JSON.stringify({
+    step: 4, settings: QUIET, roster: { zhangfei: { lv: 6, weapon: 'zhuo:bigSaber' }, militia: { lv: 3 }, liubei: { lv: 4 }, guanyu: { lv: 6 }, hero: { lv: 3 } },
+    armory: { 'zhuo:bigSaber': { item: 'bigSaber', lv: 1, exp: 0 } },
+  }));
+  render(<Skybook/>);
+  fireEvent.click(screen.getByRole('button', { name: /繼續征途/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /跳過劇情/ }));
+  const fei = await screen.findByRole('combobox', { name: '張飛的武器' });
+  const saved = () => JSON.parse(localStorage.getItem('eg_skybook_save'));
+  expect(saved().step).toBe(5);
+  expect(saved().roster.zhangfei.weapon).toBeNull();
+  expect(fei.value).toBe('serpent');
+  const militia = screen.getByRole('combobox', { name: '鄉勇的武器' });
+  fireEvent.change(militia, { target: { value: 'zhuo:bigSaber' } });
+  expect(saved().roster.militia.weapon).toBe('zhuo:bigSaber');
+  expect(screen.getByRole('combobox', { name: '鄉勇的武器' }).value).toBe('zhuo:bigSaber');
+});

@@ -1,0 +1,131 @@
+// Weapons and armour for 天書三國 (Skybook Tactics).
+//
+// Besides a treasure (EQUIPS in data/spells.js), every fighting unit carries
+// one weapon and one suit of armour. A class wields certain kinds of each
+// (CLASS_GEAR). Gear grows with use: a weapon with every blow it strikes and
+// every spell cast with it, armour with every blow its wearer takes. Each
+// level adds 1 to the item's main stat (`stat`), up to MAX_GEAR_LEVEL.
+//
+//   basic  – standard issue: every soldier has his own, and it stays his
+//   owner  – a hero's own gear: nobody else can use it
+//   scene  – the story scene that forges it (the sworn brothers' weapons)
+//   from   – the rebel officer who carries it: knock him out to seize it
+//   follow – a second blow at that share of the damage when attacking
+//   crit   – added to the critical rate
+//   reach  – the attack range grows to this many tiles
+//   healBoost – 回春 heals this much more
+//   charmWard – sorcery does this much less harm
+export const GEAR_KINDS = {
+  sword: { name: '劍', slot: 'weapon' },
+  blade: { name: '刀', slot: 'weapon' },
+  spear: { name: '槍', slot: 'weapon' },
+  bow: { name: '弓', slot: 'weapon' },
+  fan: { name: '扇', slot: 'weapon' },
+  staff: { name: '杖', slot: 'weapon' },
+  mail: { name: '鎧', slot: 'armor' },
+  robe: { name: '衣', slot: 'armor' },
+};
+
+export const SLOT_NAME = { weapon: '武器', armor: '防具' };
+export const STAT_NAME = { atk: '攻擊', def: '防禦', int: '策略力' };
+
+// What each class can wield. Villagers and refugees carry no gear.
+export const CLASS_GEAR = {
+  lord: { weapon: ['sword'], armor: ['mail'] },
+  infantry: { weapon: ['blade'], armor: ['mail'] },
+  cavalry: { weapon: ['spear'], armor: ['mail'] },
+  archer: { weapon: ['bow'], armor: ['robe'] },
+  sage: { weapon: ['fan', 'staff'], armor: ['robe'] },
+  taoist: { weapon: ['staff'], armor: ['robe'] },
+  brute: { weapon: ['blade'], armor: ['mail'] },
+};
+
+export const GEAR = {
+  // ── Standard issue ──
+  ironSword: { name: '鐵劍', en: 'Iron Sword', kind: 'sword', atk: 2, basic: true, text: '一把普通的鐵劍。' },
+  saber: { name: '環首刀', en: 'Ring Saber', kind: 'blade', atk: 2, basic: true, text: '刀柄末端有個鐵環，是步兵最常用的刀。' },
+  longSpear: { name: '長槍', en: 'Long Spear', kind: 'spear', atk: 2, basic: true, text: '騎兵衝鋒用的長槍。' },
+  huntBow: { name: '獵弓', en: 'Hunting Bow', kind: 'bow', atk: 2, basic: true, text: '獵戶打獵用的木弓。' },
+  featherFan: { name: '羽扇', en: 'Feather Fan', kind: 'fan', stat: 'int', int: 2, basic: true, text: '搖著它，好像頭腦也清楚了些。' },
+  woodStaff: { name: '木杖', en: 'Wooden Staff', kind: 'staff', stat: 'int', int: 2, basic: true, text: '道士畫符作法用的木杖。' },
+  leather: { name: '皮甲', en: 'Leather Armour', kind: 'mail', def: 2, basic: true, text: '用牛皮縫成的護甲。' },
+  clothRobe: { name: '布衣', en: 'Cloth Robe', kind: 'robe', def: 2, basic: true, text: '厚布縫成的戰袍，輕便好走路。' },
+
+  // ── The sworn brothers' own weapons, forged before Daxing ──
+  twinSwords: {
+    name: '雙股劍', en: 'Twin Swords', kind: 'sword', owner: 'liubei', scene: 'march', move: '雙股連斬', atk: 2, follow: 0.5,
+    text: '一對雌雄劍。主動攻擊時連斬兩劍，第二劍五成力道。',
+  },
+  qinglong: {
+    name: '青龍偃月刀', en: 'Green Dragon Blade', kind: 'blade', owner: 'guanyu', scene: 'march', move: '青龍偃月斬', atk: 4, crit: 0.1,
+    text: '重八十二斤的大刀。暴擊率 +10%。',
+  },
+  serpent: {
+    name: '丈八蛇矛', en: 'Serpent Spear', kind: 'spear', owner: 'zhangfei', scene: 'march', move: '丈八蛇矛刺', atk: 2, reach: 2,
+    text: '矛頭彎彎曲曲像條蛇。攻擊距離 1–2 格，隔一格也能反擊。',
+  },
+
+  // ── Guests' own gear ──
+  yitian: { name: '倚天劍', en: 'Heaven Sword', kind: 'sword', owner: 'caocao', move: '倚天一閃', atk: 5, crit: 0.05, text: '曹操的寶劍，削鐵如泥。暴擊率 +5%。' },
+  guding: { name: '古錠刀', en: 'Guding Blade', kind: 'blade', owner: 'sunjian', move: '古錠刀斬', atk: 5, text: '孫堅家傳的寶刀，用古法鍛造。' },
+  redScarf: { name: '赤幘', en: 'Red Headscarf', kind: 'robe', owner: 'sunjian', def: 3, text: '孫堅頭上的紅頭巾，戰場上一眼就認得出來。' },
+  xiliang: { name: '西涼鐵甲', en: 'Xiliang Armour', kind: 'mail', owner: 'dongzhuo', def: 4, text: '董卓從西涼帶來的厚重鐵甲。' },
+
+  // ── Seized from rebel officers, or given after a victory ──
+  bigSaber: { name: '大環刀', en: 'Great Saber', kind: 'blade', atk: 3, from: 'leihu', text: '黃巾頭目雷虎的大刀，又厚又重。' },
+  steelSpear: { name: '點鋼槍', en: 'Steel-tipped Spear', kind: 'spear', atk: 4, from: 'dengmao', text: '槍頭用精鋼打造，黃巾副將鄧茂的兵器。' },
+  ironMail: { name: '鐵鎧', en: 'Iron Mail', kind: 'mail', def: 4, from: 'cheng', text: '黃巾大將程遠志穿的鐵片鎧甲。' },
+  hornBow: { name: '角弓', en: 'Horn Bow', kind: 'bow', atk: 4, gift: 'qingzhou', text: '用牛角和竹片做成，射得又遠又準。青州太守龔景的謝禮。' },
+  rhinoMail: { name: '犀甲', en: 'Rhino Armour', kind: 'mail', def: 5, from: 'guanhai', text: '黃巾渠帥管亥的犀牛皮甲，刀砍不進。' },
+  turbanRobe: { name: '黃巾道袍', en: 'Yellow Robe', kind: 'robe', def: 3, int: 2, from: 'zhangliang', text: '人公將軍張梁的道袍，繡著符文。策略力 +2。' },
+  nineStaff: {
+    name: '九節杖', en: 'Nine-knot Staff', kind: 'staff', stat: 'int', int: 5, healBoost: 0.3, from: 'zhangjiao',
+    text: '天公將軍張角替人治病時拿的竹杖。回春的效果 +30%。',
+  },
+  ironBow: { name: '鐵胎弓', en: 'Iron Bow', kind: 'bow', atk: 5, gift: 'guangzong', text: '弓身包著鐵片，要很大的力氣才拉得開。皇甫嵩犒賞的軍械。' },
+  taipingRobe: {
+    name: '太平道袍', en: 'Taiping Robe', kind: 'robe', def: 4, int: 2, charmWard: 0.3, from: 'zhangbao',
+    text: '地公將軍張寶作法時穿的道袍。策略力 +2，受到符咒妖術的傷害 −30%。',
+  },
+  ironLance: { name: '渾鐵槍', en: 'Iron Lance', kind: 'spear', atk: 6, from: 'gaosheng', text: '整根用鐵打成的長槍，黃巾部將高昇的兵器。' },
+  rhinoCoat: { name: '犀皮衣', en: 'Rhino Coat', kind: 'robe', def: 4, gift: 'openside', text: '犀牛皮縫成的輕甲，弓手和軍師也穿得動。朱儁送來的軍械。' },
+  brightMail: { name: '明光鎧', en: 'Bright Mail', kind: 'mail', def: 6, from: 'hanzhong', text: '胸前有兩面磨亮的護心鏡，黃巾渠帥韓忠的鎧甲。' },
+  horseSaber: { name: '斬馬刀', en: 'Horse-cutter', kind: 'blade', atk: 6, from: 'sunzhong', text: '長柄大刀，一刀能砍斷馬腿。黃巾渠帥孫仲的兵器。' },
+};
+
+export const slotOf = item => GEAR_KINDS[GEAR[item]?.kind]?.slot || null;
+export const mainStat = item => GEAR[item]?.stat || (slotOf(item) === 'armor' ? 'def' : 'atk');
+
+// Exp each level needs: index 0 takes Lv 1 to Lv 2.
+export const GEAR_EXP = [8, 12, 16, 20];
+export const MAX_GEAR_LEVEL = GEAR_EXP.length + 1;
+export const gearNeed = lv => GEAR_EXP[lv - 1] ?? Infinity;
+
+// The level gear is issued at, from its bearer's level. Enemies and guests
+// carry gear this good; our own grows from there with use.
+export const gearLevelFor = lv => Math.max(1, Math.min(MAX_GEAR_LEVEL, 1 + Math.floor((lv || 1) / 3)));
+
+// What a piece of gear adds at its level.
+export function gearBonus(gear) {
+  const item = gear && GEAR[gear.item];
+  if (!item) return { atk: 0, def: 0, int: 0 };
+  const bonus = { atk: item.atk || 0, def: item.def || 0, int: item.int || 0 };
+  bonus[mainStat(gear.item)] += Math.max(0, (gear.lv || 1) - 1);
+  return bonus;
+}
+
+// "攻擊 +5・暴擊率 +10%" for cards and lists.
+export function gearStats(gear) {
+  const item = GEAR[gear?.item];
+  if (!item) return '';
+  const bonus = gearBonus(gear);
+  const parts = ['atk', 'def', 'int'].filter(stat => bonus[stat]).map(stat => `${STAT_NAME[stat]} +${bonus[stat]}`);
+  if (item.crit) parts.push(`暴擊率 +${Math.round(item.crit * 100)}%`);
+  if (item.follow) parts.push('連斬');
+  if (item.reach) parts.push(`射程 1–${item.reach}`);
+  if (item.healBoost) parts.push(`回春 +${Math.round(item.healBoost * 100)}%`);
+  if (item.charmWard) parts.push(`妖術傷害 −${Math.round(item.charmWard * 100)}%`);
+  return parts.join('・');
+}
+
+export const gearLabel = gear => (GEAR[gear?.item] ? `${GEAR[gear.item].name} Lv${gear.lv || 1}` : '');

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { makeSeed } from '../../doodle-brawl/engine/rng.js';
 import { ADVANTAGE, CLASSES, TRAITS } from '../data/classes.js';
 import { career, hasOwnLine } from '../data/progression.js';
-import { WEAPONS } from '../data/weapons.js';
+import { GEAR, MAX_GEAR_LEVEL, SLOT_NAME, gearLabel, gearNeed, gearStats } from '../data/gear.js';
 import { EQUIPS, ITEMS, SPELLS, SPELL_POWER, learnedSpells } from '../data/spells.js';
 import { enemyMoveRange, isAwake, threatMap } from '../engine/ai.js';
 import {
@@ -95,7 +95,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const beforeMove = useRef(null);
   const started = useRef(false);
   const cameraReady = useRef(false);
-  const log = useRef({ levelups: [], words: [] });
+  const log = useRef({ levelups: [], words: [], gearups: [] });
   const holder = useRef({ rng: makeSeed() });
   const recent = useRef([]);
   const speed = settings.speed || 1;
@@ -474,6 +474,20 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           await wait(fx.dmg ? 220 : 380);
           setMotion({});
           break;
+        case 'gearup':
+          if (!unit) break;
+          log.current.gearups.push({ id: unit.id, item: fx.item, lv: fx.lv });
+          play('levelup');
+          float(unit, `${GEAR[fx.item]?.name} Lv${fx.lv}`, 'exp');
+          await wait(500);
+          break;
+        case 'loot': {
+          const item = GEAR[fx.item];
+          play('treasure');
+          if (unit) burst(unit.x, unit.y, 'treasure');
+          await showTip(`繳獲${unit ? `${unitName(unit, profile)}的` : ''}「${item.name}」（${gearStats({ item: fx.item, lv: 1 })}）！${item.text}打贏這一戰，就能在「部隊整備」裡裝備。`, 'loot');
+          break;
+        }
         case 'treasure': {
           play('treasure');
           if (unit) burst(unit.x, unit.y, 'treasure');
@@ -954,7 +968,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     {cinematic && <CombatScene key={cinematic.attacker.uid + ':' + cinematic.defender.uid} {...cinematic} background={scenario.bg || 'daxing'} profile={profile}/>}
     {dialog && <Dialog lines={dialog.lines} profile={profile} onDone={() => { const { resolve } = dialog; setDialog(null); resolve(); }}/>}
     {tip && <div className="sb-modal is-soft" onClick={() => { const { resolve } = tip; setTip(null); resolve(); }}>
-      <div className={`sb-tip is-${tip.kind}`}><small>{tip.kind === 'treasure' ? '寶物' : '軍師筆記'}</small><p>{tip.text}</p><ReadLine text={tip.text}/><button type="button" className="sb-btn is-small">知道了</button></div>
+      <div className={`sb-tip is-${tip.kind}`}><small>{{ treasure: '寶物', loot: '繳獲' }[tip.kind] || '軍師筆記'}</small><p>{tip.text}</p><ReadLine text={tip.text}/><button type="button" className="sb-btn is-small">知道了</button></div>
     </div>}
     {levelup && <LevelUp data={levelup} profile={profile} onDone={() => { const { resolve } = levelup; setLevelup(null); resolve(); }}/>}
     {prompt && <WordPrompt pool={pool} holder={holder} recent={recent} speak={speak} autoVoice={settings.voice !== false}
@@ -1090,7 +1104,7 @@ function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDue
       {adv && <span className={`is-${adv}`}>{adv === 'up' ? '▲ 兵種有利' : '▼ 兵種不利'}</span>}
       {tEffect.terrain.def > 0 && <span>地形防禦 {Math.round(tEffect.terrain.def * 100)}%</span>}
       <span>暴擊 {Math.round(preview.crit * 100)}%</span>
-      {preview.follow && <span className="is-up">{WEAPONS[unit.weapon].name}・連斬兩次</span>}
+      {preview.follow && <span className="is-up">{GEAR[unit.weapon?.item]?.name}・連斬兩次</span>}
     </p>
     {firesArrows(state, scenarioOf(state), unit) && burnable(state.map, target.x, target.y) && <p className="sb-fc-fire">火箭：會點燃目標所在的{terrainAt(state.map, target.x, target.y).name}，讓敵人陷入混亂</p>}
     {warded(state, target) && <WardNote/>}
@@ -1121,7 +1135,6 @@ function UnitCard({ unit, state, profile, onBack, children }) {
   const beats = ADVANTAGE[cls.kind], fears = Object.keys(ADVANTAGE).find(kind => ADVANTAGE[kind] === cls.kind);
   const asleep = unit.side === 'enemy' && !isAwake(state, unit) && cls.trait !== 'surrender';
   const job = career(unit.cls, unit.lv, unit.heroStage, unit.id).name;
-  const weapon = unit.weapon && WEAPONS[unit.weapon];
   return <div className={`sb-card side-${unit.side}${unit.ally ? ' is-ally' : ''}`}>
     <div className="sb-card-head">
       <TroopArt unit={unit} profile={profile}/>
@@ -1141,7 +1154,7 @@ function UnitCard({ unit, state, profile, onBack, children }) {
     {warded(state, unit) && <p className="sb-card-line is-buff">妖術護體：法壇還立著，受到的傷害只剩約 {Math.round(WARD * 100)}%</p>}
     {unit.trait === 'paper' && <p className="sb-card-line is-buff">紙人：召喚它的法壇一破，就會變回廢紙</p>}
     {unit.side === 'enemy' && unit.ai?.type === 'flee' && !asleep && <p className="sb-card-line is-buff">{unit.cornered ? '退路被堵死，只能拚命了' : '正往發紅光的「退路」逃走，走到那裡就會離開戰場'}</p>}
-    {weapon && <p className="sb-card-line is-weapon"><b>【{weapon.name}】</b>{weapon.text}</p>}
+    {['weapon', 'armor'].map(slot => <GearCardLine key={slot} unit={unit} slot={slot}/>)}
     {children}
     {beats && <p className="sb-card-line">剋制 <b>{KIND_NAME[beats]}</b>・受制於 <b>{KIND_NAME[fears]}</b></p>}
     {cls.kind === 'bow' && e.terrain.high && <p className="sb-card-line">佔據高地 · 最遠射程 +1 格</p>}
@@ -1159,6 +1172,20 @@ function UnitCard({ unit, state, profile, onBack, children }) {
     {cls.kind === 'civ' && <p className="sb-card-line">{cls.blurb}</p>}
     </details>
   </div>;
+}
+
+// A unit's weapon or armour on its card. Named gear tells its story; a rebel
+// officer's prize gear says it can be seized.
+function GearCardLine({ unit, slot }) {
+  const gear = unit[slot];
+  const item = GEAR[gear?.item];
+  if (!item) return null;
+  const ours = commandable(unit);
+  return <p className={`sb-card-line is-gear ${item.basic ? '' : 'is-weapon'}`}>
+    <b>【{SLOT_NAME[slot]}】{gearLabel(gear)}</b>　{gearStats(gear)}
+    {ours && (gear.lv >= MAX_GEAR_LEVEL ? '・最高級' : `・經驗 ${gear.exp || 0}/${gearNeed(gear.lv)}`)}
+    {!item.basic && <span className="sb-gear-story">{item.owner ? '專屬・' : ''}{item.text}{unit.side === 'enemy' && item.from ? '擊倒他就能繳獲。' : ''}</span>}
+  </p>;
 }
 
 function TerrainCard({ state, spot, threat, onClose }) {

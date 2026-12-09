@@ -4,6 +4,7 @@ import { EQUIPS } from '../data/spells.js';
 import { AWAKENINGS } from '../data/progression.js';
 import { UNITS } from '../data/units.js';
 import { WEAPONS } from '../data/weapons.js';
+import { gearStats } from '../data/gear.js';
 import { play } from '../sound.js';
 import { ReadLine, useNarration } from './GameAudio.jsx';
 import { IMG, Portrait, fill, speakerOf, useAdvanceKey, useTypewriter } from './common.jsx';
@@ -141,7 +142,7 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
       <small>神兵鍛成</small>
       <ul className="sb-forge">{forged.map(weapon => <li key={weapon.name}>
         <Portrait id={UNITS[weapon.owner].portrait}/>
-        <span><b>{weapon.name}</b><i lang="en">{weapon.en}</i><strong>{UNITS[weapon.owner].name}專屬</strong><span>{weapon.text}</span></span>
+        <span><b>{weapon.name}</b><i lang="en">{weapon.en}</i><strong>{UNITS[weapon.owner].name}專屬武器</strong><span>{gearStats({ item: Object.keys(WEAPONS).find(id => WEAPONS[id] === weapon), lv: 1 })}。{weapon.text}</span></span>
       </li>)}</ul>
       <em>點一下繼續</em>
     </div></div>}

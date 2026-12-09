@@ -4,6 +4,7 @@ import { SPELLS } from '../data/spells.js';
 import { AWAKENINGS, PROMOTIONS, PROMOTION_LEVELS, gainText, hasOwnLine } from '../data/progression.js';
 import { UNITS } from '../data/units.js';
 import { weaponLine, weaponOf } from '../data/weapons.js';
+import { CLASS_GEAR, GEAR_KINDS, MAX_GEAR_LEVEL } from '../data/gear.js';
 import { rangeText } from './common.jsx';
 
 // Named heroes who follow promotion lines of their own.
@@ -74,8 +75,14 @@ export default function Help({ onClose }) {
         <p>章節之間的操練會讓部隊直接升級，而且加在你已經練出來的等級上，戰鬥中多拿的經驗不會白費。</p>
         <p>一般作戰部隊在 {PROMOTION_LEVELS[0]} 級與 {PROMOTION_LEVELS[1]} 級自動進階，當級獲得兵種加成。進階後每級的攻擊、防禦和策略力成長分別比初階快一成、兩成。百姓與流民保留原兵種。</p>
         <p>主角由天書引領進階。{AWAKENINGS.map(reward => `${reward.event}後成為${reward.name}，永久增加${reward.gain}點${reward.label}。`).join('')}</p>
+        <h4>武器與防具</h4>
+        <p>每名部隊可以帶一件武器、一件防具和一件寶物，在出陣準備、營地的「部隊整備」裡更換。武器加攻擊（軍師的扇、杖加策略力），防具加防禦。</p>
+        <p>裝備越用越強：武器每出手一次、防具每挨打一次都會累積經驗，每升一級主要數值 +1，最高 Lv{MAX_GEAR_LEVEL}。每人都有自己的制式裝備；擊倒帶著好裝備的黃巾將領可以繳獲，打贏某些戰役也會得到軍械，這些都能分給適合的部隊。</p>
+        <ul className="sb-help-named">{Object.entries(CLASS_GEAR).filter(([cls]) => SHOWN.includes(cls)).map(([cls, kinds]) => <li key={cls}>
+          <b>{CLASSES[cls].name}</b><span>武器：{kinds.weapon.map(kind => GEAR_KINDS[kind].name).join('、')}・防具：{kinds.armor.map(kind => GEAR_KINDS[kind].name).join('、')}</span>
+        </li>)}</ul>
         <h4>名將專屬</h4>
-        <p>劉備、關羽、張飛不走一般兵種的進階，而是各有專屬路線，每次進階得到的加成比一般部隊多。三人出征大興山前各自打造了專屬武器：不佔寶物欄，也不能轉交他人。</p>
+        <p>劉備、關羽、張飛不走一般兵種的進階，而是各有專屬路線，每次進階得到的加成比一般部隊多。三人出征大興山前各自打造了專屬武器，裝在武器欄、只有本人能用，也會越用越強。曹操、孫堅、董卓等名將也帶著自己的兵器與鎧甲上陣。</p>
         <ul className="sb-help-named">{NAMED.map(hero => <li key={hero}>
           <b>{UNITS[hero].name}</b>
           <span>{UNITS[hero].promotions.map((tier, i) => `Lv ${PROMOTION_LEVELS[i]} ${tier.name}（${gainText(tier.gains)}）`).join(' → ')}</span>

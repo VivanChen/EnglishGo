@@ -1,23 +1,9 @@
 import { CAMPAIGN } from './story.js';
+import { GEAR, gearStats } from './gear.js';
 
-// The sworn brothers' own weapons. Unlike treasures they take no equipment
-// slot and cannot change hands: each belongs to one general and is forged in
-// the story scene `scene`. `follow` adds a second blow at that share of the
-// damage, `crit` adds to the critical rate, `reach` extends the attack range.
-export const WEAPONS = {
-  twinSwords: {
-    owner: 'liubei', name: '雙股劍', en: 'Twin Swords', move: '雙股連斬', scene: 'march', atk: 2, follow: 0.5,
-    text: '攻擊 +2。主動攻擊時連斬兩劍，第二劍五成力道。',
-  },
-  qinglong: {
-    owner: 'guanyu', name: '青龍偃月刀', en: 'Green Dragon Blade', move: '青龍偃月斬', scene: 'march', atk: 4, crit: 0.1,
-    text: '攻擊 +4，暴擊率 +10%。',
-  },
-  serpent: {
-    owner: 'zhangfei', name: '丈八蛇矛', en: 'Serpent Spear', move: '丈八蛇矛刺', scene: 'march', atk: 2, reach: 2,
-    text: '攻擊 +2。攻擊距離 1–2 格，隔一格也能反擊。',
-  },
-};
+// The weapons a story scene forges: the sworn brothers' own (see data/gear.js).
+// Each belongs to one hero and takes that hero's weapon slot once forged.
+export const WEAPONS = Object.fromEntries(Object.entries(GEAR).filter(([, item]) => item.scene));
 
 export const weaponOf = id => Object.keys(WEAPONS).find(weapon => WEAPONS[weapon].owner === id) || null;
 
@@ -29,8 +15,8 @@ export function weaponsAt(step) {
 
 export const weaponsForBattle = id => weaponsAt(CAMPAIGN.findIndex(entry => entry.type === 'battle' && entry.id === id));
 
-// What the weapon adds, for cards and the guide.
+// What the weapon adds, for the guide.
 export function weaponLine(id) {
   const weapon = WEAPONS[id];
-  return weapon ? `【${weapon.name}】專屬武器・${weapon.text}` : '';
+  return weapon ? `【${weapon.name}】專屬武器・${gearStats({ item: id, lv: 1 })}。${weapon.text}` : '';
 }

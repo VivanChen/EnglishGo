@@ -4,12 +4,14 @@ import { CLASSES, TRAITS } from '../data/classes.js';
 import { EQUIPS, ITEMS } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
 import { career, heroStageAt } from '../data/progression.js';
-import { WEAPONS, weaponOf, weaponsAt } from '../data/weapons.js';
+import { gearBonus, gearLabel } from '../data/gear.js';
+import { kitOf } from '../engine/gear.js';
 import { baseStats } from '../engine/combat.js';
 import { play } from '../sound.js';
 import { ReadLine } from './GameAudio.jsx';
 import { KIND } from './Help.jsx';
 import WordPrompt from './WordPrompt.jsx';
+import Armory from './Armory.jsx';
 import Treasury from './Treasury.jsx';
 import { IMG, Portrait, UnitAbilities, fill, heroArt } from './common.jsx';
 
@@ -18,7 +20,7 @@ const ROUNDS = 3;
 
 // A night in camp between battles: look over the troops, and let Zhang Fei
 // quiz the strategist on words for a few spare herbs.
-export default function Camp({ save, profile, pool, speak, onEquip, onEarnTreasure, onDone, onSave }) {
+export default function Camp({ save, profile, pool, speak, onEquip, onArm, onEarnTreasure, onDone, onSave }) {
   const [stage, setStage] = useState('camp');
   const [round, setRound] = useState(0);
   const [score, setScore] = useState(0);
@@ -59,21 +61,25 @@ export default function Camp({ save, profile, pool, speak, onEquip, onEarnTreasu
         const stats = baseStats(id, lv, heroStage);
         const cls = CLASSES[UNITS[id].cls];
         const equipment = EQUIPS[save.roster?.[id]?.equip];
+        const kit = kitOf(save, id);
+        const arms = gearBonus(kit.weapon), armour = gearBonus(kit.armor);
+        const plus = stat => (equipment?.[stat] || 0) + arms[stat] + armour[stat];
         const trait = TRAITS[UNITS[id].trait || cls.trait];
         return <article key={id}>
           <Portrait id={id === 'hero' ? heroArt(profile) : UNITS[id].portrait}/>
           <div>
             <b>{id === 'hero' ? profile.name : fill(UNITS[id].name, profile)}</b>
             <small><span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {career(UNITS[id].cls, lv, heroStage, id).name}・Lv {lv}</small>
-            <small>兵力 {stats.maxHp}・攻 {stats.atk}・防 {stats.def + (equipment?.def || 0)}・策略力 {stats.int + (equipment?.int || 0)}</small>
+            <small>兵力 {stats.maxHp}・攻 {stats.atk + plus('atk')}・防 {stats.def + plus('def')}・策略力 {stats.int + plus('int')}</small>
             {trait && <small className="sb-trait">【{trait.name}】{trait.text}</small>}
             {equipment && <small>寶物・{equipment.name}</small>}
-            {weaponsAt(save.step).includes(weaponOf(id)) && <small>專屬武器・{WEAPONS[weaponOf(id)].name}</small>}
+            <small>武器・{gearLabel(kit.weapon)}　防具・{gearLabel(kit.armor)}</small>
           </div>
           <UnitAbilities id={id} lv={lv} heroStage={heroStage}/>
         </article>;
       })}</div>
-      <Treasury save={save} onEquip={onEquip}/>
+      {onArm && <Armory save={save} onArm={onArm} onEquip={onEquip}/>}
+      <Treasury save={save}/>
 
       {stage === 'camp' && <div className="sb-camp-talk">
         <Portrait id="zhangfei"/>

@@ -7,10 +7,12 @@ import { SCENARIOS } from '../data/scenarios.js';
 import { EQUIPS, ITEMS, SPELLS } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
 import { heroStageForBattle } from '../data/progression.js';
-import { WEAPONS, weaponOf, weaponsForBattle } from '../data/weapons.js';
+import { GEAR } from '../data/gear.js';
+import { weaponsForBattle } from '../data/weapons.js';
+import { issuedKit, kitFor, trainGear } from './gear.js';
 import { collectTreasures } from './treasures.js';
 import { burnable, firesArrows, spreadTargets } from './fire.js';
-import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount } from './combat.js';
+import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount, weaponOf } from './combat.js';
 import { escapeField, planAlly, planTurn, threatMap } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, tilesWithin, unitAt } from './grid.js';
 
@@ -25,10 +27,11 @@ export const findUnit = (state, idOrTag) => state.units.find(unit => unit.id ===
 // our side but act on their own in the ally phase (see allyStep).
 export const commandable = unit => Boolean(unit && unit.side === 'player' && !unit.ally);
 
-// `weapons` lists the named weapons forged so far (data/weapons.js).
+// `weapons` lists the named weapons forged so far (data/weapons.js);
+// `armory` is the army's gear (engine/gear.js), which the roster hands out.
 export function createBattle(scenario, {
   roster = {}, difficulty = 'normal', items = {}, treasures = [], seed = 1, marks = {},
-  heroStage = heroStageForBattle(scenario.id), weapons = weaponsForBattle(scenario.id),
+  heroStage = heroStageForBattle(scenario.id), weapons = weaponsForBattle(scenario.id), armory = {},
 } = {}) {
   if (!SCENARIOS[scenario.id]) registerScenario(scenario);
   const state = {
@@ -36,7 +39,7 @@ export function createBattle(scenario, {
     map: parseMap(scenario.map),
     units: [], items: { ...items }, treasures: collectTreasures(treasures, Object.values(roster).map(unit => unit.equip)),
     flags: {}, fired: [], fx: [], words: [], duels: [], queue: [],
-    outcome: null, reason: '', bonus: [], undo: DIFFICULTY[difficulty]?.undo ?? 3, marks: { ...marks },
+    outcome: null, reason: '', bonus: [], undo: DIFFICULTY[difficulty]?.undo ?? 3, marks: { ...marks }, loot: [],
     stats: {
       retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, lured: 0,
       struckEarly: false, alliesBurned: 0, altarsDown: null, mvp: {}, fled: [], cornered: 0,
@@ -51,19 +54,16 @@ export function createBattle(scenario, {
     escape: scenario.escape ? scenario.escape.map(spot => ({ x: spot.x, y: spot.y })) : null,
     nextUid: 1,
   };
-  for (const deploy of scenario.deploy) {
-    const weapon = weaponOf(deploy.id);
-    addUnit(state, {
-      ...deploy, side: 'player', ...(roster[deploy.id] || {}), heroStage: deploy.id === 'hero' ? heroStage : 0,
-      weapon: weapons.includes(weapon) ? weapon : null,
-    });
-  }
+  // Our own troops carry the gear the roster gives them; guests their own.
+  const armed = entry => {
+    const merged = { ...entry, side: 'player', ...(roster[entry.id] || {}) };
+    if (scenario.allies?.[entry.id]) return { ...merged, weapon: null, armor: null };
+    return { ...merged, ...kitFor(entry.id, { entry: roster[entry.id], armory, forged: weapons, lv: deployLevel(merged) }) };
+  };
+  for (const deploy of scenario.deploy) addUnit(state, { ...armed(deploy), heroStage: deploy.id === 'hero' ? heroStage : 0 });
   // Officers an event brings in later carry their saved level, equipment and
   // weapon just like those deployed at the start.
-  state.reserve = Object.fromEntries((scenario.reserve || []).map(entry => {
-    const weapon = weaponOf(entry.id);
-    return [entry.id, { ...entry, side: 'player', ...(roster[entry.id] || {}), weapon: weapons.includes(weapon) ? weapon : null }];
-  }));
+  state.reserve = Object.fromEntries((scenario.reserve || []).map(entry => [entry.id, armed(entry)]));
   for (const enemy of scenario.enemies) if (allowed(enemy, difficulty)) addUnit(state, { ...enemy, side: 'enemy' });
   runEvents(state, { start: true });
   runEvents(state, { turn: 1, phase: 'player' });
@@ -104,6 +104,9 @@ function addUnit(state, entry) {
   const lv = entry.side === 'enemy' ? enemyLevel(deployLevel(entry), state.difficulty) : deployLevel(entry);
   const heroStage = entry.heroStage || 0;
   const stats = battleStats(entry.id, lv, entry.side, state.difficulty, heroStage);
+  // Gear handed out by the roster, else what the computer's units are issued.
+  const issued = issuedKit(entry.id, lv, entry.side === 'enemy');
+  const gear = slot => (entry[slot]?.item ? { ...entry[slot] } : issued[slot]);
   const spot = unitAt(state, entry.x, entry.y) ? freeTileNear(state, entry.x, entry.y, template.move || cls.move) : { x: entry.x, y: entry.y };
   const unit = {
     uid: `u${state.nextUid++}`, id: entry.id, tag: entry.tag || entry.id, side: entry.side,
@@ -115,7 +118,7 @@ function addUnit(state, entry) {
     moved: false, acted: false, moveDist: 0, from: null,
     ai: entry.side === 'enemy' || ally ? { type: 'charge', ...(ally || {}), ...(entry.ai || {}), post: { x: spot.x, y: spot.y } } : null,
     ...(ally ? { ally: true } : {}),
-    buffs: [], equip: entry.equip || null, weapon: entry.weapon || null, general: Boolean(template.general), boss: Boolean(template.boss), out: false,
+    buffs: [], equip: entry.equip || null, weapon: gear('weapon'), armor: gear('armor'), general: Boolean(template.general), boss: Boolean(template.boss), out: false,
     ...(cls.magic ? { charms: charmsFor(state.difficulty), maxCharms: charmsFor(state.difficulty) } : {}),
   };
   state.units.push(unit);
@@ -249,6 +252,7 @@ function knockOut(state, unit, by) {
   unit.hp = 0;
   const scenario = scenarioOf(state);
   state.fx.push({ type: 'retreat', uid: unit.uid, line: scenario.retreatLines?.[unit.id] || null });
+  if (unit.side === 'enemy') seize(state, unit);
   const trait = CLASSES[unit.cls].trait;
   if (trait === 'evacuate') state.stats.civiliansDown += 1;
   else if (unit.side === 'player') state.stats.retreated.push(unit.id);
@@ -258,6 +262,25 @@ function knockOut(state, unit, by) {
   runEvents(state, { defeated: unit.tag });
   if (unit.tag !== unit.id) runEvents(state, { defeated: unit.id });
   checkOutcome(state);
+}
+
+// A beaten rebel officer leaves his prize weapon or armour behind (GEAR.from).
+function seize(state, unit) {
+  for (const slot of ['weapon', 'armor']) {
+    const gear = unit[slot];
+    if (!GEAR[gear?.item]?.from) continue;
+    const uid = `${state.id}:${gear.item}`;
+    if ((state.loot ||= []).some(other => other.uid === uid)) continue;
+    state.loot.push({ uid, item: gear.item, lv: 1, exp: 0 });
+    state.fx.push({ type: 'loot', uid: unit.uid, item: gear.item });
+  }
+}
+
+// Gear learns from use: our weapons with each blow and spell, our armour with
+// each blow taken. Guests' and rebels' gear stays as it was issued.
+function useGear(state, unit, slot, amount) {
+  if (!commandable(unit)) return;
+  for (const lv of trainGear(unit, slot, amount)) state.fx.push({ type: 'gearup', uid: unit.uid, slot, item: unit[slot].item, lv });
 }
 
 // A fleeing rebel slips out through the gap and leaves the field.
@@ -305,6 +328,8 @@ function strike(state, attacker, defender, { counter = false, follow = 0 } = {})
   });
   if (guarded) state.fx.push({ type: 'guard', uid: defender.uid });
   const killed = defender.hp <= 0;
+  useGear(state, attacker, 'weapon', killed ? 3 : 1);
+  useGear(state, defender, 'armor', 1);
   // A follow-up blow earns only what finishing the foe adds.
   const exp = follow ? (killed ? expFor(attacker, defender, true) - expFor(attacker, defender, false) : 0)
     : expFor(attacker, defender, killed) * (counter ? 0.5 : 1);
@@ -317,7 +342,7 @@ function strike(state, attacker, defender, { counter = false, follow = 0 } = {})
 function resolveAttack(state, attacker, defender) {
   const spot = { x: defender.x, y: defender.y };
   let killed = strike(state, attacker, defender);
-  const follow = WEAPONS[attacker.weapon]?.follow;
+  const follow = weaponOf(attacker)?.follow;
   if (follow && !killed && !state.outcome && !attacker.out) killed = strike(state, attacker, defender, { follow });
   if (firesArrows(state, scenarioOf(state), attacker) && !state.outcome) kindle(state, spot, attacker, killed ? null : defender);
   if (!killed && !state.outcome && !attacker.out && canCounter(state, defender, attacker)) strike(state, defender, attacker, { counter: true });
@@ -585,6 +610,7 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
     target.hp -= dealt;
     state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount, power });
     const killed = target.hp <= 0;
+    useGear(state, unit, 'weapon', killed ? 3 : 1);
     giveExp(state, unit, (expFor(unit, target, killed) + 4) * learned);
     if (killed) knockOut(state, target, unit);
     else runEvents(state, { damaged: true });
@@ -593,10 +619,12 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
     const healed = Math.min(amount, target.stats.maxHp - target.hp);
     target.hp += healed;
     state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount: healed, power });
+    useGear(state, unit, 'weapon', 1);
     giveExp(state, unit, (8 + Math.round(healed / 6)) * learned);
   } else if (spellId === 'rally') {
     target.buffs = target.buffs.filter(buff => buff.type !== 'rally').concat({ type: 'rally', amount, turns: 2 });
     state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount, power });
+    useGear(state, unit, 'weapon', 1);
     giveExp(state, unit, 12 * learned);
   }
   finishAction(state, unit);
@@ -970,7 +998,10 @@ export function battleRank(state) {
 export function rosterAfter(state, roster = {}) {
   const next = { ...roster };
   for (const unit of state.units.filter(other => commandable(other) && CLASSES[other.cls].trait !== 'evacuate')) {
-    next[unit.id] = { lv: unit.lv, exp: unit.exp, equip: unit.equip || null };
+    next[unit.id] = {
+      ...next[unit.id], lv: unit.lv, exp: unit.exp, equip: unit.equip || null,
+      ...(unit.weapon?.uid ? { weapon: unit.weapon.uid } : {}), ...(unit.armor?.uid ? { armor: unit.armor.uid } : {}),
+    };
   }
   return next;
 }

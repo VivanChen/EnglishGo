@@ -3,6 +3,8 @@ import { battleRank, namedRetreats, scenarioOf } from '../engine/battle.js';
 import { play } from '../sound.js';
 import { ReadLine } from './GameAudio.jsx';
 import { EQUIPS } from '../data/spells.js';
+import { GEAR, gearStats } from '../data/gear.js';
+import { battleGifts } from '../engine/gear.js';
 import { CAMPAIGN } from '../data/story.js';
 import { IMG, Portrait, portraitOf, unitName } from './common.jsx';
 
@@ -36,6 +38,10 @@ export default function Result({ result, profile, speak, onContinue, onRetry, on
   const mvp = mvpId ? state.units.find(unit => unit.id === mvpId) : null;
   const grown = {};
   for (const up of log.levelups) grown[up.id] = { ...(grown[up.id] || { from: up.lv - 1 }), to: up.lv, uid: up.uid };
+  // Gear that levelled up, from its first level here to its last.
+  const honed = {};
+  for (const up of log.gearups || []) honed[`${up.id}:${up.item}`] = { ...(honed[`${up.id}:${up.item}`] || { from: up.lv - 1 }), ...up };
+  const spoils = [...(state.loot || []), ...battleGifts(state.id)];
   const words = [];
   for (const word of log.words) if (!words.some(item => item.w === word.w)) words.push(word);
 
@@ -45,6 +51,9 @@ export default function Result({ result, profile, speak, onContinue, onRetry, on
       <header><small>{scenario.chapter}・{scenario.title}</small><h3>{won ? '勝　利' : '敗　北'}</h3><p>{state.reason}</p><ReadLine text={`${won ? '勝利' : '敗北'}。${state.reason}`}/></header>
       {won && battlePrize && <p className="sb-reward">獲得{EQUIPS[battlePrize].name}。{EQUIPS[battlePrize].text}</p>}
       {won && state.treasure?.found && <p className="sb-reward">戰場寶物・{EQUIPS[state.treasure.item]?.name || state.treasure.item}</p>}
+      {won && spoils.length > 0 && <div className="sb-result-spoils"><h4>戰利品</h4><ul>{spoils.map(gear => <li key={gear.uid}>
+        <b>{GEAR[gear.item].name}</b><small>{gearStats(gear)}</small><span>{GEAR[gear.item].text}</span>
+      </li>)}</ul><small className="sb-muted">到「部隊整備」就能裝備。</small></div>}
 
       {won && <div className="sb-result-top">
         <div className={`sb-rank-big r-${rank}`}><small>評價</small><b>{rank}</b><em>{state.turn} 回合</em></div>
@@ -58,6 +67,11 @@ export default function Result({ result, profile, speak, onContinue, onRetry, on
 
       {Object.keys(grown).length > 0 && <div className="sb-result-growth"><h4>成長</h4>
         <p>{Object.entries(grown).map(([id, g]) => { const unit = state.units.find(other => other.id === id); return `${unit ? unitName(unit, profile) : id} Lv ${g.from} → ${g.to}`; }).join('　')}</p>
+        {!won && <small className="sb-muted">敗北時的成長不會保留。</small>}
+      </div>}
+
+      {Object.keys(honed).length > 0 && <div className="sb-result-growth"><h4>裝備成長</h4>
+        <p>{Object.values(honed).map(up => { const unit = state.units.find(other => other.id === up.id); return `${unit ? unitName(unit, profile) : up.id}的${GEAR[up.item]?.name} Lv ${up.from} → ${up.lv}`; }).join('　')}</p>
         {!won && <small className="sb-muted">敗北時的成長不會保留。</small>}
       </div>}
 

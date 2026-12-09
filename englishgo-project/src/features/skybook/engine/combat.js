@@ -2,7 +2,7 @@ import { rnd } from '../../doodle-brawl/engine/rng.js';
 import { ADVANTAGE, CLASSES } from '../data/classes.js';
 import { EQUIPS, SPELLS, learnedSpells } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
-import { WEAPONS } from '../data/weapons.js';
+import { GEAR, gearBonus } from '../data/gear.js';
 import { classRank, personalAbilities, promotionPath, PROMOTION_LEVELS } from '../data/progression.js';
 import { living, manhattan, terrainAt } from './grid.js';
 
@@ -90,7 +90,10 @@ export function battleStats(id, lv, side, difficulty, heroStage = 0) {
   return baseStats(id, lv, heroStage);
 }
 
-export const weaponOf = unit => (unit.weapon ? WEAPONS[unit.weapon] : null);
+// The item in a unit's weapon or armour slot (older battles stored a bare id).
+const itemIn = gear => GEAR[typeof gear === 'string' ? gear : gear?.item] || null;
+export const weaponOf = unit => itemIn(unit.weapon);
+export const armorOf = unit => itemIn(unit.armor);
 
 // Stats a unit fights with right now: equipment, buffs, traits and the
 // terrain it stands on. Pass a copy with other x/y to ask "what if it stood there".
@@ -99,9 +102,10 @@ export function effective(state, unit) {
   const terrain = terrainAt(state.map, unit.x, unit.y);
   const equip = unit.equip ? EQUIPS[unit.equip] : null;
   const weapon = weaponOf(unit);
-  let atk = unit.stats.atk + (equip?.atk || 0) + (weapon?.atk || 0);
-  let def = unit.stats.def + (equip?.def || 0);
-  const int = unit.stats.int + (equip?.int || 0);
+  const arms = gearBonus(typeof unit.weapon === 'string' ? { item: unit.weapon, lv: 1 } : unit.weapon), armour = gearBonus(unit.armor);
+  let atk = unit.stats.atk + (equip?.atk || 0) + arms.atk + armour.atk;
+  let def = unit.stats.def + (equip?.def || 0) + arms.def + armour.def;
+  const int = unit.stats.int + (equip?.int || 0) + arms.int + armour.int;
   let atkScale = 1, defScale = 1;
   for (const buff of unit.buffs || []) {
     if (buff.type === 'rally') atkScale += buff.amount;
@@ -156,7 +160,7 @@ function rawDamage(state, attacker, defender, { counter = false, scale = 1 } = {
   let damage;
   if (cls.magic && !counter && attacker.charms > 0) {
     damage = (a.int * 1.1 + 4) * K / (K + d.int) * (1 - d.terrain.def / 2);
-    damage *= 1 - (EQUIPS[defender.equip]?.charmWard || 0);
+    damage *= 1 - charmWard(defender);
   } else {
     let power = a.atk * advantage(attacker, defender);
     if (attacker.trait === 'slayer' && defender.general) power *= 1.3;
@@ -167,6 +171,9 @@ function rawDamage(state, attacker, defender, { counter = false, scale = 1 } = {
   if (warded(state, defender)) damage *= WARD;
   return Math.max(1, damage * scale);
 }
+
+// How much less a unit's treasure and armour let sorcery hurt it.
+export const charmWard = unit => Math.min(0.75, (EQUIPS[unit.equip]?.charmWard || 0) + (armorOf(unit)?.charmWard || 0));
 
 export function critChance(attacker, defender) {
   const base = attacker.trait === 'slayer' ? (defender.general ? 0.2 : 0.1) : 0.05;
@@ -212,7 +219,7 @@ export function spellAmount(state, caster, spellId, target, power = 1) {
     const base = (c.int * 1.2 + 6) * K / (K + t.int) * t.terrain.fire * (1 - t.terrain.def / 2);
     return Math.max(1, Math.round(base * power * (warded(state, target) ? WARD : 1)));
   }
-  if (spellId === 'heal') return Math.max(1, Math.round((c.int * 1.4 + 12) * power));
+  if (spellId === 'heal') return Math.max(1, Math.round((c.int * 1.4 + 12) * power * (1 + (weaponOf(caster)?.healBoost || 0))));
   if (spellId === 'rally') return power >= 1.4 ? 0.3 : power >= 1 ? 0.2 : 0.1;
   return 0;
 }

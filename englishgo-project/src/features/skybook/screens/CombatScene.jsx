@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CLASSES } from '../data/classes.js';
-import { WEAPONS } from '../data/weapons.js';
+import { weaponOf } from '../engine/combat.js';
 import { play } from '../sound.js';
 import { IMG, Portrait, portraitOf, spriteOf, unitName } from './common.jsx';
 
@@ -11,7 +11,8 @@ const CUTIN = 0.3;
 export default function CombatScene({ attacker, defender, fx, duration, onDone, profile, background, cutin = false }) {
   const [impact, setImpact] = useState(false);
   const style = CLASSES[attacker.cls].kind;
-  const weapon = WEAPONS[attacker.weapon];
+  // Only named weapons have a move of their own.
+  const weapon = weaponOf(attacker)?.move ? weaponOf(attacker) : null;
   const move = weapon ? (fx.follow ? `${weapon.name}・第二劍` : weapon.move) : MOVES[style] || MOVES.foot;
   const after = Math.max(0, defender.hp - fx.dmg);
   const lead = cutin ? duration * CUTIN : 0;

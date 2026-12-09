@@ -7,6 +7,7 @@ import { play } from '../sound.js';
 import { GameSettings, ReadLine } from './GameAudio.jsx';
 import Help from './Help.jsx';
 import { SealsPage } from './Story.jsx';
+import Armory from './Armory.jsx';
 import Treasury from './Treasury.jsx';
 import { DEFAULT_PROFILE, IMG, Portrait, UnitAbilities } from './common.jsx';
 
@@ -103,7 +104,7 @@ export function NewGameScreen({ onStart, onBack, hadSave }) {
   </div>;
 }
 
-export function EndScreen({ save, onEquip, onTitle }) {
+export function EndScreen({ save, onEquip, onArm, onTitle }) {
   const records = save.records || {};
   const heroStage = heroStageAt(save.step);
   const heroLevel = save.roster?.hero?.lv || 1;
@@ -121,7 +122,8 @@ export function EndScreen({ save, onEquip, onTitle }) {
         <p>{AWAKENINGS.slice(0, heroStage).map(reward => `${reward.event}　${reward.label} +${reward.gain}`).join('　／　')}</p>
         <UnitAbilities id="hero" lv={heroLevel} heroStage={heroStage}/>
       </section>
-      <Treasury save={save} onEquip={onEquip}/>
+      {onArm && <Armory save={save} onArm={onArm} onEquip={onEquip}/>}
+      <Treasury save={save}/>
       <SealsPage lit={lit}/>
       <p className="sb-muted">逆命印記 {lit.length}／{SEALS.length}。下一章「怒鞭督郵」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
       <button type="button" className="sb-btn is-primary" onClick={onTitle}>回到標題</button>

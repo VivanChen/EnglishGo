@@ -5,6 +5,7 @@ import { career } from '../data/progression.js';
 import { drillGains } from '../engine/battle.js';
 import { play } from '../sound.js';
 import { IMG, fill } from './common.jsx';
+import Armory from './Armory.jsx';
 import Treasury from './Treasury.jsx';
 import { ReadLine } from './GameAudio.jsx';
 
@@ -14,7 +15,7 @@ const tokens = text => text.split(/(\b[A-Za-z']+\b)/).filter(Boolean);
 
 // Before the battle the Skybook shows a scout report in English. Reading it
 // well pays off: each right answer marks something on the battle map.
-export default function Briefing({ id, save, onEquip, speak, onStart, onSave }) {
+export default function Briefing({ id, save, onEquip, onArm, speak, onStart, onSave }) {
   const scenario = SCENARIOS[id];
   const report = scenario.report;
   const [zh, setZh] = useState(false);
@@ -86,7 +87,8 @@ export default function Briefing({ id, save, onEquip, speak, onStart, onSave }) 
         })}
       </section>
 
-      <Treasury save={save} onEquip={onEquip}/>
+      {onArm && <Armory save={save} onArm={onArm} onEquip={onEquip}/>}
+      <Treasury save={save}/>
       <div className="sb-row is-end">
         {!done && <small className="sb-muted">也可以不回答，直接出陣。</small>}
         {onSave && <button type="button" className="sb-btn is-ghost" onClick={() => { play('pick'); onSave(); }}>存檔</button>}
