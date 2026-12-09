@@ -1293,6 +1293,13 @@ html[data-eg-calm=true] .sb-decor.d-altar { animation: none; }
 .sb-gear-line em { font-style: normal; font-weight: 800; color: var(--sb-red-2); margin-right: 4px; }
 .sb-gear-line span { display: block; color: #7a6a4c; }
 .sb-gear-line.is-named { color: #4b3a1c; }
+.sb-smelt { margin-top: 12px; padding-top: 8px; border-top: 1px dashed rgba(138, 106, 58, .55); }
+.sb-smelt h4 { margin: 0; font: 900 16px var(--sb-kai); }
+.sb-smelt-row { display: grid; grid-template-columns: minmax(7em, auto) 1fr minmax(10em, 1.4fr) auto; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid rgba(138, 106, 58, .2); }
+.sb-smelt-row b { font-size: 14px; }
+.sb-smelt-row small { color: #695634; font-size: 12px; }
+.sb-smelt-row select { min-width: 0; width: 100%; min-height: 36px; padding: 3px 6px; border: 1px solid var(--sb-line); border-radius: 6px; color: var(--sb-ink); background: #fff9e8; font-size: 13px; }
+.sb-smelt-row .sb-btn { min-height: 36px; padding: 4px 12px; font-size: 14px; }
 .sb-card-line.is-gear .sb-gear-story { display: block; opacity: .85; font-size: .92em; }
 .sb-result-spoils ul { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 6px; }
 .sb-result-spoils li { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; }
@@ -1301,4 +1308,6 @@ html[data-eg-calm=true] .sb-decor.d-altar { animation: none; }
 .sb-treasury-holder { font-weight: 700; }
 @media (max-width: 560px) {
   .sb-kits { grid-template-columns: 1fr; }
+  .sb-smelt-row { grid-template-columns: 1fr auto; }
+  .sb-smelt-row select { grid-column: 1; }
 }

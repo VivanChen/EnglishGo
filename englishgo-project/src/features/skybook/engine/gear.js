@@ -165,3 +165,43 @@ export function equipGear(save, id, slot, uid) {
 }
 
 export const kindName = item => GEAR_KINDS[GEAR[item]?.kind]?.name || '';
+
+// ─── Melting down ─────────────────────────────────────────────────────────
+
+// What melting a piece down is worth to the gear its iron goes into: more
+// for a stronger piece, and more again for one already trained.
+export const smeltExp = gear => {
+  const item = GEAR[gear?.item];
+  return item ? 4 * (item.atk || item.def || item.int || 0) + 6 * ((gear.lv || 1) - 1) : 0;
+};
+
+// Shared gear nobody is carrying, a hero's own excepted: what can be melted.
+export const idleGear = save => sharedGear(save)
+  .filter(gear => !GEAR[gear.item].owner && !holderOf(save, gear.uid, slotOf(gear.item)));
+
+// Who could take in the iron of `uid`: whoever carries gear in that slot
+// that can still grow.
+export function smeltTargets(save, uid) {
+  const gear = idleGear(save).find(other => other.uid === uid);
+  if (!gear) return [];
+  const slot = slotOf(gear.item);
+  return gearBearers(save).filter(id => {
+    const current = kitOf(save, id)[slot];
+    return current && current.lv < MAX_GEAR_LEVEL;
+  });
+}
+
+// Melts the idle piece `uid` into what `id` carries in its slot: the piece is
+// gone, and its worth in exp goes to that gear.
+export function smeltGear(save, uid, id) {
+  if (!smeltTargets(save, uid).includes(id)) return save;
+  const gear = idleGear(save).find(other => other.uid === uid);
+  const slot = slotOf(gear.item);
+  const unit = { [slot]: { ...kitOf(save, id)[slot] } };
+  trainGear(unit, slot, smeltExp(gear));
+  const armory = { ...save.armory };
+  delete armory[uid];
+  const { uid: target, item, lv, exp } = unit[slot];
+  armory[target] = { item, lv, exp };
+  return { ...save, armory };
+}

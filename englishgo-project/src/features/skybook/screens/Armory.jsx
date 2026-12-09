@@ -1,8 +1,9 @@
 import { CLASSES } from '../data/classes.js';
-import { GEAR, MAX_GEAR_LEVEL, SLOT_NAME, gearLabel, gearNeed, gearStats } from '../data/gear.js';
+import { GEAR, MAX_GEAR_LEVEL, SLOT_NAME, gearLabel, gearNeed, gearStats, slotOf } from '../data/gear.js';
 import { EQUIPS } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
-import { SLOTS, bearerLevel, gearBearers, gearChoices, holderOf, kindName, kitOf } from '../engine/gear.js';
+import { useState } from 'react';
+import { SLOTS, bearerLevel, gearBearers, gearChoices, holderOf, idleGear, kindName, kitOf, smeltExp, smeltTargets } from '../engine/gear.js';
 import { ownedTreasures } from '../engine/treasures.js';
 import { play } from '../sound.js';
 import { KIND } from './Help.jsx';
@@ -23,10 +24,27 @@ export function GearLine({ gear, growing = true }) {
   </small>;
 }
 
+// One idle piece of seized gear, and whose gear its iron could go into.
+function SmeltRow({ save, gear, onSmelt }) {
+  const [target, setTarget] = useState('');
+  const slot = slotOf(gear.item);
+  const targets = smeltTargets(save, gear.uid);
+  const label = `熔鑄${GEAR[gear.item].name}`;
+  return <div className="sb-smelt-row">
+    <b>{gearLabel(gear)}</b><small>{kindName(gear.item)}・{gearStats(gear)}</small>
+    <select aria-label={`${label}給誰`} value={target} disabled={!targets.length} onChange={event => { play('select'); setTarget(event.target.value); }}>
+      <option value="">熔給……</option>
+      {targets.map(id => <option key={id} value={id}>{nameOf(save, id)}的{gearLabel(kitOf(save, id)[slot])}（經驗 +{smeltExp(gear)}）</option>)}
+    </select>
+    <button type="button" className="sb-btn" disabled={!target} onClick={() => { play('levelup'); onSmelt(gear.uid, target); setTarget(''); }}>{label}</button>
+  </div>;
+}
+
 // Weapons, armour and treasures for each of our troops: the 部隊整備 panel.
-export default function Armory({ save, onArm, onEquip, open = false }) {
+export default function Armory({ save, onArm, onEquip, onSmelt, open = false }) {
   const bearers = gearBearers(save);
   const treasures = ownedTreasures(save);
+  const idle = onSmelt ? idleGear(save) : [];
   if (!bearers.length) return null;
   return <details className="sb-armory" open={open}>
     <summary>部隊整備　武器・防具・寶物</summary>
@@ -71,5 +89,10 @@ export default function Armory({ save, onArm, onEquip, open = false }) {
         </div>
       </article>;
     })}</div>
+    {idle.length > 0 && <section className="sb-smelt">
+      <h4>熔鑄</h4>
+      <p className="sb-armory-note">用不上的繳獲裝備可以熔掉，鐵料化成某人武器或防具的經驗：武器熔進武器，防具熔進防具。熔掉就沒有了，想清楚再動手。</p>
+      {idle.map(gear => <SmeltRow key={gear.uid} save={save} gear={gear} onSmelt={onSmelt}/>)}
+    </section>}
   </details>;
 }

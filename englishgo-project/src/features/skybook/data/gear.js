@@ -52,16 +52,17 @@ export const GEAR = {
   clothRobe: { name: '布衣', en: 'Cloth Robe', kind: 'robe', def: 2, basic: true, text: '厚布縫成的戰袍，輕便好走路。' },
 
   // ── The sworn brothers' own weapons, forged before Daxing ──
+  // Each outranks anything the rebels carry of its kind.
   twinSwords: {
-    name: '雙股劍', en: 'Twin Swords', kind: 'sword', owner: 'liubei', scene: 'march', move: '雙股連斬', atk: 2, follow: 0.5,
+    name: '雙股劍', en: 'Twin Swords', kind: 'sword', owner: 'liubei', scene: 'march', move: '雙股連斬', atk: 3, follow: 0.5,
     text: '一對雌雄劍。主動攻擊時連斬兩劍，第二劍五成力道。',
   },
   qinglong: {
-    name: '青龍偃月刀', en: 'Green Dragon Blade', kind: 'blade', owner: 'guanyu', scene: 'march', move: '青龍偃月斬', atk: 4, crit: 0.1,
+    name: '青龍偃月刀', en: 'Green Dragon Blade', kind: 'blade', owner: 'guanyu', scene: 'march', move: '青龍偃月斬', atk: 5, crit: 0.1,
     text: '重八十二斤的大刀。暴擊率 +10%。',
   },
   serpent: {
-    name: '丈八蛇矛', en: 'Serpent Spear', kind: 'spear', owner: 'zhangfei', scene: 'march', move: '丈八蛇矛刺', atk: 2, reach: 2,
+    name: '丈八蛇矛', en: 'Serpent Spear', kind: 'spear', owner: 'zhangfei', scene: 'march', move: '丈八蛇矛刺', atk: 4, reach: 2,
     text: '矛頭彎彎曲曲像條蛇。攻擊距離 1–2 格，隔一格也能反擊。',
   },
 
@@ -72,25 +73,35 @@ export const GEAR = {
   xiliang: { name: '西涼鐵甲', en: 'Xiliang Armour', kind: 'mail', owner: 'dongzhuo', def: 4, text: '董卓從西涼帶來的厚重鐵甲。' },
 
   // ── Seized from rebel officers, or given after a victory ──
+  // Every rebel general carries a prize of his own. Each chapter's is a step
+  // better than the last, and none beats the brothers' weapons.
+  // Prologue and chapter 1: +3 (Guan Hai's armour +4)
   bigSaber: { name: '大環刀', en: 'Great Saber', kind: 'blade', atk: 3, from: 'leihu', text: '黃巾頭目雷虎的大刀，又厚又重。' },
-  steelSpear: { name: '點鋼槍', en: 'Steel-tipped Spear', kind: 'spear', atk: 4, from: 'dengmao', text: '槍頭用精鋼打造，黃巾副將鄧茂的兵器。' },
-  ironMail: { name: '鐵鎧', en: 'Iron Mail', kind: 'mail', def: 4, from: 'cheng', text: '黃巾大將程遠志穿的鐵片鎧甲。' },
-  hornBow: { name: '角弓', en: 'Horn Bow', kind: 'bow', atk: 4, gift: 'qingzhou', text: '用牛角和竹片做成，射得又遠又準。青州太守龔景的謝禮。' },
-  rhinoMail: { name: '犀甲', en: 'Rhino Armour', kind: 'mail', def: 5, from: 'guanhai', text: '黃巾渠帥管亥的犀牛皮甲，刀砍不進。' },
+  steelSpear: { name: '點鋼槍', en: 'Steel-tipped Spear', kind: 'spear', atk: 3, from: 'dengmao', text: '槍頭用精鋼打造，黃巾副將鄧茂的兵器。' },
+  ironMail: { name: '鐵鎧', en: 'Iron Mail', kind: 'mail', def: 3, from: 'cheng', text: '黃巾大將程遠志穿的鐵片鎧甲。' },
+  hornBow: { name: '角弓', en: 'Horn Bow', kind: 'bow', atk: 3, gift: 'qingzhou', text: '用牛角和竹片做成，射得又遠又準。青州太守龔景的謝禮。' },
+  rhinoMail: { name: '犀甲', en: 'Rhino Armour', kind: 'mail', def: 4, from: 'guanhai', text: '黃巾渠帥管亥的犀牛皮甲，刀砍不進。' },
+  // Chapter 2: +4
+  horseLance: { name: '馬槊', en: 'Horse Lance', kind: 'spear', atk: 4, from: 'bocai', text: '騎兵衝鋒用的長槊，槊頭有一尺多長。潁川黃巾渠帥波才的兵器。' },
   turbanRobe: { name: '黃巾道袍', en: 'Yellow Robe', kind: 'robe', def: 3, int: 2, from: 'zhangliang', text: '人公將軍張梁的道袍，繡著符文。策略力 +2。' },
   nineStaff: {
-    name: '九節杖', en: 'Nine-knot Staff', kind: 'staff', stat: 'int', int: 5, healBoost: 0.3, from: 'zhangjiao',
-    text: '天公將軍張角替人治病時拿的竹杖。回春的效果 +30%。',
+    name: '九節杖', en: 'Nine-knot Staff', kind: 'staff', stat: 'int', int: 4, healBoost: 0.3, from: 'zhangjiao',
+    text: '太平道的師父拿著九節竹杖畫符治病。這是天公將軍張角的杖，回春的效果 +30%。',
   },
-  ironBow: { name: '鐵胎弓', en: 'Iron Bow', kind: 'bow', atk: 5, gift: 'guangzong', text: '弓身包著鐵片，要很大的力氣才拉得開。皇甫嵩犒賞的軍械。' },
+  ironBow: { name: '鐵胎弓', en: 'Iron Bow', kind: 'bow', atk: 4, gift: 'guangzong', text: '弓身包著鐵片，要很大的力氣才拉得開。皇甫嵩犒賞的軍械。' },
   taipingRobe: {
     name: '太平道袍', en: 'Taiping Robe', kind: 'robe', def: 4, int: 2, charmWard: 0.3, from: 'zhangbao',
-    text: '地公將軍張寶作法時穿的道袍。策略力 +2，受到符咒妖術的傷害 −30%。',
+    text: '地公將軍張寶披髮作法時穿的道袍。策略力 +2，受到符咒妖術的傷害 −30%。',
   },
-  ironLance: { name: '渾鐵槍', en: 'Iron Lance', kind: 'spear', atk: 6, from: 'gaosheng', text: '整根用鐵打成的長槍，黃巾部將高昇的兵器。' },
-  rhinoCoat: { name: '犀皮衣', en: 'Rhino Coat', kind: 'robe', def: 4, gift: 'openside', text: '犀牛皮縫成的輕甲，弓手和軍師也穿得動。朱儁送來的軍械。' },
-  brightMail: { name: '明光鎧', en: 'Bright Mail', kind: 'mail', def: 6, from: 'hanzhong', text: '胸前有兩面磨亮的護心鏡，黃巾渠帥韓忠的鎧甲。' },
-  horseSaber: { name: '斬馬刀', en: 'Horse-cutter', kind: 'blade', atk: 6, from: 'sunzhong', text: '長柄大刀，一刀能砍斷馬腿。黃巾渠帥孫仲的兵器。' },
+  ironLance: { name: '渾鐵槍', en: 'Iron Lance', kind: 'spear', atk: 4, from: 'gaosheng', text: '整根用鐵打成的長槍，沉得很。張寶部將高昇的兵器。' },
+  // Chapter 3: +4 to +5
+  rhinoCoat: { name: '犀皮衣', en: 'Rhino Coat', kind: 'robe', def: 3, gift: 'openside', text: '犀牛皮縫成的輕甲，弓手和軍師也穿得動。朱儁送來的軍械。' },
+  brightMail: { name: '明光鎧', en: 'Bright Mail', kind: 'mail', def: 5, from: 'hanzhong', text: '胸前有兩面磨亮的護心鏡，黃巾渠帥韓忠的鎧甲。' },
+  horseSaber: { name: '斬馬刀', en: 'Horse-cutter', kind: 'blade', atk: 4, from: 'sunzhong', text: '長柄大刀，一刀能砍斷馬腿。黃巾渠帥孫仲的兵器。' },
+  ironShuo: {
+    name: '鐵槊', en: 'Iron Shuo', kind: 'spear', atk: 5, from: 'zhaohong',
+    text: '黃巾渠帥趙弘的長槊。演義裡，孫堅就是飛身奪下這桿槊，把趙弘刺下馬。',
+  },
 };
 
 export const slotOf = item => GEAR_KINDS[GEAR[item]?.kind]?.slot || null;

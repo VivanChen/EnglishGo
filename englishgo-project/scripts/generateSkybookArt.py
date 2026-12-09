@@ -56,6 +56,11 @@ GUANYU = ('Guan Yu as a tall dignified man with a deep red face, narrow phoenix 
           'flowing black beard, a green headscarf, a green robe over dark green lamellar armor')
 ZHANGFEI = ('Zhang Fei as a burly loud cheerful man with big round fierce eyes, a bristly spiky black beard like '
             'tiger whiskers, a black head wrap, black and dark bronze armor with a tiger-face belt buckle')
+# Jian Yong, Liu Bei's friend from boyhood and his first follower. Blue, not
+# ochre: anything yellow reads as a Yellow Turban on the map.
+JIANYONG = ('Jian Yong as a lanky easy-going young man of about twenty-four with a sly good-humoured grin, '
+            'narrow smiling eyes and a thin moustache, black hair in a loose topknot tied with a slate-blue cloth, '
+            'a plain slate-blue and brown scholar\'s robe with a light leather bracer on his left forearm')
 HERO_M = ('a modern Taiwanese junior high school boy of fifteen, short black hair, a white short-sleeved school shirt '
           'with a navy school badge, navy trousers, a navy backpack strap over one shoulder, curious brave expression')
 HERO_F = ('a modern Taiwanese junior high school girl of fifteen, shoulder-length black hair with a small star hair '
@@ -114,6 +119,7 @@ PORTRAITS = [
     ('portraits', 'hero_m', HERO_M + ', holding a softly glowing golden book against the chest.'),
     ('portraits', 'hero_f', HERO_F + ', holding a softly glowing golden book against the chest.'),
     ('portraits', 'zoujing', ZOUJING + '.'),
+    ('portraits', 'jianyong', JIANYONG + ', a small crossbow slung on his back.'),
     ('portraits', 'cheng', CHENG + '.'),
     ('portraits', 'dengmao', DENGMAO + '.'),
     ('portraits', 'leihu', LEIHU + '.'),
@@ -154,10 +160,7 @@ SPRITES = [
     ('units', 'hero_m', HERO_M + ', holding up an open glowing golden book.'),
     ('units', 'hero_f', HERO_F + ', holding up an open glowing golden book.'),
     ('units', 'zoujing', ZOUJING + ', riding a white warhorse and holding a spear.'),
-    ('units', 'militia', 'A young village militia spearman with a red headband, plain blue-grey hemp clothes, a '
-                         'round wooden shield and a spear.'),
-    ('units', 'militia_archer', 'A young village militia archer with a red headband, plain blue-grey hemp clothes, '
-                                'a quiver on the back, holding a wooden bow.'),
+    ('units', 'jianyong', JIANYONG + ', on foot, holding a light wooden crossbow, a rolled bamboo scroll tucked into his belt.'),
     ('units', 'han_rider', 'A Han imperial army cavalryman in red lamellar armor and a red-plumed helmet riding a '
                            'brown horse and holding a spear.'),
     ('units', 'han_archer', 'A Han imperial army crossbowman in red lamellar armor and a small helmet, holding a '

@@ -2,7 +2,8 @@
 // actions as the screen) but knows no tactics beyond "hit what you can,
 // keep the leaders safe, walk villagers and guests out, wait for the wind,
 // keep out of the fire's way, break any altar it can reach, chase down a
-// leader who runs for the gap and send whoever can climb up to the gatehouse".
+// leader who runs for the gap (the leaders stand in it) and send whoever can
+// climb up to the gatehouse".
 import { CLASSES } from '../data/classes.js';
 import { SPELL_POWER } from '../data/spells.js';
 import {
@@ -176,6 +177,14 @@ function act(state, unit, seed) {
   if (careful(unit)) {
     const refugee = recruitTargets(state, unit)[0];
     if (refugee) return recruitUnit(state, unit.uid, refugee.uid);
+    // A leader on the run: stand in the gap he is running for.
+    if (runner(state) && state.escape?.length) {
+      if (state.escape.some(spot => spot.x === unit.x && spot.y === unit.y)) return waitUnit(state, unit.uid);
+      const open = state.escape.filter(spot => !living(state).some(other => other.x === spot.x && other.y === spot.y));
+      const moved = stepToward(state, unit, open.length ? open : state.escape, true);
+      const near = recruitTargets(moved, byUid(moved, unit.uid))[0];
+      return near ? recruitUnit(moved, unit.uid, near.uid) : waitUnit(moved, unit.uid);
+    }
     const friends = living(state).filter(other => commandable(other) && !careful(other) && CLASSES[other.cls].trait !== 'evacuate');
     const moved = stepToward(state, unit, friends.length ? friends : living(state).filter(other => other.side === 'enemy'), true);
     const near = recruitTargets(moved, byUid(moved, unit.uid))[0];

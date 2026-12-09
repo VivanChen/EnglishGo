@@ -5,8 +5,8 @@ import { CLASSES, TERRAIN } from '../data/classes.js';
 import { UNITS } from '../data/units.js';
 import { career, heroStageAt, personalAbilities } from '../data/progression.js';
 import { weaponsAt, weaponsForBattle } from '../data/weapons.js';
-import { GEAR, gearBonus } from '../data/gear.js';
-import { armoryAfter, canWield, equipGear, gearChoices, issuedKit, kitFor, kitOf, trainGear } from './gear.js';
+import { GEAR, gearBonus, gearNeed } from '../data/gear.js';
+import { armoryAfter, canWield, equipGear, gearChoices, idleGear, issuedKit, kitFor, kitOf, smeltExp, smeltGear, smeltTargets, trainGear } from './gear.js';
 import { assignTreasure, ownedTreasures } from './treasures.js';
 import {
   aiStep, allActed, allyStep, attackUnit, battleRank, canAct, canEvacuate, cancelMove, castSpell, createBattle, drillGains, endPlayerPhase, enemyStep, evacuateUnit,
@@ -15,7 +15,7 @@ import {
 import {
   LEVEL_EXP, MAX_LEVEL, addExp, advantage, baseStats, canCounter, effective, enemyLevel, growthRates, inRange, previewAttack, warded,
 } from './combat.js';
-import { enemyMoveRange, planTurn, threatMap } from './ai.js';
+import { enemyMoveRange, planAlly, planTurn, threatMap } from './ai.js';
 import { key, manhattan, parseMap, reachable, stepCost } from './grid.js';
 import { autoPlay } from './testBot.js';
 import { fireDanger } from './fire.js';
@@ -85,7 +85,7 @@ describe('combat', () => {
         expect(Number.isInteger(score) && score >= 1 && score <= 100).toBe(true);
       }
     }
-    const troops = ['militia', 'militia_archer', 'han_archer', 'yt_soldier', 'yt_archer', 'yt_rider', 'yt_brute', 'yt_taoist', 'refugee'];
+    const troops = ['jianyong', 'han_archer', 'han_soldier', 'yt_soldier', 'yt_archer', 'yt_rider', 'yt_brute', 'yt_taoist', 'refugee'];
     for (const id of troops) {
       expect(growthRates(UNITS[id]).atk).toBeLessThan(growthRates(UNITS.guanyu).atk);
       const side = id.startsWith('yt_') || id === 'refugee' ? 'enemy' : 'player';
@@ -149,7 +149,8 @@ describe('combat', () => {
     expect(career('cavalry', 11, 0, 'guanyu').name).toBe('偃月騎將');
     expect(career('infantry', 12, 0, 'zhangfei').name).toBe('萬人敵');
     expect(career('lord', 6, 0, 'liubei').next).toBe('Lv 12 → 仁德之君（防禦 +1、策略力 +3）');
-    expect(career('infantry', 12, 0, 'militia').name).toBe('近衛步兵');
+    expect(career('infantry', 12, 0, 'han_soldier').name).toBe('近衛步兵');
+    expect(career('archer', 12, 0, 'jianyong').name).toBe('昭德將軍');
   });
 
   it('awards the strategist each story bonus once and uses the awakened stats through later level-ups', () => {
@@ -174,8 +175,8 @@ describe('combat', () => {
   });
 
   it('gives archers more range on high ground and no adjacent shots', () => {
-    const state = createBattle(tiny({ id: 'archer', map: ['h....'], deploy: [{ id: 'militia_archer', x: 0, y: 0 }, { id: 'liubei', x: 0, y: 0 }], enemies: [{ id: 'yt_soldier', x: 4, y: 0 }] }));
-    const archer = findUnit(state, 'militia_archer');
+    const state = createBattle(tiny({ id: 'archer', map: ['h....'], deploy: [{ id: 'jianyong', x: 0, y: 0 }, { id: 'liubei', x: 0, y: 0 }], enemies: [{ id: 'yt_soldier', x: 4, y: 0 }] }));
+    const archer = findUnit(state, 'jianyong');
     expect(effective(state, archer).range).toEqual([2, 4]);
     expect(inRange(state, archer, { x: 1, y: 0 })).toBe(false);
     expect(inRange(state, archer, { x: 4, y: 0 })).toBe(true);
@@ -422,9 +423,9 @@ describe('battle', () => {
     const state = createBattle(ZHUO, { seed: 1 });
     Object.assign(state, { outcome: 'victory', turn: 5, bonus: [{ done: true }, { done: true }, { done: true }] });
     const clean = battleRank(state);
-    state.stats.retreated = ['militia'];
+    state.stats.retreated = ['han_archer'];
     expect(battleRank(state)).toBe(clean);
-    state.stats.retreated = ['militia', 'zhangfei'];
+    state.stats.retreated = ['han_archer', 'jianyong'];
     expect(battleRank(state)).not.toBe(clean);
   });
 
@@ -495,8 +496,8 @@ describe('one-tap attack', () => {
   });
 
   it('keeps an archer where it stands when the foe is already in range', () => {
-    const state = field([{ id: 'militia_archer', x: 0, y: 1 }, { id: 'liubei', x: 6, y: 0 }, { id: 'hero', x: 6, y: 2 }], { x: 2, y: 1 });
-    expect(strikeSpot(state, findUnit(state, 'militia_archer'), findUnit(state, 'yt_soldier'))).toEqual({ x: 0, y: 1 });
+    const state = field([{ id: 'jianyong', x: 0, y: 1 }, { id: 'liubei', x: 6, y: 0 }, { id: 'hero', x: 6, y: 2 }], { x: 2, y: 1 });
+    expect(strikeSpot(state, findUnit(state, 'jianyong'), findUnit(state, 'yt_soldier'))).toEqual({ x: 0, y: 1 });
   });
 
   it('has no spot for a foe out of reach, an ally, or a unit that has already moved', () => {
@@ -515,7 +516,7 @@ describe('qingzhou', () => {
     let state = createBattle(QINGZHOU, { roster, seed: 3 });
     expect(findUnit(state, 'guanyu')).toBeNull();
     // Reaching the north before the gong opens nothing.
-    const archer = findUnit(state, 'militia_archer');
+    const archer = findUnit(state, 'jianyong');
     Object.assign(archer, { x: 7, y: 3 });
     state = waitUnit(state, archer.uid);
     expect(state.fired).not.toContain('sally');
@@ -536,8 +537,8 @@ describe('qingzhou', () => {
     expect(after.atk).toBeCloseTo(before.atk * 0.8);
     expect(after.def).toBeCloseTo(before.def * 0.8);
     // Pushing back to the walls brings Gong Jing's garrison out and wakes Guan Hai.
-    const militia = findUnit(state, 'militia');
-    state = waitUnit(moveUnit(state, militia.uid, 6, 3), militia.uid);
+    const hero = findUnit(state, 'hero');
+    state = waitUnit(moveUnit(state, hero.uid, 6, 3), hero.uid);
     expect(state.fired).toContain('sally');
     expect(['han_soldier', 'han_rider'].map(id => findUnit(state, id)?.side)).toEqual(['player', 'player']);
     expect(findUnit(state, 'guanhai').ai.awake).toBe(true);
@@ -601,7 +602,7 @@ describe('yingchuan', () => {
   const field = (extra = {}) => tiny({
     id: 'field', fire: { wind: 'north', burn: 2, damage: 0.2, arrows: true },
     map: ['ggggg', 'ggggg', 'ggggg', '.....', '.....'],
-    deploy: [{ id: 'militia_archer', x: 2, y: 4, lv: 5 }, { id: 'liubei', x: 0, y: 4 }, { id: 'hero', x: 4, y: 4 }],
+    deploy: [{ id: 'jianyong', x: 2, y: 4, lv: 5 }, { id: 'liubei', x: 0, y: 4 }, { id: 'hero', x: 4, y: 4 }],
     enemies: [{ id: 'yt_soldier', x: 2, y: 2, lv: 3, ai: { type: 'hold', radius: 1 } }, { id: 'yt_soldier', x: 2, y: 0, lv: 3, ai: { type: 'hold', radius: 1 } }],
     events: [{ id: 'wind', when: { start: true }, do: [{ wind: true }] }],
     ...extra,
@@ -610,15 +611,18 @@ describe('yingchuan', () => {
   it('lights the grass with fire arrows only once the south wind rises', () => {
     let state = createBattle(YINGCHUAN);
     const sentry = state.units.find(unit => unit.id === 'yt_archer' && unit.x === 4 && unit.y === 7);
-    const early = attackUnit(state, findUnit(state, 'militia_archer').uid, sentry.uid);
+    const early = attackUnit(state, findUnit(state, 'jianyong').uid, sentry.uid);
     expect(early.map.tiles[7][4]).toBe('grass');
     expect(early.stats.struckEarly).toBe(true);
 
+    // Lu Zhi's crossbowmen hold their fire until the wind rises.
     state = endPlayerPhase(state);
-    while (state.phase === 'enemy') state = enemyStep(state);
+    expect(findUnit(state, 'han_archer')).toMatchObject({ ally: true });
+    while (state.phase !== 'player') state = aiStep(state);
+    expect(state.map.tiles.flat().filter(tile => tile === 'blaze')).toHaveLength(0);
     expect(state.fire.wind).toBe('north');
     expect(state.fx.some(fx => fx.type === 'wind')).toBe(true);
-    const shot = attackUnit(state, findUnit(state, 'militia_archer').uid, sentry.uid);
+    const shot = attackUnit(state, findUnit(state, 'jianyong').uid, sentry.uid);
     expect(shot.map.tiles[7][4]).toBe('blaze');
     expect(shot.stats.struckEarly).toBe(false);
     expect(shot.fired).toContain('fire');
@@ -629,7 +633,7 @@ describe('yingchuan', () => {
   it('spreads two tiles downwind and sideways through grass, scorches whoever stands in it and burns out to ashes', () => {
     let state = createBattle(field());
     const front = state.units.find(unit => unit.side === 'enemy' && unit.y === 2), back = state.units.find(unit => unit.side === 'enemy' && unit.y === 0);
-    state = attackUnit(state, findUnit(state, 'militia_archer').uid, front.uid);
+    state = attackUnit(state, findUnit(state, 'jianyong').uid, front.uid);
     expect(state.map.tiles[2][2]).toBe('blaze');
     expect([...fireDanger(state)].sort()).toEqual(['1,2', '2,0', '2,1', '3,2']);
 
@@ -651,17 +655,17 @@ describe('yingchuan', () => {
   it('never burns our own troops below 1, and the fireproof cloth keeps its bearer unhurt', () => {
     let state = createBattle(field({
       deploy: [
-        { id: 'militia_archer', x: 2, y: 4, lv: 5 }, { id: 'liubei', x: 1, y: 2 }, { id: 'hero', x: 4, y: 4 },
-        { id: 'militia', x: 3, y: 2, equip: 'fireCloth' },
+        { id: 'jianyong', x: 2, y: 4, lv: 5 }, { id: 'liubei', x: 1, y: 2 }, { id: 'hero', x: 4, y: 4 },
+        { id: 'zhangfei', x: 3, y: 2, equip: 'fireCloth' },
       ],
     }));
     Object.assign(findUnit(state, 'liubei'), { hp: 3 });
-    state = attackUnit(state, findUnit(state, 'militia_archer').uid, state.units.find(unit => unit.side === 'enemy' && unit.y === 2).uid);
-    const militia = findUnit(state, 'militia').hp;
+    state = attackUnit(state, findUnit(state, 'jianyong').uid, state.units.find(unit => unit.side === 'enemy' && unit.y === 2).uid);
+    const cloaked = findUnit(state, 'zhangfei').hp;
     state = endPlayerPhase(state);
     expect(state.map.tiles[2][1]).toBe('blaze');
     expect(findUnit(state, 'liubei')).toMatchObject({ hp: 1, out: false });
-    expect(findUnit(state, 'militia').hp).toBe(militia);
+    expect(findUnit(state, 'zhangfei').hp).toBe(cloaked);
     expect(state.stats.alliesBurned).toBe(1);
     expect(state.outcome).toBeNull();
   });
@@ -928,6 +932,40 @@ describe('allies and difficulty', () => {
     expect(findUnit(state, 'zoujing').x).toBeGreaterThan(6);
   });
 
+  it('has a hurt ally hang back from a steady line but press the attack once the enemy is in disarray', () => {
+    const scenario = tiny({
+      id: 'press', map: ['........', '........', '........'],
+      deploy: [{ id: 'liubei', x: 0, y: 0 }, { id: 'hero', x: 0, y: 2 }, { id: 'zoujing', x: 1, y: 1, lv: 5 }],
+      enemies: [0, 1, 2].map(y => ({ id: 'yt_soldier', x: 6, y, lv: 8, ai: { type: 'hold', radius: 0 } })),
+      allies: { zoujing: {} },
+    });
+    const plan = panic => {
+      const state = endPlayerPhase(createBattle(scenario, { seed: 3 }));
+      const zoujing = findUnit(state, 'zoujing');
+      zoujing.hp = Math.round(zoujing.stats.maxHp * 0.45);
+      if (panic) for (const foe of state.units.filter(unit => unit.side === 'enemy')) foe.buffs.push({ type: 'panic', turns: 2 });
+      return planAlly(state, zoujing);
+    };
+    // Nowhere safe and under half strength: back to our lines.
+    expect(plan(false).act).toBeNull();
+    expect(plan(false).to.x).toBeLessThan(1);
+    // The same line thrown into disarray (the gong's ambush): in he goes.
+    expect(plan(true).act).toMatchObject({ type: 'attack' });
+  });
+
+  it('has an ally splash an altar it can reach with the blood', () => {
+    const scenario = tiny({
+      id: 'allyaltar', map: ['A......', '.......', '......A'],
+      sorcery: { altars: [{ x: 0, y: 0 }, { x: 6, y: 2 }], summon: 'paper_soldier', lv: 3, cap: 3 },
+      deploy: [{ id: 'liubei', x: 6, y: 0 }, { id: 'hero', x: 5, y: 0 }, { id: 'han_rider', x: 3, y: 1, lv: 6 }],
+      enemies: [{ id: 'zhangbao', x: 0, y: 2, ward: true, ai: { type: 'guard', leash: 0, radius: 1 } }],
+      allies: { han_rider: {} }, win: { defeat: 'zhangbao' },
+    });
+    const state = allyStep(endPlayerPhase(createBattle(scenario, { seed: 3 })));
+    expect(state.fx).toContainEqual(expect.objectContaining({ type: 'altar', uid: findUnit(state, 'han_rider').uid }));
+    expect(state.altars.filter(altar => altar.broken)).toHaveLength(1);
+  });
+
   it('stops the ally phase for an ally’s duel and lets the player fight it for them', () => {
     const scenario = tiny({
       id: 'allyduel', map: ['.....'],
@@ -968,12 +1006,12 @@ describe('allies and difficulty', () => {
   it('has rebels strike the foe in front of them on every difficulty instead of singling out Liu Bei', () => {
     const field = (difficulty, prey) => createBattle(tiny({
       id: 'front', map: ['.......', '.......', '.......'],
-      deploy: [{ id: 'militia', x: 3, y: 1, lv: 3 }, { id: 'liubei', x: 5, y: 1, lv: 3 }, { id: 'hero', x: 6, y: 2 }],
+      deploy: [{ id: 'jianyong', x: 3, y: 1, lv: 3 }, { id: 'liubei', x: 5, y: 1, lv: 3 }, { id: 'hero', x: 6, y: 2 }],
       enemies: [{ id: 'yt_soldier', x: 2, y: 1, lv: 3, ai: { type: 'charge', ...(prey ? { prey } : {}) } }],
     }), { difficulty, seed: 9 });
     for (const difficulty of ['easy', 'normal', 'hard']) {
       const state = field(difficulty);
-      expect(planTurn(state, findUnit(state, 'yt_soldier')).act.target).toBe(findUnit(state, 'militia').uid);
+      expect(planTurn(state, findUnit(state, 'yt_soldier')).act.target).toBe(findUnit(state, 'jianyong').uid);
     }
     // A scenario can still send a unit after him.
     const hunt = field('normal', 'liubei');
@@ -982,10 +1020,9 @@ describe('allies and difficulty', () => {
 });
 
 describe('balance', () => {
-  // Wins the greedy bot must reach on seeds 100–135. Quyang on normal wins
-  // 14 of 36 seeds with allies acting on their own, as it did before; these
-  // six seeds happen to hold two of them. Zhuo on easy wins 16 of 18 seeds
-  // with both sides armed; two of the losses fall on these six.
+  // Wins the greedy bot must reach on seeds 100–135. Over 18 seeds (every
+  // seventh from 100) it wins Zhuo on easy 17 times, Quyang on normal 13 and
+  // Openside on normal 16; each floor sits at or below what these six give.
   const FLOOR = {
     zhuo: { easy: 4, normal: 4, hard: 0 }, daxing: { easy: 5, normal: 2, hard: 0 }, qingzhou: { easy: 4, normal: 2, hard: 0 },
     yingchuan: { easy: 5, normal: 3, hard: 0 }, guangzong: { easy: 5, normal: 4, hard: 0 }, quyang: { easy: 5, normal: 2, hard: 0 },
@@ -1015,8 +1052,9 @@ describe('weapons and armour', () => {
     expect(zhangjiao.weapon).toMatchObject({ item: 'nineStaff' });
     expect(issuedKit('yt_soldier', 9, true).weapon.lv).toBe(issuedKit('yt_soldier', 9).weapon.lv - 1);
     expect(findUnit(createBattle(ZHUO), 'elder').weapon).toBeNull();
-    expect(canWield('militia', 'bigSaber')).toBe(true);
-    expect(canWield('militia_archer', 'bigSaber')).toBe(false);
+    expect(canWield('zhangfei', 'bigSaber')).toBe(true);
+    expect(canWield('jianyong', 'bigSaber')).toBe(false);
+    expect(canWield('jianyong', 'hornBow')).toBe(true);
     expect(canWield('zhangfei', 'qinglong')).toBe(false);
     expect(canWield('hero', 'nineStaff')).toBe(true);
   });
@@ -1055,25 +1093,56 @@ describe('weapons and armour', () => {
 
   it('hands shared gear between troops of the right kind; standard issue and own weapons stay put', () => {
     const save = {
-      step: 5, roster: { zhangfei: { lv: 6 }, militia: { lv: 3 }, liubei: { lv: 5 }, guanyu: { lv: 6 } },
-      armory: { 'zhuo:bigSaber': { item: 'bigSaber', lv: 2, exp: 3 } },
+      step: 5, roster: { zhangfei: { lv: 6 }, jianyong: { lv: 3 }, liubei: { lv: 5 }, guanyu: { lv: 6 } },
+      armory: { 'daxing:ironMail': { item: 'ironMail', lv: 2, exp: 3 }, 'zhuo:bigSaber': { item: 'bigSaber', lv: 1, exp: 0 } },
     };
     expect(kitOf(save, 'zhangfei').weapon.item).toBe('serpent');
-    expect(gearChoices(save, 'militia', 'weapon').map(gear => gear.item)).toEqual(['saber', 'bigSaber']);
     expect(gearChoices(save, 'zhangfei', 'weapon').map(gear => gear.item)).toEqual(['saber', 'bigSaber', 'serpent']);
     expect(gearChoices(save, 'liubei', 'weapon').map(gear => gear.item)).toEqual(['ironSword', 'twinSwords']);
-    const militia = equipGear(save, 'militia', 'weapon', 'zhuo:bigSaber');
-    expect(kitOf(militia, 'militia').weapon).toMatchObject({ item: 'bigSaber', lv: 2, exp: 3 });
-    // Zhang Fei takes it over: the militia falls back on his own saber, at the level it had.
-    const taken = equipGear(militia, 'zhangfei', 'weapon', 'zhuo:bigSaber');
-    expect(kitOf(taken, 'zhangfei').weapon.item).toBe('bigSaber');
-    expect(kitOf(taken, 'militia').weapon).toMatchObject({ uid: 'militia:weapon', item: 'saber' });
-    expect(taken.armory.serpent).toMatchObject({ item: 'serpent' });
-    expect(equipGear(taken, 'liubei', 'weapon', 'zhuo:bigSaber')).toBe(taken);
-    expect(equipGear(taken, 'militia', 'weapon', 'serpent')).toBe(taken);
+    expect(gearChoices(save, 'liubei', 'armor').map(gear => gear.item)).toEqual(['leather', 'ironMail']);
+    expect(gearChoices(save, 'jianyong', 'armor').map(gear => gear.item)).toEqual(['clothRobe']);
+    const worn = equipGear(save, 'liubei', 'armor', 'daxing:ironMail');
+    expect(kitOf(worn, 'liubei').armor).toMatchObject({ item: 'ironMail', lv: 2, exp: 3 });
+    // Zhang Fei takes it over: Liu Bei falls back on his own leather, at the level it had.
+    const taken = equipGear(worn, 'zhangfei', 'armor', 'daxing:ironMail');
+    expect(kitOf(taken, 'zhangfei').armor.item).toBe('ironMail');
+    expect(kitOf(taken, 'liubei').armor).toMatchObject({ uid: 'liubei:armor', item: 'leather' });
+    expect(equipGear(taken, 'jianyong', 'armor', 'daxing:ironMail')).toBe(taken);
+    expect(equipGear(taken, 'liubei', 'weapon', 'serpent')).toBe(taken);
     // In battle he carries what the roster gave him.
     const battle = createBattle(DAXING, { roster: taken.roster, armory: taken.armory });
-    expect(findUnit(battle, 'zhangfei').weapon).toMatchObject({ uid: 'zhuo:bigSaber', item: 'bigSaber', lv: 2 });
+    expect(findUnit(battle, 'zhangfei').armor).toMatchObject({ uid: 'daxing:ironMail', item: 'ironMail', lv: 2 });
     expect(kitFor('guanyu', { forged: ['qinglong'], lv: 9 }).weapon).toMatchObject({ uid: 'qinglong', lv: 4 });
+  });
+
+  it('keeps the brothers’ own weapons above anything the rebels carry', () => {
+    for (const [id, own] of [['liubei', 'twinSwords'], ['guanyu', 'qinglong'], ['zhangfei', 'serpent']]) {
+      for (const item of Object.keys(GEAR).filter(other => GEAR[other].from && canWield(id, other, 'weapon'))) {
+        expect(GEAR[item].atk).toBeLessThanOrEqual(GEAR[own].atk);
+      }
+    }
+    // Every rebel general carries a prize of his own.
+    for (const id of Object.keys(UNITS).filter(other => UNITS[other].general)) {
+      expect(Object.values(GEAR).some(item => item.from === id)).toBe(true);
+    }
+  });
+
+  it('melts idle seized gear into gear that can still grow, never a hero’s own or gear in use', () => {
+    const save = {
+      step: 5, roster: { zhangfei: { lv: 6 }, liubei: { lv: 5, armor: 'daxing:ironMail' }, guanyu: { lv: 6 }, hero: { lv: 5 }, jianyong: { lv: 4 } },
+      armory: { 'daxing:ironMail': { item: 'ironMail', lv: 1, exp: 0 }, 'daxing:steelSpear': { item: 'steelSpear', lv: 2, exp: 0 }, 'zhuo:bigSaber': { item: 'bigSaber', lv: 1, exp: 0 } },
+    };
+    expect(idleGear(save).map(gear => gear.uid).sort()).toEqual(['daxing:steelSpear', 'zhuo:bigSaber']);
+    expect(smeltExp({ item: 'steelSpear', lv: 2 })).toBe(18);
+    expect(smeltTargets(save, 'daxing:ironMail')).toEqual([]);
+    expect(smeltTargets(save, 'serpent')).toEqual([]);
+    const before = kitOf(save, 'guanyu').weapon;
+    const melted = smeltGear(save, 'daxing:steelSpear', 'guanyu');
+    expect(melted.armory['daxing:steelSpear']).toBeUndefined();
+    expect(kitOf(melted, 'guanyu').weapon).toMatchObject({ item: 'qinglong', lv: before.lv + 1, exp: 18 - gearNeed(before.lv) });
+    expect(smeltGear(melted, 'daxing:steelSpear', 'guanyu')).toBe(melted);
+    // Weapons go into weapons only.
+    expect(smeltGear(melted, 'zhuo:bigSaber', 'nobody')).toBe(melted);
+    expect(smeltTargets(melted, 'zhuo:bigSaber').sort()).toEqual(['guanyu', 'hero', 'jianyong', 'liubei', 'zhangfei']);
   });
 });

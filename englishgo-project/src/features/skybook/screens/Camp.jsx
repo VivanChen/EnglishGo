@@ -15,12 +15,12 @@ import Armory from './Armory.jsx';
 import Treasury from './Treasury.jsx';
 import { IMG, Portrait, UnitAbilities, fill, heroArt } from './common.jsx';
 
-const ROSTER = ['liubei', 'guanyu', 'zhangfei', 'hero', 'militia'];
+const ROSTER = ['liubei', 'guanyu', 'zhangfei', 'hero', 'jianyong'];
 const ROUNDS = 3;
 
 // A night in camp between battles: look over the troops, and let Zhang Fei
 // quiz the strategist on words for a few spare herbs.
-export default function Camp({ save, profile, pool, speak, onEquip, onArm, onEarnTreasure, onDone, onSave }) {
+export default function Camp({ save, profile, pool, speak, onEquip, onArm, onSmelt, onEarnTreasure, onDone, onSave }) {
   const [stage, setStage] = useState('camp');
   const [round, setRound] = useState(0);
   const [score, setScore] = useState(0);
@@ -78,7 +78,7 @@ export default function Camp({ save, profile, pool, speak, onEquip, onArm, onEar
           <UnitAbilities id={id} lv={lv} heroStage={heroStage}/>
         </article>;
       })}</div>
-      {onArm && <Armory save={save} onArm={onArm} onEquip={onEquip}/>}
+      {onArm && <Armory save={save} onArm={onArm} onEquip={onEquip} onSmelt={onSmelt}/>}
       <Treasury save={save}/>
 
       {stage === 'camp' && <div className="sb-camp-talk">

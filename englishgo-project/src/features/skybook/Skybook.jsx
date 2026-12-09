@@ -6,10 +6,11 @@ import { CAMPAIGN } from './data/story.js';
 import { heroStageAt, heroStageForBattle } from './data/progression.js';
 import { WEAPONS, weaponsAt, weaponsForBattle } from './data/weapons.js';
 import { CLASSES } from './data/classes.js';
+import { UNITS } from './data/units.js';
 import { battleRank, charmsFor, createBattle, rosterAfter } from './engine/battle.js';
 import { DIFFICULTY, battleStats } from './engine/combat.js';
 import { assignTreasure, collectTreasures, ownedTreasures } from './engine/treasures.js';
-import { armoryAfter, equipGear, issuedKit, kitFor } from './engine/gear.js';
+import { armoryAfter, equipGear, issuedKit, kitFor, smeltGear } from './engine/gear.js';
 import { play, setSoundEnabled } from './sound.js';
 import Battle from './screens/Battle.jsx';
 import Briefing from './screens/Briefing.jsx';
@@ -30,6 +31,53 @@ export const DEFAULT_SAVE = {
   settings: { sfx: true, speed: 1, voice: true, narration: true, music: true, cinema: true, autoStory: false },
 };
 
+// Saves from before Jian Yong joined: the village archer's progress and gear
+// pass to him, the village spearman leaves, and the government troops Liu Bei
+// once commanded go back to their own officers.
+const RENAMED = { militia_archer: 'jianyong' };
+const DISMISSED = ['militia', 'han_archer', 'han_rider'];
+const renameUid = uid => {
+  const [owner, ...rest] = String(uid).split(':');
+  return RENAMED[owner] && rest.length ? [RENAMED[owner], ...rest].join(':') : uid;
+};
+
+function migrateRoster(roster = {}) {
+  const next = {};
+  for (const [id, entry] of Object.entries(roster)) {
+    if (DISMISSED.includes(id)) continue;
+    const to = RENAMED[id] || id;
+    if (RENAMED[id] && roster[to]) continue;
+    next[to] = {
+      ...entry,
+      ...(entry.weapon ? { weapon: renameUid(entry.weapon) } : {}),
+      ...(entry.armor ? { armor: renameUid(entry.armor) } : {}),
+    };
+  }
+  return next;
+}
+
+function migrateArmory(armory = {}) {
+  const dismissed = uid => DISMISSED.includes(String(uid).split(':')[0]);
+  return Object.fromEntries(Object.entries(armory).filter(([uid]) => !dismissed(uid)).map(([uid, gear]) => [renameUid(uid), gear]));
+}
+
+function migrateBattle(state) {
+  if (!state?.units) return state;
+  const ours = unit => unit.side === 'player' && !unit.ally;
+  const units = state.units.filter(unit => !(ours(unit) && unit.id === 'militia')).map(unit => {
+    if (!ours(unit) || !RENAMED[unit.id]) return unit;
+    const id = RENAMED[unit.id];
+    const gear = slot => (unit[slot]?.uid ? { [slot]: { ...unit[slot], uid: renameUid(unit[slot].uid) } } : {});
+    return { ...unit, id, tag: unit.tag === unit.id ? id : unit.tag, name: UNITS[id].name, title: UNITS[id].title || CLASSES[UNITS[id].cls].name, trait: UNITS[id].trait || null, ...gear('weapon'), ...gear('armor') };
+  });
+  const retreated = (state.stats?.retreated || []).filter(id => id !== 'militia').map(id => RENAMED[id] || id);
+  return { ...state, units, ...(state.stats ? { stats: { ...state.stats, retreated } } : {}) };
+}
+
+const needsMigration = save => [...Object.keys(RENAMED), ...DISMISSED].some(id => save.roster?.[id])
+  || Object.keys(save.armory || {}).some(uid => [...Object.keys(RENAMED), ...DISMISSED].includes(uid.split(':')[0]))
+  || save.suspended?.units?.some(unit => unit.side === 'player' && !unit.ally && (RENAMED[unit.id] || unit.id === 'militia'));
+
 // Fill in what an older or partial save lacks.
 export function normalizeSave(saved = {}) {
   const merged = {
@@ -38,6 +86,11 @@ export function normalizeSave(saved = {}) {
     items: { ...DEFAULT_SAVE.items, ...(saved.items || {}) },
     settings: { ...DEFAULT_SAVE.settings, ...(saved.settings || {}) },
   };
+  if (needsMigration(merged)) {
+    merged.roster = migrateRoster(merged.roster);
+    merged.armory = migrateArmory(merged.armory);
+    merged.suspended = migrateBattle(merged.suspended);
+  }
   if (!CAMPAIGN[merged.step]) merged.step = 0;
   // JSON turns the easy mode's unlimited undo into null.
   if (merged.suspended && merged.suspended.undo == null) merged.suspended = { ...merged.suspended, undo: Infinity };
@@ -183,6 +236,7 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   const setSetting = useCallback((key, value) => setSave(previous => ({ ...previous, settings: { ...previous.settings, [key]: value } })), []);
   const equip = useCallback((item, bearer) => setSave(previous => assignTreasure(previous, item, bearer)), []);
   const arm = useCallback((id, slot, uid) => setSave(previous => equipGear(previous, id, slot, uid)), []);
+  const smelt = useCallback((uid, id) => setSave(previous => smeltGear(previous, uid, id)), []);
   const earnTreasure = useCallback(item => setSave(previous => ({
     ...previous, treasures: collectTreasures(ownedTreasures(previous), item),
   })), []);
@@ -282,21 +336,21 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
       autoRead={settings.narration} onNarration={value => setSetting('narration', value)}
       autoPlay={Boolean(settings.autoStory)} onAutoPlay={value => setSetting('autoStory', value)} onDone={advance}
       paused={Boolean(slotSheet)} onSave={saveHere}/>;
-    else if (entry.type === 'camp') screen = <Camp key={`camp-${save.step}-${screenKey}`} save={save} onEquip={equip} onArm={arm} onSave={saveHere} onEarnTreasure={earnTreasure} profile={save.profile} pool={pool} speak={speak} onDone={({ herbs, words }) => {
+    else if (entry.type === 'camp') screen = <Camp key={`camp-${save.step}-${screenKey}`} save={save} onEquip={equip} onArm={arm} onSmelt={smelt} onSave={saveHere} onEarnTreasure={earnTreasure} profile={save.profile} pool={pool} speak={speak} onDone={({ herbs, words }) => {
       for (const word of words) trackWeak?.(word.w, word.ok ? -1 : 1);
       setSave(previous => ({
         ...previous, items: { ...previous.items, herb: (previous.items.herb || 0) + herbs },
         missed: [], step: previous.step + 1,
       }));
     }}/>;
-    else if (entry.type === 'briefing') screen = <Briefing key={`brief-${save.step}-${screenKey}`} id={entry.id} save={save} onEquip={equip} onArm={arm} onSave={saveHere} speak={speak} onStart={({ marks, undo }) => {
+    else if (entry.type === 'briefing') screen = <Briefing key={`brief-${save.step}-${screenKey}`} id={entry.id} save={save} onEquip={equip} onArm={arm} onSmelt={smelt} onSave={saveHere} speak={speak} onStart={({ marks, undo }) => {
       setSave(previous => ({ ...previous, briefing: { ...previous.briefing, [entry.id]: { marks, undo } }, step: previous.step + 1 }));
     }}/>;
     else if (entry.type === 'battle') {
       if (result) screen = <Result result={result} profile={save.profile} speak={speak} onContinue={() => { play('pick'); keepVictory(); }} onRetry={retry} onTitle={toTitle}/>;
       else if (battle) screen = <Battle key={`battle-${screenKey}-${save.step}`} initial={battle} profile={save.profile} pool={pool} settings={settings} onSetting={setSetting} speak={speak} onSuspend={suspend} onEnd={battleEnded} onQuit={leaveBattle} onSlots={openSlots}/>;
       else screen = <div className="sb-loading">佈陣中……</div>;
-    } else screen = <EndScreen save={save} onEquip={equip} onArm={arm} onTitle={() => setView('title')}/>;
+    } else screen = <EndScreen save={save} onEquip={equip} onArm={arm} onSmelt={smelt} onTitle={() => setView('title')}/>;
   } else screen = <TitleScreen save={save} settings={settings} onSetting={setSetting} onBack={onBack} onNew={() => setView('new')} onContinue={() => { setBattle(null); setView('play'); }}
     onLoad={() => openSlots('load')}/>;
 

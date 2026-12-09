@@ -659,7 +659,7 @@ export function useItem(input, uid, itemId, targetUid) {
 }
 
 // Liu Bei or the strategist can talk a famine refugee into laying down arms.
-export const recruitTargets = (state, unit) => (unit && (unit.id === 'liubei' || unit.trait === 'skybook')
+export const recruitTargets = (state, unit) => (unit && (unit.id === 'liubei' || unit.trait === 'skybook' || unit.trait === 'eloquence')
   ? living(state).filter(other => other.side !== unit.side && CLASSES[other.cls].trait === 'surrender' && manhattan(other, unit) === 1)
   : []);
 
@@ -976,8 +976,8 @@ function startPlayerTurn(state) {
 
 export const allActed = state => living(state).filter(commandable).every(unit => unit.acted);
 
-// Named officers who fell back. Rank only counts them: militia are expected
-// to give way.
+// Named officers who fell back. Rank only counts them: nameless troops are
+// expected to give way.
 export const namedRetreats = state => state.stats.retreated.filter(id => !UNITS[id]?.generic);
 
 // Battle rank: S needs a clean, quick win with most objectives.

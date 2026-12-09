@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import Skybook, { battleFor } from './Skybook.jsx';
+import Skybook, { battleFor, normalizeSave } from './Skybook.jsx';
 import { DAXING, GUANGZONG, ZHUO } from './data/scenarios.js';
 import { createBattle, findUnit } from './engine/battle.js';
 
@@ -113,13 +113,13 @@ it('arms the units of a battle saved before weapons and armour', () => {
   for (const unit of suspended.units) { unit.weapon = ['liubei', 'guanyu', 'zhangfei'].includes(unit.id) ? { liubei: 'twinSwords', guanyu: 'qinglong', zhangfei: 'serpent' }[unit.id] : null; delete unit.armor; }
   const resumed = battleFor({ step: 6, suspended, roster: {}, armory: {} }, 'daxing');
   expect(findUnit(resumed, 'guanyu')).toMatchObject({ weapon: { item: 'qinglong' }, armor: { item: 'leather' } });
-  expect(findUnit(resumed, 'militia').weapon.item).toBe('saber');
+  expect(findUnit(resumed, 'jianyong').weapon.item).toBe('huntBow');
   expect(findUnit(resumed, 'cheng').armor.item).toBe('ironMail');
 });
 
 it('puts the forged weapons in the brothers’ hands and lets the briefing hand out seized gear', async () => {
   localStorage.setItem('eg_skybook_save', JSON.stringify({
-    step: 4, settings: QUIET, roster: { zhangfei: { lv: 6, weapon: 'zhuo:bigSaber' }, militia: { lv: 3 }, liubei: { lv: 4 }, guanyu: { lv: 6 }, hero: { lv: 3 } },
+    step: 4, settings: QUIET, roster: { zhangfei: { lv: 6, weapon: 'zhuo:bigSaber' }, jianyong: { lv: 3 }, liubei: { lv: 4 }, guanyu: { lv: 6 }, hero: { lv: 3 } },
     armory: { 'zhuo:bigSaber': { item: 'bigSaber', lv: 1, exp: 0 } },
   }));
   render(<Skybook/>);
@@ -130,8 +130,38 @@ it('puts the forged weapons in the brothers’ hands and lets the briefing hand 
   expect(saved().step).toBe(5);
   expect(saved().roster.zhangfei.weapon).toBeNull();
   expect(fei.value).toBe('serpent');
-  const militia = screen.getByRole('combobox', { name: '鄉勇的武器' });
-  fireEvent.change(militia, { target: { value: 'zhuo:bigSaber' } });
-  expect(saved().roster.militia.weapon).toBe('zhuo:bigSaber');
-  expect(screen.getByRole('combobox', { name: '鄉勇的武器' }).value).toBe('zhuo:bigSaber');
+  fireEvent.change(fei, { target: { value: 'zhuo:bigSaber' } });
+  expect(saved().roster.zhangfei.weapon).toBe('zhuo:bigSaber');
+  expect(screen.getByRole('combobox', { name: '張飛的武器' }).value).toBe('zhuo:bigSaber');
+  // Back to the serpent spear, and the idle saber melted down into it.
+  fireEvent.change(screen.getByRole('combobox', { name: '張飛的武器' }), { target: { value: 'serpent' } });
+  const melt = screen.getByRole('button', { name: '熔鑄大環刀' });
+  expect(melt.disabled).toBe(true);
+  fireEvent.change(screen.getByRole('combobox', { name: '熔鑄大環刀給誰' }), { target: { value: 'zhangfei' } });
+  fireEvent.click(melt);
+  expect(saved().armory['zhuo:bigSaber']).toBeUndefined();
+  expect(saved().armory.serpent).toMatchObject({ item: 'serpent', exp: 12 });
+  expect(screen.queryByRole('button', { name: '熔鑄大環刀' })).toBeNull();
+});
+
+it('hands an old save’s village archer over to Jian Yong and sends the rest home', () => {
+  const suspended = createBattle(DAXING, { seed: 5 });
+  const archer = findUnit(suspended, 'jianyong');
+  Object.assign(archer, { id: 'militia_archer', tag: 'militia_archer', name: '鄉勇弓手', trait: null, weapon: { ...archer.weapon, uid: 'militia_archer:weapon' } });
+  suspended.units.push({ ...archer, uid: 'u99', id: 'militia', tag: 'militia', name: '鄉勇', x: 0, y: 0 });
+  suspended.stats.retreated = ['militia', 'militia_archer'];
+  const save = normalizeSave({
+    step: 6, suspended,
+    roster: { militia: { lv: 4, exp: 10 }, militia_archer: { lv: 5, exp: 20, weapon: 'qingzhou:hornBow', armor: 'militia_archer:armor' }, han_archer: { lv: 7 }, liubei: { lv: 6 } },
+    armory: { 'militia:weapon': { item: 'saber', lv: 2, exp: 0 }, 'militia_archer:armor': { item: 'clothRobe', lv: 3, exp: 4 }, 'qingzhou:hornBow': { item: 'hornBow', lv: 2, exp: 1 }, 'han_archer:weapon': { item: 'huntBow', lv: 2, exp: 0 } },
+  });
+  expect(Object.keys(save.roster).sort()).toEqual(['jianyong', 'liubei']);
+  expect(save.roster.jianyong).toEqual({ lv: 5, exp: 20, weapon: 'qingzhou:hornBow', armor: 'jianyong:armor' });
+  expect(Object.keys(save.armory).sort()).toEqual(['jianyong:armor', 'qingzhou:hornBow']);
+  expect(save.suspended.units.some(unit => unit.id === 'militia' || unit.id === 'militia_archer')).toBe(false);
+  expect(findUnit(save.suspended, 'jianyong')).toMatchObject({ name: '簡雍', trait: 'eloquence', weapon: { uid: 'jianyong:weapon' } });
+  expect(save.suspended.stats.retreated).toEqual(['jianyong']);
+  const resumed = battleFor(save, 'daxing');
+  expect(findUnit(resumed, 'jianyong').stats).toBeTruthy();
+  expect(normalizeSave(save)).toEqual(save);
 });

@@ -33,6 +33,9 @@ const NOISE = 6;
 // front of them rather than run past it to someone further back.
 const REACH = 1;
 const isPrey = (unit, target) => Boolean(unit.ai?.prey && (target.id === unit.ai.prey || target.tag === unit.ai.prey));
+// Troops thrown into disarray (an ambush, the fire, a rout) have no heart for a fight.
+const shaken = unit => Boolean(unit.buffs?.some(buff => buff.type === 'panic'));
+const SHAKEN = 10;
 
 export function isAwake(state, unit) {
   const ai = unit.ai || { type: 'charge' };
@@ -118,15 +121,20 @@ function strikeZone(state, unit, awake) {
   return seen;
 }
 
-// How much harm the enemy could do to `target` on each tile next phase, if
-// every foe that can reach it struck it there.
+// How much harm the enemy could do to `target` on each tile next phase: the
+// two hardest blows among the foes that can reach it (rebels spread their
+// blows along our whole line; more than two rarely gang up on one unit).
+// Shaken troops count for half: they run or waver rather than close in.
+const GANG = 2;
 function harmMap(state, target) {
-  const harm = new Map();
+  const blows = new Map();
   for (const foe of living(state).filter(other => other.side !== target.side && CLASSES[other.cls].range[1] > 0)) {
     const hit = previewAttack(state, foe, target);
-    const dmg = (hit.min + hit.max) / 2;
-    for (const k of strikeZone(state, foe, true)) harm.set(k, (harm.get(k) || 0) + dmg);
+    const dmg = (hit.min + hit.max) / 2 * (shaken(foe) ? 0.5 : 1);
+    for (const k of strikeZone(state, foe, true)) blows.set(k, [...(blows.get(k) || []), dmg]);
   }
+  const harm = new Map();
+  for (const [k, list] of blows) harm.set(k, list.sort((a, b) => b - a).slice(0, GANG).reduce((sum, dmg) => sum + dmg, 0));
   return harm;
 }
 
@@ -143,6 +151,8 @@ function bestAttack(state, unit, tiles, foes, danger = null) {
       const counter = preview.counter ? (preview.counter.min + preview.counter.max) / 2 : 0;
       let score = average + kill * KILL - counter * 0.5 + cover * 12 - scorched(danger, tile) - (tile.steps || 0) * REACH;
       if (isPrey(unit, target)) score += HUNT;
+      // Strike the wavering first, before they find their nerve again.
+      if (shaken(target)) score += SHAKEN;
       score += rnd(state) * NOISE;
       if (!best || score > best.score) best = { score, to: { x: tile.x, y: tile.y }, act: { type: 'attack', target: target.uid } };
     }
@@ -253,12 +263,17 @@ function approach(state, unit, tiles, foes, danger = null) {
 // Before any of that: villagers and guests we must `escort` walk to the exits
 // (fighting on the way only while healthy) and leave; a unit a scenario
 // signal waits for (Sun Jian and the gatehouse) climbs there first; a badly
-// hurt ally falls back to our lines; and at a fire battle nobody stirs before
+// hurt ally falls back to our lines; one that can reach a sorcerer's altar
+// splashes it (see altarPlan); and at a fire battle nobody stirs before
 // the wind rises. Allies never strike refugees: those are ours to talk round.
 // Unlike rebels they mind their lives: they strike only from where they would
-// keep half their troops even if every foe in reach answered. With nowhere
-// that safe, a fresh ally fights from the safest tile it has and a hurt one
-// falls back to our lines.
+// keep 40% of their troops even if the two hardest blows in reach answered.
+// With nowhere that safe, an ally with half its troops or more fights from
+// the safest tile it has and one with fewer falls back to our lines. But
+// when the enemy near them is thrown into disarray (the gong's ambush, the
+// fire, a rout), they press the attack: they will risk all but a fifth of
+// their troops, nobody short of badly hurt falls back, and they go for the
+// wavering first.
 // Returns { to, act } like planTurn, where act may also be { type: 'evacuate' }.
 export function planAlly(state, unit, { escort = false, exits = [], signals = [] } = {}) {
   const ai = unit.ai || (unit.ai = { type: 'charge', post: { x: unit.x, y: unit.y } });
@@ -273,6 +288,10 @@ export function planAlly(state, unit, { escort = false, exits = [], signals = []
   if (!foes.length) return stay;
   const harm = harmMap(state, unit);
   if (unit.hp < unit.stats.maxHp * 0.35) return fallBack(state, unit, tiles, foes, harm, danger);
+  const press = foes.some(foe => shaken(foe) && manhattan(foe, unit) <= effective(state, unit).mov + 3);
+  const keep = press ? PRESS_KEEP : KEEP;
+  const altar = altarPlan(state, unit, tiles, foes, danger);
+  if (altar) return altar;
   if (ai.type === 'follow' && !ai.until?.some(id => state.fired.includes(id))) {
     const plan = followPlan(state, unit, tiles, foes, harm, danger);
     if (plan) return plan;
@@ -280,31 +299,51 @@ export function planAlly(state, unit, { escort = false, exits = [], signals = []
   const awake = isAwake(state, unit);
   if (awake) ai.awake = true;
   if (!awake) return bestAttack(state, unit, [{ x: unit.x, y: unit.y, steps: 0 }], foes, danger) || stay;
-  let ground = safeTiles(unit, tiles, harm);
+  let ground = safeTiles(unit, tiles, harm, keep);
   if (!ground.length) {
-    if (unit.hp < unit.stats.maxHp * 0.6) return fallBack(state, unit, tiles, foes, harm, danger);
+    if (!press && unit.hp < unit.stats.maxHp * 0.5) return fallBack(state, unit, tiles, foes, harm, danger);
     ground = safest(tiles, harm);
   }
-  return bestAttack(state, unit, ground, foes, danger) || advance(state, unit, tiles, foes, harm, danger);
+  // While a sorcerer's altars stand, they are what the allies march on.
+  const altars = (state.altars || []).filter(altar => !altar.broken);
+  return bestAttack(state, unit, ground, foes, danger) || advance(state, unit, tiles, altars.length ? altars : foes, harm, danger, keep);
 }
 
 const harmAt = (harm, tile) => harm.get(key(tile.x, tile.y)) || 0;
-// Where an ally would keep half its troops even if every foe in reach struck it.
-const safeTiles = (unit, tiles, harm) => tiles.filter(tile => harmAt(harm, tile) <= unit.hp - unit.stats.maxHp * 0.5);
+
+// The blood for the sorcerer's altars is Zhu Jun's: his men splash any altar
+// they can reach this turn, if it would leave them a fifth of their troops
+// (its paper soldiers fall with it, so they are no threat there), and march
+// on the altars while any stand.
+function altarPlan(state, unit, tiles, foes, danger) {
+  for (const tile of tiles) {
+    const index = (state.altars || []).findIndex(altar => !altar.broken && altar.x === tile.x && altar.y === tile.y);
+    if (index < 0 || scorched(danger, tile)) continue;
+    const rest = { ...state, units: state.units.filter(other => other.bound !== index) };
+    if (harmAt(harmMap(rest, unit), tile) > unit.hp - unit.stats.maxHp * PRESS_KEEP) continue;
+    const left = foes.filter(foe => foe.bound !== index);
+    return bestAttack(rest, unit, [tile], left, danger) || { to: { x: tile.x, y: tile.y }, act: null };
+  }
+  return null;
+}
+// Where an ally would keep `keep` of its troops even if the foes in reach struck it.
+const KEEP = 0.4;
+const PRESS_KEEP = 0.2;
+const safeTiles = (unit, tiles, harm, keep = KEEP) => tiles.filter(tile => harmAt(harm, tile) <= unit.hp - unit.stats.maxHp * keep);
 const safest = (tiles, harm) => {
   const least = Math.min(...tiles.map(tile => harmAt(harm, tile)));
   return tiles.filter(tile => harmAt(harm, tile) <= least);
 };
 
-// Closes in on the nearest foe, around the enemy's kill zones.
-function advance(state, unit, tiles, foes, harm, danger) {
-  const field = distanceField(state.map, unit.move, foes);
+// Closes in on the nearest of `goals` (foes, or altars), around the enemy's kill zones.
+function advance(state, unit, tiles, goals, harm, danger, keep = KEEP) {
+  const field = distanceField(state.map, unit.move, goals);
   const wary = unit.hp < unit.stats.maxHp * 0.8;
   let best = null;
   for (const tile of tiles) {
     const d = field[tile.y][tile.x];
     const hurt = harmAt(harm, tile);
-    const score = -(Number.isFinite(d) ? d : 99) - (hurt > unit.hp - unit.stats.maxHp * 0.5 ? 20 : 0)
+    const score = -(Number.isFinite(d) ? d : 99) - (hurt > unit.hp - unit.stats.maxHp * keep ? 20 : 0)
       - (wary ? hurt / unit.stats.maxHp * 20 : 0) - scorched(danger, tile);
     if (!best || score > best.score) best = { score, tile };
   }

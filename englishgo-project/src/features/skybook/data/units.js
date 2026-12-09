@@ -34,15 +34,14 @@ export const UNITS = {
     abilities: { strength: 72, leadership: 76, intelligence: 64 },
     sprite: 'zoujing', portrait: 'zoujing',
   },
-  militia: {
-    name: '鄉勇', title: '步兵', generic: true, cls: 'infantry', lv: 2, hpBonus: -2,
-    abilities: { strength: 42, leadership: 40, intelligence: 37 },
-    sprite: 'militia', portrait: 'villager',
-  },
-  militia_archer: {
-    name: '鄉勇弓手', title: '弓兵', generic: true, cls: 'archer', lv: 2, hpBonus: -2,
-    abilities: { strength: 44, leadership: 38, intelligence: 41 },
-    sprite: 'militia_archer', portrait: 'villager',
+  // Jian Yong, a Zhuo man and Liu Bei's friend from boyhood, followed him from
+  // the first day. A talker rather than a fighter: he carries a light crossbow
+  // and can talk refugees into laying down their hoes.
+  jianyong: {
+    name: '簡雍', zi: '憲和', cls: 'archer', trait: 'eloquence', lv: 2,
+    abilities: { strength: 50, leadership: 56, intelligence: 78 },
+    promotions: [{ name: '從事中郎', gains: { atk: 1, int: 2 } }, { name: '昭德將軍', gains: { atk: 2, def: 1, int: 1 } }],
+    sprite: 'jianyong', portrait: 'jianyong',
   },
   han_archer: {
     name: '官軍弩手', title: '弓兵', generic: true, cls: 'archer', lv: 4,

@@ -104,7 +104,7 @@ export function NewGameScreen({ onStart, onBack, hadSave }) {
   </div>;
 }
 
-export function EndScreen({ save, onEquip, onArm, onTitle }) {
+export function EndScreen({ save, onEquip, onArm, onSmelt, onTitle }) {
   const records = save.records || {};
   const heroStage = heroStageAt(save.step);
   const heroLevel = save.roster?.hero?.lv || 1;
@@ -122,7 +122,7 @@ export function EndScreen({ save, onEquip, onArm, onTitle }) {
         <p>{AWAKENINGS.slice(0, heroStage).map(reward => `${reward.event}　${reward.label} +${reward.gain}`).join('　／　')}</p>
         <UnitAbilities id="hero" lv={heroLevel} heroStage={heroStage}/>
       </section>
-      {onArm && <Armory save={save} onArm={onArm} onEquip={onEquip}/>}
+      {onArm && <Armory save={save} onArm={onArm} onEquip={onEquip} onSmelt={onSmelt}/>}
       <Treasury save={save}/>
       <SealsPage lit={lit}/>
       <p className="sb-muted">逆命印記 {lit.length}／{SEALS.length}。下一章「怒鞭督郵」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>

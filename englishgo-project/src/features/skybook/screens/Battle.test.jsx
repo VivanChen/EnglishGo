@@ -78,10 +78,10 @@ it('plays both sides of an exchange and saves the same damage when the player sk
 
 it('locks an attack forecast without spending the turn and leaves the archer’s adjacent tiles out of its high-ground range', () => {
   const { save } = openBattle(state => {
-    Object.assign(findUnit(state, 'militia_archer'), { x: 2, y: 5 });
+    Object.assign(findUnit(state, 'jianyong'), { x: 2, y: 5 });
     Object.assign(findUnit(state, 'yt_soldier'), { x: 6, y: 5 });
   });
-  fireEvent.click(button(/鄉勇弓手/));
+  fireEvent.click(button(/簡雍/));
   fireEvent.click(button('原地攻擊'));
   expect(screen.getByText(/從目前位置攻擊/).textContent).toContain('2–4 格');
   const marked = Array.from(document.querySelectorAll('.sb-ov.is-aim'), node =>
@@ -250,7 +250,7 @@ it('marks allies apart, only describes them when tapped, and gives them a phase 
   const state = createBattle(GUANGZONG, { seed: 7 });
   state.fx = [];
   render(<Battle initial={state} profile={DEFAULT_PROFILE} settings={{ speed: 3, voice: false }} pool={[]} onSuspend={vi.fn()}/>);
-  expect(document.querySelectorAll('.sb-unit.is-ally')).toHaveLength(3);
+  expect(document.querySelectorAll('.sb-unit.is-ally')).toHaveLength(4);
   expect(screen.getByRole('heading', { name: '友軍' })).toBeTruthy();
   fireEvent.click(button(/董卓/));
   expect(document.querySelector('.sb-card.is-ally')).toBeTruthy();

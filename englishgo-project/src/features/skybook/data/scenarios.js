@@ -6,6 +6,8 @@
 
 const T = (who, text, extra = {}) => ({ who, text, ...extra });
 const think = text => ({ who: 'hero', text, think: true });
+// Jian Yong, Liu Bei's oldest friend, makes light of it even as he falls back.
+const JIANYONG_OUT = [T('jianyong', '哎呀，憲和本來就不是打仗的料……玄德，我先退一步！')];
 
 // ─── 序章 · 涿郡初遇之戰 ────────────────────────────────────────────────────
 export const ZHUO = {
@@ -33,7 +35,7 @@ export const ZHUO = {
     { id: 'liubei', x: 8, y: 7, lv: 3 },
     { id: 'guanyu', x: 9, y: 7, lv: 5 },
     { id: 'zhangfei', x: 8, y: 6, lv: 5 },
-    { id: 'militia', x: 7, y: 7, lv: 2 },
+    { id: 'jianyong', x: 7, y: 7, lv: 3 },
   ],
   // The villagers flee to the exits on their own; we can only shield them.
   allies: { elder: {}, lian: {} },
@@ -66,6 +68,7 @@ export const ZHUO = {
     leihu: [T('leihu', '這、這小鬼的書有古怪……撤！快撤！')],
     elder: [T('elder', '哎喲……老骨頭撐不住了……'), T('liubei', '老人家！')],
     lian: [T('lian', '好痛……'), T('liubei', '可惡，竟對孩子下手！')],
+    jianyong: JIANYONG_OUT,
   },
   events: [
     {
@@ -126,8 +129,7 @@ export const DAXING = {
     { id: 'hero', x: 5, y: 11, lv: 3, drill: 1 },
     { id: 'guanyu', x: 7, y: 10, lv: 5, drill: 1 },
     { id: 'zhangfei', x: 6, y: 9, lv: 5, drill: 1 },
-    { id: 'militia', x: 5, y: 9, lv: 2, drill: 2 },
-    { id: 'militia_archer', x: 4, y: 10, lv: 4 },
+    { id: 'jianyong', x: 4, y: 10, lv: 2, drill: 2 },
   ],
   // Zou Jing's relief column (turn 4) fights under his own command.
   allies: { zoujing: {}, han_archer: {} },
@@ -178,7 +180,7 @@ export const DAXING = {
       // 程遠志 only takes the challenge once his officer is down and he is hurt.
       requires: (state, foe) => state.units.some(unit => unit.id === 'dengmao' && unit.out) && foe.hp <= foe.stats.maxHp * 0.6,
       locked: '程遠志：「哼，先打贏我的部將鄧茂再說！」（擊退鄧茂、並讓程遠志兵力低於 60% 後才能單挑）',
-      intro: [T('cheng', '紅臉的，你是何人？'), T('guanyu', '河東關雲長。程遠志，可敢一戰？'), T('cheng', '好大的口氣！看刀！')],
+      intro: [T('cheng', '紅臉的，你是何人？'), T('guanyu', '河東關雲長。程遠志，可敢一戰？'), T('cheng', '好大的口氣！看槍！')],
       win: [{ who: 'narrator', text: '關羽揮動青龍偃月刀，刀光一閃——程遠志落馬敗走！' }, T('guanyu', '（撫鬚）不過如此。')],
       lose: [T('cheng', '哈哈！什麼關雲長，也不過如此！'), T('guanyu', '……是關某輕敵了。')],
     },
@@ -189,7 +191,7 @@ export const DAXING = {
     cheng: [T('cheng', '這群鄉勇……怎麼可能……'), T('rebel', '主帥敗了！快逃啊！')],
     zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
     guanyu: [T('guanyu', '關某……慚愧。')],
-    militia: [T('militia', '對不住，俺撐不住了！')],
+    jianyong: JIANYONG_OUT,
   },
   events: [
     {
@@ -200,7 +202,7 @@ export const DAXING = {
           T('liubei', '反國逆賊，何不早降！拿鋤頭的鄉親們——願降者不殺！'),
           think('演義裡，張飛刺了鄧茂、關羽斬了程遠志……讓他們對上試試！'),
         ] },
-        { tip: '敵將附近有「單挑」機會：讓張飛攻擊鄧茂、關羽攻擊程遠志。拿鋤頭的「流民」可以讓劉備或主角站在旁邊「招降」。' },
+        { tip: '敵將附近有「單挑」機會：讓張飛攻擊鄧茂、關羽攻擊程遠志。拿鋤頭的「流民」可以讓劉備、簡雍或主角站在旁邊「招降」。' },
       ],
     },
     {
@@ -318,8 +320,7 @@ export const QINGZHOU = {
     { id: 'liubei', x: 6, y: 4, lv: 6, minLv: 6 },
     { id: 'zoujing', x: 7, y: 4, lv: 5 },
     { id: 'hero', x: 5, y: 5, lv: 6, minLv: 5 },
-    { id: 'militia', x: 6, y: 5, lv: 4 },
-    { id: 'militia_archer', x: 4, y: 5, lv: 5 },
+    { id: 'jianyong', x: 4, y: 5, lv: 5 },
     { id: 'han_archer', x: 8, y: 5, lv: 4 },
   ],
   // Hidden on the ridges until the gong sounds.
@@ -384,7 +385,7 @@ export const QINGZHOU = {
     guanyu: [T('guanyu', '關某……慚愧。')],
     zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
     zoujing: [T('zoujing', '鄒某先退，玄德保重！')],
-    militia: [T('militia', '對不住，俺撐不住了！')],
+    jianyong: JIANYONG_OUT,
   },
   events: [
     {
@@ -405,7 +406,7 @@ export const QINGZHOU = {
         { spawn: BROTHERS },
         { panic: { rect: [3, 4, 10, 10], turns: 2 } },
         { say: [T('guanyu', '關雲長在此！賊兵哪裡走！'), T('zhangfei', '燕人張翼德來也！哇呀呀——！'), T('rebel', '有、有埋伏！'), think('成功了！就是現在——三路夾擊！')] },
-        { tip: '伏兵發動！山谷裡的黃巾兵陷入「混亂」：攻擊、防禦各 −20%，到下個我方回合結束為止。關羽、張飛這回合就能行動，趁亂殺回去！' },
+        { tip: '伏兵發動！山谷裡的黃巾兵陷入「混亂」：攻擊、防禦各 −20%，到下個我方回合結束為止。關羽、張飛這回合就能行動，趁亂殺回去！鄒靖和官軍弩手也不再後撤，會在「友軍行動」時趁亂反攻。' },
       ],
     },
     {
@@ -494,13 +495,12 @@ export const YINGCHUAN = {
     { id: 'hero', x: 7, y: 11, lv: 7, minLv: 7 },
     { id: 'guanyu', x: 8, y: 10, lv: 8, minLv: 8 },
     { id: 'zhangfei', x: 6, y: 10, lv: 8, minLv: 8 },
-    { id: 'militia', x: 6, y: 9, lv: 5, minLv: 5 },
-    // The archers carry Huangfu Song's fire arrows.
-    { id: 'militia_archer', x: 4, y: 10, lv: 6, minLv: 6 },
-    { id: 'han_archer', x: 10, y: 10, lv: 6, minLv: 6 },
+    // Jian Yong and Lu Zhi's crossbowmen carry Huangfu Song's fire arrows.
+    { id: 'jianyong', x: 4, y: 10, lv: 6, minLv: 6 },
+    { id: 'han_archer', x: 10, y: 10, lv: 6 },
   ],
-  // Cao Cao's riders (turn 6) fight their own way.
-  allies: { caocao: {}, han_rider: {} },
+  // Lu Zhi's crossbowmen hold until the wind; Cao Cao's riders (turn 6) fight their own way.
+  allies: { caocao: {}, han_rider: {}, han_archer: {} },
   enemies: [
     // Zhang Liang's command post on the north hills, beyond the reach of the fire.
     { id: 'zhangliang', x: 7, y: 0, ai: { type: 'guard', leash: 1, radius: 2 } },
@@ -556,7 +556,7 @@ export const YINGCHUAN = {
     caocao: [T('caocao', '曹某先退一步，諸位保重！')],
     guanyu: [T('guanyu', '關某……慚愧。')],
     zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
-    militia: [T('militia', '對不住，俺撐不住了！')],
+    jianyong: JIANYONG_OUT,
   },
   events: [
     {
@@ -565,9 +565,9 @@ export const YINGCHUAN = {
           T('zhangliang', '官軍不敢來？哈哈哈，那就讓他們在外頭吹冷風吧！'),
           T('liubei', '（低聲）全軍噤聲。風未起，誰都不許出手。'),
           T('zhangfei', '（小聲）大哥，俺的蛇矛都快生鏽了……'),
-          think('天書說 wait for the wind。先把弓手帶到草叢邊，等南風一起就放火箭！'),
+          think('天書說 wait for the wind。先讓憲和到草叢邊，等南風一起就放火箭！'),
         ] },
-        { tip: '夜襲潁川：黃巾兵睡在乾草叢裡。第 2 回合會吹起南風——在那之前先別出手，也別走進敵人 2 格以內把他們吵醒。先讓兩名弓兵到草叢邊就位吧！' },
+        { tip: '夜襲潁川：黃巾兵睡在乾草叢裡。第 2 回合會吹起南風——在那之前先別出手，也別走進敵人 2 格以內把他們吵醒。先讓簡雍到草叢邊就位吧！盧植撥來的官軍弩手是友軍，會等風起再一起放箭。' },
       ],
     },
     {
@@ -678,21 +678,21 @@ export const GUANGZONG = {
     { id: 'hero', x: 5, y: 10, lv: 8, minLv: 8 },
     { id: 'guanyu', x: 7, y: 9, lv: 9, minLv: 9 },
     { id: 'zhangfei', x: 6, y: 9, lv: 9, minLv: 9 },
-    { id: 'militia', x: 5, y: 9, lv: 6, minLv: 6 },
-    { id: 'militia_archer', x: 4, y: 10, lv: 7, minLv: 7 },
-    { id: 'han_archer', x: 8, y: 10, lv: 7, minLv: 7 },
+    { id: 'jianyong', x: 4, y: 10, lv: 7, minLv: 7 },
+    { id: 'han_archer', x: 8, y: 10, lv: 7 },
     // The guests, routed and hurt. They are allies: they act on their own.
     { id: 'dongzhuo', x: 6, y: 4, wounded: 0.6 },
     { id: 'liang_rider', x: 5, y: 4, lv: 8, wounded: 0.6 },
     { id: 'liang_rider', x: 7, y: 4, lv: 8, wounded: 0.6 },
   ],
   // Dong Zhuo and his riders make for the camp on their own once we open a way.
-  allies: { dongzhuo: {}, liang_rider: {} },
+  allies: { dongzhuo: {}, liang_rider: {}, han_archer: {} },
   enemies: [
     // Zhang Jiao waits at the city gate until turn 6, or until we come close.
     { id: 'zhangjiao', x: 6, y: 0, ai: { type: 'hold', radius: 2, wakeTurn: 6 } },
     { id: 'yt_taoist', x: 5, y: 1, lv: 9, ai: { type: 'hold', radius: 2, wakeTurn: 6 } },
-    { id: 'yt_taoist', x: 7, y: 1, lv: 9, ai: { type: 'hold', radius: 2, wakeTurn: 6 } },
+    // A second Taoist to heal him on the hard road only.
+    { id: 'yt_taoist', x: 7, y: 1, lv: 9, hardOnly: true, ai: { type: 'hold', radius: 2, wakeTurn: 6 } },
     { id: 'yt_brute', x: 6, y: 1, lv: 9, hardOnly: true, ai: { type: 'hold', radius: 1, wakeTurn: 6 } },
     { id: 'yt_archer', x: 4, y: 1, lv: 9, hardOnly: true, ai: { type: 'hold', radius: 2, wakeTurn: 6 } },
     // The blockade on the bridge and the two shallows.
@@ -728,7 +728,7 @@ export const GUANGZONG = {
     zhangjiao: [T('zhangjiao', '蒼天已死……可是我，還不能死在這裡。撤！'), T('rebel', '天公將軍退了！快回城！')],
     guanyu: [T('guanyu', '關某……慚愧。')],
     zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
-    militia: [T('militia', '對不住，俺撐不住了！')],
+    jianyong: JIANYONG_OUT,
   },
   events: [
     {
@@ -826,7 +826,7 @@ export const QUYANG = {
     'ff.....=....ff',
     'fff..cc=cc.fff',
   ],
-  sorcery: { altars: [{ x: 2, y: 4 }, { x: 7, y: 3 }, { x: 11, y: 4 }], summon: 'paper_soldier', lv: 8, cap: 4 },
+  sorcery: { altars: [{ x: 2, y: 4 }, { x: 7, y: 3 }, { x: 11, y: 4 }], summon: 'paper_soldier', lv: 8, cap: 3 },
   treasure: { x: 0, y: 9, item: 'peachCharm' },
   ambush: [{ x: 13, y: 7 }, { x: 13, y: 8 }, { x: 13, y: 9 }],
   deploy: [
@@ -834,12 +834,13 @@ export const QUYANG = {
     { id: 'hero', x: 6, y: 11, lv: 9, minLv: 9 },
     { id: 'guanyu', x: 8, y: 10, lv: 10, minLv: 10 },
     { id: 'zhangfei', x: 6, y: 10, lv: 10, minLv: 10 },
-    { id: 'militia', x: 5, y: 10, lv: 7, minLv: 7 },
-    { id: 'militia_archer', x: 4, y: 11, lv: 7, minLv: 7 },
-    { id: 'han_archer', x: 9, y: 10, lv: 8, minLv: 8 },
-    // Zhu Jun lends a squad of riders.
-    { id: 'han_rider', x: 8, y: 11, lv: 8, minLv: 8 },
+    { id: 'jianyong', x: 4, y: 11, lv: 7, minLv: 7 },
+    // Zhu Jun's veterans, with the blood for the altars.
+    { id: 'han_archer', x: 9, y: 10, lv: 10 },
+    { id: 'han_rider', x: 8, y: 11, lv: 10 },
   ],
+  // The government troops follow their own officers.
+  allies: { han_archer: {}, han_rider: {} },
   enemies: [
     // Zhang Bao on the north hill, shielded by his sorcery.
     { id: 'zhangbao', x: 7, y: 0, ward: true, ai: { type: 'guard', leash: 2, radius: 3, wakeTurn: 9 } },
@@ -876,7 +877,7 @@ export const QUYANG = {
   duels: [
     {
       hero: 'zhangfei', foe: 'gaosheng',
-      intro: [T('gaosheng', '黑臉的！昨天被我們的神兵嚇跑的，就是你們吧？'), T('zhangfei', '神兵？紙糊的罷了！燕人張翼德在此，高昇，過來受死！'), T('gaosheng', '好大的口氣！看刀！')],
+      intro: [T('gaosheng', '黑臉的！昨天被我們的神兵嚇跑的，就是你們吧？'), T('zhangfei', '神兵？紙糊的罷了！燕人張翼德在此，高昇，過來受死！'), T('gaosheng', '好大的口氣！看槍！')],
       win: [{ who: 'narrator', text: '兩馬相交，不到三回合——丈八蛇矛一挑，高昇翻身落馬！' }, T('zhangfei', '哈哈哈！這個可不是紙人！')],
       lose: [T('gaosheng', '哼，也不過如此！'), T('zhangfei', '可惡……再來！')],
     },
@@ -887,7 +888,7 @@ export const QUYANG = {
     gaosheng: [T('gaosheng', '可惡……撤！')],
     guanyu: [T('guanyu', '關某……慚愧。')],
     zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
-    militia: [T('militia', '對不住，俺撐不住了！')],
+    jianyong: JIANYONG_OUT,
   },
   events: [
     {
@@ -898,7 +899,7 @@ export const QUYANG = {
           T('zhangfei', '俺殺了一早上的豬，就等這一刻！'),
           think('法壇立著，張寶就有妖術護體，打他也只傷得了皮毛。先破壇！'),
         ] },
-        { tip: '張寶的妖術來自三座「法壇」。只要還有一座法壇立著，張寶就有妖術護體，受到的傷害只剩三成多；每座法壇每回合還會變出一個「紙人兵」。讓我軍走到法壇上結束行動，就能潑上狗血、破壞法壇，它變出來的紙人兵也會一起變回廢紙！' },
+        { tip: '張寶的妖術來自三座「法壇」。只要還有一座法壇立著，張寶就有妖術護體，受到的傷害只剩三成多；每座法壇每回合還會變出一個「紙人兵」。讓我軍走到法壇上結束行動，就能潑上狗血、破壞法壇，它變出來的紙人兵也會一起變回廢紙！朱儁的官軍（友軍）也帶著狗血，走得到法壇時也會去潑。' },
       ],
     },
     {
@@ -1001,12 +1002,13 @@ export const OPENSIDE = {
     { id: 'hero', x: 13, y: 7, lv: 10, minLv: 10 },
     { id: 'guanyu', x: 12, y: 6, lv: 11, minLv: 11 },
     { id: 'zhangfei', x: 11, y: 7, lv: 11, minLv: 11 },
-    { id: 'militia', x: 11, y: 8, lv: 8, minLv: 8 },
-    { id: 'militia_archer', x: 12, y: 7, lv: 8, minLv: 8 },
-    { id: 'han_archer', x: 11, y: 6, lv: 9, minLv: 9 },
-    // Zhu Jun lends his riders again.
-    { id: 'han_rider', x: 13, y: 6, lv: 9, minLv: 9 },
+    { id: 'jianyong', x: 12, y: 7, lv: 8, minLv: 8 },
+    // Zhu Jun's men still watching the south gate. They follow their own
+    // officers and ride down Han Zhong from behind when he breaks out.
+    { id: 'han_rider', x: 3, y: 6, lv: 9 },
+    { id: 'han_archer', x: 5, y: 6, lv: 9 },
   ],
+  allies: { han_rider: { type: 'charge', prey: 'hanzhong' }, han_archer: { type: 'charge', prey: 'hanzhong' } },
   enemies: [
     // The vanguard is already out of the gates and running for the gap.
     { id: 'yt_rider', x: 7, y: 5, lv: 10, ai: RUN },
@@ -1021,7 +1023,8 @@ export const OPENSIDE = {
     { id: 'yt_brute', x: 3, y: 2, lv: 11, ai: { type: 'flee', wakeTurn: 2 } },
     { id: 'yt_archer', x: 2, y: 1, lv: 10, ai: { type: 'flee', wakeTurn: 2 } },
     { id: 'yt_soldier', x: 3, y: 3, lv: 10, ai: { type: 'flee', wakeTurn: 2 } },
-    { id: 'yt_taoist', x: 1, y: 2, lv: 10, notEasy: true, ai: { type: 'flee', wakeTurn: 2 } },
+    // His Taoist patches him up as he runs: only the hard road has one.
+    { id: 'yt_taoist', x: 1, y: 2, lv: 10, hardOnly: true, ai: { type: 'flee', wakeTurn: 2 } },
     { id: 'yt_brute', x: 4, y: 1, lv: 11, hardOnly: true, ai: { type: 'flee', wakeTurn: 2 } },
     // The last of the townsfolk.
     { id: 'refugee', x: 1, y: 1, lv: 6, ai: { type: 'flee', wakeTurn: 3 } },
@@ -1057,7 +1060,7 @@ export const OPENSIDE = {
     hanzhong: [T('hanzhong', '我……只是想讓弟兄們活下去……'), T('rebel', '韓將軍倒下了！')],
     guanyu: [T('guanyu', '關某……慚愧。')],
     zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
-    militia: [T('militia', '對不住，俺撐不住了！')],
+    jianyong: JIANYONG_OUT,
   },
   events: [
     {
@@ -1068,7 +1071,7 @@ export const OPENSIDE = {
           T('liubei', '雲長、翼德，別急著攔路。讓他們跑，從側面打！'),
           think('韓忠一定會混在逃兵裡出城……絕對不能讓他逃出東南的缺口！'),
         ] },
-        { tip: '黃巾兵正往東南角發紅光的「退路」逃走，走到那裡就會離開戰場。逃跑中的敵軍無心戀戰，陷入「混亂」（攻擊、防禦 −20%）；但若我軍把每一條退路都堵死，他們會陷入「死戰」，攻擊 +25%。小兵跑掉沒關係——韓忠逃走就敗北！' },
+        { tip: '黃巾兵正往東南角發紅光的「退路」逃走，走到那裡就會離開戰場。逃跑中的敵軍無心戀戰，陷入「混亂」（攻擊、防禦 −20%）；但若我軍把每一條退路都堵死，他們會陷入「死戰」，攻擊 +25%。小兵跑掉沒關係——韓忠逃走就敗北！南門外還有朱儁留下的官軍（友軍），會從後面追殺韓忠。' },
       ],
     },
     {
@@ -1174,16 +1177,15 @@ export const WANCHENG = {
     { id: 'hero', x: 5, y: 11, lv: 11, minLv: 11 },
     { id: 'guanyu', x: 7, y: 10, lv: 12, minLv: 12 },
     { id: 'zhangfei', x: 6, y: 9, lv: 12, minLv: 12 },
-    { id: 'militia', x: 5, y: 9, lv: 9, minLv: 9 },
-    { id: 'militia_archer', x: 4, y: 10, lv: 9, minLv: 9 },
-    { id: 'han_archer', x: 8, y: 10, lv: 10, minLv: 10 },
+    { id: 'jianyong', x: 4, y: 10, lv: 9, minLv: 9 },
+    { id: 'han_archer', x: 8, y: 10, lv: 10 },
     // The guests: Sun Jian and his Jiangdong men, our allies for this battle.
     { id: 'sunjian', x: 11, y: 10 },
     { id: 'wu_soldier', x: 12, y: 10, lv: 11 },
     { id: 'wu_soldier', x: 12, y: 9, lv: 11 },
   ],
   // Sun Jian climbs to the gatehouse on his own; his men fight their own way.
-  allies: { sunjian: {}, wu_soldier: {} },
+  allies: { sunjian: {}, wu_soldier: {}, han_archer: {} },
   enemies: [
     // Zhao Hong waits in the hall until the walls fall, then holds the square before it.
     { id: 'zhaohong', x: 6, y: 2, ai: { type: 'guard', leash: 3, radius: 2, prey: 'sunjian', wakeTurn: 99 } },
@@ -1231,9 +1233,9 @@ export const WANCHENG = {
       hero: 'sunjian', foe: 'zhaohong',
       requires: (state, foe) => foe.hp <= foe.stats.maxHp * 0.6,
       locked: '趙弘：「江東蠻子，先過我親兵這一關！」（讓趙弘兵力低於 60% 後才能單挑）',
-      intro: [T('zhaohong', '哪來的江東蠻子，也敢爬我的城牆！'), T('sunjian', '吳郡孫文臺在此！趙弘，你的城，我收下了！'), T('zhaohong', '好大的口氣！看槍！')],
-      win: [{ who: 'narrator', text: '孫堅一把奪過趙弘刺來的長槍，反手一槍——趙弘翻身落馬！' }, T('sunjian', '哈哈哈！這匹好馬，孫某就不客氣了！')],
-      lose: [T('zhaohong', '江東之虎？我看是病貓！'), T('sunjian', '……好槍法。再來！')],
+      intro: [T('zhaohong', '哪來的江東蠻子，也敢爬我的城牆！'), T('sunjian', '吳郡孫文臺在此！趙弘，你的城，我收下了！'), T('zhaohong', '好大的口氣！看槊！')],
+      win: [{ who: 'narrator', text: '孫堅一把奪過趙弘刺來的鐵槊，反手一刺——趙弘翻身落馬！' }, T('sunjian', '哈哈哈！這匹好馬，孫某就不客氣了！')],
+      lose: [T('zhaohong', '江東之虎？我看是病貓！'), T('sunjian', '……好槊法。再來！')],
     },
   ],
   retreatLines: {
@@ -1243,7 +1245,7 @@ export const WANCHENG = {
     sunjian: [T('sunjian', '孫某先退一步，玄德公保重！')],
     guanyu: [T('guanyu', '關某……慚愧。')],
     zhangfei: [T('zhangfei', '可惡……大哥，俺先退一步！')],
-    militia: [T('militia', '對不住，俺撐不住了！')],
+    jianyong: JIANYONG_OUT,
   },
   events: [
     {
