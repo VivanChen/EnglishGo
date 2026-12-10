@@ -3,15 +3,15 @@ import { makeSeed } from '../../doodle-brawl/engine/rng.js';
 import { ADVANTAGE, CLASSES, TRAITS } from '../data/classes.js';
 import { career, hasOwnLine } from '../data/progression.js';
 import { GEAR, MAX_GEAR_LEVEL, SLOT_NAME, gearLabel, gearNeed, gearStats } from '../data/gear.js';
-import { EQUIPS, ITEMS, SPELLS, SPELL_POWER, learnedSpells } from '../data/spells.js';
-import { MOMENTUM_MAX, TACTICS, tacticOf } from '../data/tactics.js';
+import { BIND_SLOW, EQUIPS, ITEMS, SPELLS, SPELL_POWER, learnedSpells } from '../data/spells.js';
+import { MOMENTUM_MAX, TACTICS, tacticFor, tacticOf, tacticTitle } from '../data/tactics.js';
 import { enemyMoveRange, isAwake, tauntedBy, threatMap } from '../engine/ai.js';
 import {
   aiStep, attackUnit, canAct, canEvacuate, cancelMove, castSpell, commandable, duelEntry, duelFor, endPlayerPhase, escorted, evacuateUnit,
   itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, strikeSpot,
   tacticReady, tacticTargets, useItem, useTactic, waitUnit,
 } from '../engine/battle.js';
-import { DESPERATE, FLANK, LEVEL_EXP, PANIC, WARD, canCast, effective, inRange, previewAttack, spellAmount, warded } from '../engine/combat.js';
+import { DESPERATE, FLANK, LEVEL_EXP, PANIC, PEERLESS, WARD, canCast, effective, inRange, previewAttack, spellAmount, thunderSplash, warded } from '../engine/combat.js';
 import { key, living, terrainAt, terrainKey, tilesWithin, unitAt } from '../engine/grid.js';
 import { HEADING, WIND_ARROWS, WIND_NAMES, burnable, fireDanger, firesArrows } from '../engine/fire.js';
 import { play } from '../sound.js';
@@ -25,7 +25,7 @@ import WordPrompt from './WordPrompt.jsx';
 import { DockBar, MapLegend, RangePicker, TroopArt, TroopList } from './BattleOrders.jsx';
 import { IMG, Portrait, UnitAbilities, bannerOf, fill, portraitOf, rangeText, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
 
-const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'bigtree', 'wall', 'gate', 'shut', 'grass', 'blaze', 'altar', 'brokenaltar']);
+const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'yurt', 'bigtree', 'wall', 'gate', 'shut', 'grass', 'blaze', 'altar', 'brokenaltar']);
 const KIND_NAME = { foot: '步兵', horse: '騎兵', bow: '弓兵' };
 const byUid = (state, uid) => state.units.find(unit => unit.uid === uid) || null;
 
@@ -293,11 +293,14 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           if (!unit || !target) break;
           focus(target);
           const kind = fx.spell === 'talisman' ? 'heal' : fx.spell;
+          // A revived officer stands up again beside the strategist.
+          if (fx.spell === 'revive') Object.assign(target, { out: false, fading: false, hp: 0, x: fx.x, y: fx.y });
           burst(target.x, target.y, kind);
-          play(kind === 'fire' ? 'fire' : kind === 'rally' ? 'rally' : 'heal');
-          await wait(320);
-          if (fx.spell === 'fire') { target.hp = Math.max(0, target.hp - fx.amount); setMotion({ [target.uid]: { hurt: true } }); float(target, `${fx.amount}`, fx.power > 1 ? 'crit' : 'dmg'); }
+          play({ fire: 'fire', thunder: 'thunder', rally: 'rally', bind: 'primed', revive: 'levelup' }[kind] || 'heal');
+          await wait(fx.splash ? 120 : 320);
+          if (fx.spell === 'fire' || fx.spell === 'thunder') { target.hp = Math.max(0, target.hp - fx.amount); setMotion({ [target.uid]: { hurt: true } }); float(target, `${fx.amount}`, fx.power > 1 ? 'crit' : 'dmg'); }
           else if (fx.spell === 'rally') float(target, `攻擊 +${Math.round(fx.amount * 100)}%`, 'buff');
+          else if (fx.spell === 'bind') float(target, fx.hold === 'root' ? `定身 ${fx.turns} 回合` : `移動 −${BIND_SLOW}`, 'buff');
           else { target.hp = Math.min(target.stats.maxHp, target.hp + fx.amount); float(target, `+${fx.amount}`, 'heal'); }
           push();
           await wait(620);
@@ -334,7 +337,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           if (!unit) break;
           log.current.levelups.push({ uid: unit.uid, id: unit.id, lv: fx.lv, gains: fx.gains, learned: fx.learned });
           play('levelup');
-          await new Promise(resolve => setLevelup({ unit: { ...unit, lv: fx.lv }, gains: fx.gains, learned: fx.learned, promotion: fx.promotion, resolve }));
+          await new Promise(resolve => setLevelup({ unit: { ...unit, lv: fx.lv }, gains: fx.gains, learned: fx.learned, promotion: fx.promotion, tactic: fx.tactic, tacticName: fx.tacticName, resolve }));
           break;
         case 'retreat':
           if (!unit) break;
@@ -529,7 +532,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           focus(unit);
           unit.momentum = 0;
           push();
-          const tactic = TACTICS[fx.tactic];
+          const tactic = { ...TACTICS[fx.tactic], grade: fx.grade || 0 };
           play('tactic');
           if (cinema()) {
             await new Promise(resolve => {
@@ -544,7 +547,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
             });
             if (!mounted.current) return;
           } else {
-            setBanner({ title: tactic.name, sub: `${unitName(unit, profile)}・戰法`, side: 'tactic' });
+            setBanner({ title: tacticTitle(tactic), sub: `${unitName(unit, profile)}・戰法`, side: 'tactic' });
             await wait(1050);
             setBanner(null);
           }
@@ -560,8 +563,13 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           for (const uid of fx.uids) {
             const foe = find(uid);
             if (!foe) continue;
-            foe.buffs = [...(foe.buffs || []).filter(buff => buff.type !== 'panic' && buff.type !== 'taunt'), { type: 'panic', turns: 2 }, { type: 'taunt', by: fx.uid, turns: 2 }];
+            foe.buffs = [...(foe.buffs || []).filter(buff => buff.type !== 'panic' && buff.type !== 'taunt'),
+              { type: 'panic', turns: 2, ...(fx.panic ? { amount: fx.panic } : {}) }, { type: 'taunt', by: fx.uid, turns: 2 }];
             float(foe, '混亂', 'debuff');
+          }
+          if (unit && fx.guard) {
+            unit.buffs = [...(unit.buffs || []).filter(buff => buff.type !== 'shield'), { type: 'shield', amount: fx.guard, turns: 1 }];
+            float(unit, '怒目', 'buff');
           }
           push();
           await wait(900);
@@ -572,9 +580,11 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           if (!target) break;
           focus(target);
           target.acted = false;
+          if (fx.healed) target.hp = Math.min(target.stats.maxHp, target.hp + fx.healed);
+          if (fx.rally) target.buffs = [...(target.buffs || []).filter(buff => buff.type !== 'rally'), { type: 'rally', amount: fx.rally, turns: 1 }];
           push();
           burst(target.x, target.y, 'primed');
-          float(target, '再動！', 'buff');
+          float(target, fx.healed ? `再動！ +${fx.healed}` : '再動！', 'buff');
           play('rally');
           await wait(800);
           break;
@@ -582,7 +592,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           for (const uid of fx.uids) {
             const ally = find(uid);
             if (!ally) continue;
-            ally.buffs = [...(ally.buffs || []).filter(buff => buff.type !== 'shield'), { type: 'shield', amount: TACTICS.ward.cut, turns: 1 }];
+            ally.buffs = [...(ally.buffs || []).filter(buff => buff.type !== 'shield'), { type: 'shield', amount: fx.cut || TACTICS.ward.cut, turns: fx.turns || 1 }];
             burst(ally.x, ally.y, 'ward');
             float(ally, '護陣', 'buff');
           }
@@ -640,7 +650,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       const entry = duelFor(state, hero, foe);
       (async () => {
         if (entry?.intro) await say(entry.intro);
-        if (mounted.current) setDuel({ hero, foe, ally: true });
+        if (mounted.current) setDuel({ hero, foe, entry, ally: true });
       })();
       return undefined;
     }
@@ -735,8 +745,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const rangeSpell = planning ? (SPELLS[rangeView] ? rangeView : null) : spellId;
   const menuAttack = mode === 'menu' && !sub && selected && CLASSES[selected.cls].range[1] > 0;
   const rangeAction = planning ? (rangeSpell ? 'spell' : rangeView) : menuAttack ? 'attack' : mode;
-  const tactic = selected && rangeAction === 'tactic' ? TACTICS[tacticOf(selected)] : null;
-  const friendly = rangeSpell ? SPELLS[rangeSpell].target === 'ally' : mode === 'item' || tactic?.kind === 'inspire' || tactic?.kind === 'ward';
+  const tactic = selected && rangeAction === 'tactic' ? tacticFor(selected) : null;
+  const friendly = rangeSpell ? SPELLS[rangeSpell].target !== 'enemy' : mode === 'item' || tactic?.kind === 'inspire' || tactic?.kind === 'ward';
   const targets = useMemo(() => {
     if (!selected) return [];
     if (rangeAction === 'attack') return foesInRange(state, selected);
@@ -770,7 +780,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     const hero = selected;
     setAim(null);
     if (entry.intro) await say(entry.intro);
-    setDuel({ hero, foe: target });
+    setDuel({ hero, foe: target, entry });
   };
   const castOn = target => setPrompt({ spellId, caster: selected, target });
   const fireTactic = () => commit(useTactic(stateRef.current, selected.uid, aim));
@@ -889,7 +899,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     if (own && selected.momentum != null) {
       const ready = tacticReady(selected), reach = tacticTargets(state, selected).length;
       list.push({
-        id: 'tactic', label: TACTICS[own].name, tactic: true, hot: ready && reach > 0, disabled: !ready || !reach,
+        id: 'tactic', label: tacticTitle(tacticFor(selected)), tactic: true, hot: ready && reach > 0, disabled: !ready || !reach,
         note: !ready ? `氣勢 ${selected.momentum}/${MOMENTUM_MAX}` : TACTICS[own].kind === 'inspire' ? '身旁沒有已行動的友軍' : '範圍內沒有目標',
       });
     }
@@ -1030,6 +1040,9 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
                 {unit.buffs?.some(buff => buff.type === 'panic') && <span className="sb-unit-buff is-down" title="混亂">亂</span>}
                 {unit.buffs?.some(buff => buff.type === 'desperate') && <span className="sb-unit-buff is-desperate" title="死戰">死</span>}
                 {unit.buffs?.some(buff => buff.type === 'taunt') && <span className="sb-unit-buff is-taunt" title="被挑釁">怒</span>}
+                {unit.buffs?.some(buff => buff.type === 'bind') && (unit.buffs.find(buff => buff.type === 'bind').hold === 'root'
+                  ? <span className="sb-unit-buff is-bind" title="定身：不能移動">鎖</span>
+                  : <span className="sb-unit-buff is-bind" title={`被拖住：移動 −${BIND_SLOW}`}>緩</span>)}
                 {warded(state, unit) && <span className="sb-unit-buff is-ward" title="妖術護體">護</span>}
               </span>
               <span className="sb-unit-hp"><i style={{ width: `${pct}%` }} className={pct < 35 ? 'is-low' : ''}/></span>
@@ -1091,8 +1104,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     </div>}
     {levelup && <LevelUp data={levelup} profile={profile} onDone={() => { const { resolve } = levelup; setLevelup(null); resolve(); }}/>}
     {prompt && <WordPrompt pool={pool} holder={holder} recent={recent} speak={speak} autoVoice={settings.voice !== false}
-      title={`${SPELLS[prompt.spellId].name}・${SPELLS[prompt.spellId].en}`}
-      hint={`對 ${unitName(prompt.target, profile)} 施展。唸出天書上的英文單字吧！`}
+      title={`${SPELLS[prompt.spellId].name}・${SPELLS[prompt.spellId].en}`} tier={SPELLS[prompt.spellId].tier || 0}
+      hint={prompt.spellId === 'revive' ? `讓 ${unitName(prompt.target, profile)} 回到戰場。唸出天書上的英文單字吧！` : `對 ${unitName(prompt.target, profile)} 施展。唸出天書上的英文單字吧！`}
       onCancel={() => setPrompt(null)}
       onDone={({ power, word }) => {
         const { caster, target, spellId: cast } = prompt;
@@ -1100,7 +1113,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         log.current.words.push(word);
         commit(castSpell(stateRef.current, caster.uid, cast, target.uid, power, word));
       }}/>}
-    {duel && <Duel hero={duel.hero} foe={duel.foe} profile={profile} pool={pool} holder={holder} recent={recent} difficulty={state.difficulty} speak={speak}
+    {duel && <Duel hero={duel.hero} foe={duel.foe} title={duel.entry?.title} foeLives={duel.entry?.foeLives}
+      party={(duel.entry?.party || []).map(id => state.units.find(unit => unit.id === id && !unit.out)).filter(Boolean)} profile={profile} pool={pool} holder={holder} recent={recent} difficulty={state.difficulty} speak={speak}
       onDone={(won, words) => {
         const { hero, foe, ally } = duel;
         setDuel(null);
@@ -1157,7 +1171,8 @@ function ActionMenu({ unit, state, menu, sub, onPick, onSpell, onItem, onCancel 
       const costOk = canCast(unit, id);
       return <button type="button" key={id} onClick={() => onSpell(id)}>
         <b>{spell.name}</b><em>天書 {spell.cost}</em>
-        <small>{spell.target === 'ally' ? '友軍' : '敵軍'} · {rangeText(spell.range)} · {!costOk ? '天書值不足' : count ? `${count} 個目標` : '範圍內沒有目標'}</small>
+        <small>{spell.target === 'fallen' ? <>撤退的武將 · {!costOk ? '天書值不足' : count ? `${count} 人可以回天` : '沒有可以回天的武將'}</>
+          : <>{spell.target === 'ally' ? '友軍' : '敵軍'} · {rangeText(spell.range)} · {!costOk ? '天書值不足' : count ? `${count} 個目標` : '範圍內沒有目標'}</>}</small>
       </button>;
     })}</div>}
     {sub === 'item' && <div className="sb-order-list">{Object.entries(ITEMS).map(([id, item]) => {
@@ -1194,15 +1209,21 @@ function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDue
       const amount = spellAmount(state, unit, spellId, target, power);
       if (spellId === 'rally') return `+${Math.round(amount * 100)}%`;
       if (spellId === 'heal') return `+${Math.min(amount, target.stats.maxHp - target.hp)}`;
+      if (spellId === 'revive') return `兵力 ${amount}`;
+      if (spellId === 'bind') return amount.hold === 'root' ? `定身 ${amount.turns} 回合` : `少走 ${BIND_SLOW} 格`;
       return `−${Math.min(amount, target.hp)}`;
     };
+    const splash = spellId === 'thunder' ? thunderSplash(state, unit, target) : [];
+    const label = { rally: '兩回合內攻擊加成', bind: '下個敵軍回合', revive: '回到戰場時的兵力' }[spellId] || '目標兵力變化';
     return <section className="sb-forecast" aria-label="策略預測">
       <div className="sb-fc-head"><b>{spell.name}</b><span>→ {unitName(target, profile)}</span></div>
-      <p>{spellId === 'rally' ? '兩回合內攻擊加成' : '目標兵力變化'} · {enoughSp ? `天書值 ${unit.sp} → ${unit.sp - spell.cost}` : `天書值 ${unit.sp}，需要 ${spell.cost}`}</p>
+      <p>{label} · {enoughSp ? `天書值 ${unit.sp} → ${unit.sp - spell.cost}` : `天書值 ${unit.sp}，需要 ${spell.cost}`}</p>
       <dl className="sb-cast-values">{[['答錯', SPELL_POWER.weak], ['選對', SPELL_POWER.normal], ['拼對', SPELL_POWER.full]].map(([label, power]) =>
         <div key={label}><dt>{label}</dt><dd>{value(power)}</dd></div>)}</dl>
       {spellId === 'fire' && state.fire?.wind && burnable(state.map, target.x, target.y) && <p className="sb-fc-fire">火借風勢：會點燃目標所在的{terrainAt(state.map, target.x, target.y).name}，讓敵人陷入混亂</p>}
       {spellId === 'fire' && warded(state, target) && <WardNote/>}
+      {splash.length > 0 && <p className="sb-fc-fire is-thunder">落雷會波及身旁的 {splash.map(foe => unitName(foe, profile)).join('、')}（六成威力）</p>}
+      {spellId === 'bind' && target.general && <p className="sb-fc-fire is-thunder">敵方主將比較難定住，效果低一級。</p>}
       <div className="sb-row"><button type="button" className="sb-btn is-small" onClick={onCancel}>換目標</button><button type="button" className="sb-btn is-small is-primary" onClick={onCast} disabled={!enoughSp}>{enoughSp ? '翻開天書' : '天書值不足'}</button></div>
     </section>;
   }
@@ -1224,6 +1245,7 @@ function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDue
       {adv && <span className={`is-${adv}`}>{adv === 'up' ? '▲ 兵種有利' : '▼ 兵種不利'}</span>}
       {preview.flank > 0 && <span className="is-up" title="攻擊目標身旁每多一名我方部隊，傷害 +10%">圍攻 +{Math.round(preview.flank * FLANK * 100)}%</span>}
       {tEffect.terrain.def > 0 && <span>地形防禦 {Math.round(tEffect.terrain.def * 100)}%</span>}
+      {target.trait === 'peerless' && <span className={PEERLESS[preview.flank] < 1 ? 'is-down' : 'is-up'} title="呂布無雙：只有一人打他時傷害減半，兩人以上包夾才能正常傷到他">{PEERLESS[preview.flank] < 1 ? `無雙 ×${Math.round(PEERLESS[preview.flank] * 100)}%` : '無雙已破'}</span>}
       {preview.shield > 0 && <span className="is-down">護陣 −{Math.round(preview.shield * 100)}%</span>}
       <span>暴擊 {Math.round(preview.crit * 100)}%</span>
       {preview.follow && <span className="is-up">{GEAR[unit.weapon?.item]?.name}・連斬兩次</span>}
@@ -1247,6 +1269,7 @@ function buffText(buff, state, profile) {
   if (buff.type === 'panic') return `混亂・攻擊、防禦 −${Math.round(PANIC * 100)}%`;
   if (buff.type === 'desperate') return `死戰・退路被堵死，攻擊 +${Math.round(DESPERATE * 100)}%`;
   if (buff.type === 'shield') return `天書護陣・受到的傷害 −${Math.round(buff.amount * 100)}%，到下個我方回合`;
+  if (buff.type === 'bind') return buff.hold === 'root' ? '定身・被天書鎖鏈纏住，不能移動' : `定身・被天書鎖鏈拖住，移動 −${BIND_SLOW}`;
   if (buff.type === 'taunt') {
     const by = state.units.find(other => other.uid === buff.by);
     return by && !by.out ? `被挑釁・下回合只會攻擊${unitName(by, profile)}` : '被挑釁';
@@ -1256,7 +1279,7 @@ function buffText(buff, state, profile) {
 
 // What a tactic will do from where the officer stands, and the button that unleashes it.
 function TacticPanel({ unit, state, targets, aim, profile, onPick, onFire, onCancel }) {
-  const tactic = TACTICS[tacticOf(unit)];
+  const tactic = tacticFor(unit);
   const pick = tactic.kind === 'inspire';
   const ready = targets.length > 0 && (!pick || aim);
   const effect = target => {
@@ -1269,8 +1292,9 @@ function TacticPanel({ unit, state, targets, aim, profile, onPick, onFire, onCan
     return '再行動一次';
   };
   return <section className="sb-orders sb-tactic-panel">
-    <header><h4>戰法・{tactic.name} <small lang="en">{tactic.en}</small></h4><button type="button" className="sb-order-back" onClick={onCancel}>返回</button></header>
+    <header><h4>戰法・{tacticTitle(tactic)} <small lang="en">{tactic.en}</small></h4><button type="button" className="sb-order-back" onClick={onCancel}>返回</button></header>
     <p className="sb-card-line">{tactic.text}</p>
+    {tactic.notes.map(note => <p key={note} className="sb-card-line is-grade">{note}</p>)}
     {!targets.length && <p className="sb-card-line">範圍內沒有目標。</p>}
     {targets.length > 0 && <p className="sb-card-line">{pick ? '選一名已行動的友軍：' : `會影響 ${targets.length} 隊：`}</p>}
     <div className="sb-target-list">{targets.map(target => <button type="button" key={target.uid} aria-pressed={pick ? aim?.uid === target.uid : undefined}
@@ -1284,7 +1308,7 @@ function TacticPanel({ unit, state, targets, aim, profile, onPick, onFire, onCan
 
 function UnitCard({ unit, state, profile, onBack, children }) {
   const cls = CLASSES[unit.cls];
-  const own = commandable(unit) ? tacticOf(unit) : null;
+  const own = commandable(unit) ? tacticFor(unit) : null;
   const e = effective(state, unit);
   const trait = unit.trait && TRAITS[unit.trait];
   const classTrait = cls.trait && TRAITS[cls.trait] && cls.trait !== unit.trait ? TRAITS[cls.trait] : null;
@@ -1306,12 +1330,13 @@ function UnitCard({ unit, state, profile, onBack, children }) {
     {unit.maxCharms > 0 && <div className="sb-bar is-charm"><span>符咒</span><i><em style={{ width: `${(unit.charms / unit.maxCharms) * 100}%` }}/></i><b>{unit.charms}/{unit.maxCharms}</b></div>}
     {own && unit.momentum != null && <div className={`sb-bar is-momentum ${tacticReady(unit) ? 'is-full' : ''}`} title="打仗、施法、挨打都會累積氣勢，滿了就能發動戰法">
       <span>氣勢</span><i><em style={{ width: `${(unit.momentum / MOMENTUM_MAX) * 100}%` }}/></i><b>{tacticReady(unit) ? '戰法就緒' : `${unit.momentum}/${MOMENTUM_MAX}`}</b></div>}
-    {own && <p className="sb-card-line is-tactic"><b>【戰法・{TACTICS[own].name}】</b>{TACTICS[own].text}</p>}
+    {own && <p className="sb-card-line is-tactic"><b>【戰法・{tacticTitle(own)}】</b>{own.text}{own.notes.length > 0 && <span className="sb-grade-notes">{own.notes.join('；')}</span>}</p>}
     {unit.side === 'player' && state.outcome == null && scenarioOf(state).lose?.includes(unit.id) && <p className="sb-card-line is-vital">撤退就會敗北{unit.trait === 'skybook' ? `・天書護主${unit.guardUsed ? '本戰已用過' : '可擋下一次致命傷'}` : ''}</p>}
     {unit.ally && state.outcome == null && <p className="sb-card-line is-ally">友軍：聽自己將領的號令，在「友軍行動」時由電腦指揮，不能下令。{escorted(state, unit) ? '會自己往發光的「撤離」處走，替他打通道路、擋住追兵吧！' : ''}</p>}
     {!unit.ally && cls.kind !== 'civ' && state.outcome == null && escorted(state, unit) && <p className="sb-card-line is-vital">護送中：走到發光的「撤離」處，選「撤離」就能平安脫身</p>}
     {warded(state, unit) && <p className="sb-card-line is-buff">妖術護體：法壇還立著，受到的傷害只剩約 {Math.round(WARD * 100)}%</p>}
     {unit.trait === 'paper' && <p className="sb-card-line is-buff">紙人：召喚它的法壇一破，就會變回廢紙</p>}
+    {unit.trait === 'peerless' && <p className="sb-card-line is-buff">無雙：單打獨鬥只能打出一半傷害；兩名以上我軍貼身包夾，才能正常傷到他</p>}
     {unit.side === 'enemy' && unit.ai?.type === 'flee' && !asleep && <p className="sb-card-line is-buff">{unit.cornered ? '退路被堵死，只能拚命了' : '正往發紅光的「退路」逃走，走到那裡就會離開戰場'}</p>}
     {['weapon', 'armor'].map(slot => <GearCardLine key={slot} unit={unit} slot={slot}/>)}
     {children}
@@ -1407,6 +1432,7 @@ function LevelUp({ data, profile, onDone }) {
         <small>LEVEL UP</small>
         <h3>{unitName(data.unit, profile)} <b>Lv {data.unit.lv}</b></h3>
         {data.promotion && <p className="sb-learned">兵種進階・{data.promotion}</p>}
+        {data.tactic && <p className="sb-learned is-tactic">戰法升級・{data.tacticName}：{data.tactic}</p>}
         <ul>{Object.entries(data.gains).filter(([, gain]) => gain > 0).map(([stat, gain]) => <li key={stat}>{names[stat]} <b>+{gain}</b></li>)}</ul>
         {data.learned?.length > 0 && <p className="sb-learned">天書浮現新的策略：{data.learned.map(id => `「${SPELLS[id].name}」`).join('')}</p>}
       </div>

@@ -14,7 +14,36 @@ export const SPELLS = {
     name: '鼓舞', en: 'Rally', cost: 6, range: [0, 2], target: 'ally', learn: 4,
     text: '2 格內一名友軍攻擊 +20%，持續到下下個我方回合。',
   },
+  // The higher strategies open at the late promotion levels. Each asks a
+  // harder word (`tier`: the longer words of the learner's own list, see
+  // hardPool in engine/words.js).
+  thunder: {
+    name: '落雷', en: 'Thunder', cost: 10, range: [2, 4], target: 'enemy', learn: 20, tier: 1, splash: 0.6,
+    text: '召來落雷，劈中 2～4 格內一名敵軍；緊貼在他身旁的敵人也會被波及（六成威力）。不受地形影響，也不會引起火災。',
+  },
+  // A bound foe cannot move in its next phase (it still strikes whoever stands
+  // next to it). How well the word goes decides how hard it holds; a general
+  // shakes it off one step more easily.
+  bind: {
+    name: '定身', en: 'Bind', cost: 10, range: [1, 4], target: 'enemy', learn: 30, tier: 2,
+    text: '天書化作金色鎖鏈，纏住 1～4 格內一名敵軍：下個敵軍回合不能移動（仍會攻擊身旁的人）。拼對能纏住兩個回合；答錯只能讓他少走 2 格。敵方主將比較難定住，效果低一級。',
+  },
+  revive: {
+    name: '回天', en: 'Revive', cost: 18, range: [0, 0], target: 'fallen', learn: 40, tier: 3,
+    text: '逆天改命：讓本場撤退的一名武將回到軍師身邊，恢復三成兵力（選對五成、拼對七成），下回合就能再戰。每名武將一場只能回天一次。',
+  },
 };
+
+// How a Bind holds for each answer: 'root' stops the foe moving for `turns`
+// of its phases, 'slow' takes 2 from its move. A general gets the next row down.
+export const BIND = [
+  { hold: 'slow', turns: 1 },
+  { hold: 'root', turns: 1 },
+  { hold: 'root', turns: 2 },
+];
+export const BIND_SLOW = 2;
+// The share of full strength a revived officer comes back with.
+export const REVIVE = { weak: 0.3, normal: 0.5, full: 0.7 };
 
 // How a cast went: a full-power spelled word, a chosen word, or a miss.
 export const SPELL_POWER = { full: 1.4, normal: 1, weak: 0.5 };
@@ -49,6 +78,30 @@ export const EQUIPS = {
   tigerHelm: {
     name: '虎頭盔', en: 'Tiger Helm', text: '宛城府庫裡的一頂鐵盔，額上鑄著一隻咆哮的猛虎。攻擊 +1、防禦 +3。',
     source: '在宛城東北的府庫結束行動', atk: 1, def: 3,
+  },
+  jadeHook: {
+    name: '螭龍玉帶鉤', en: 'Jade Belt Hook', text: '督郵向各縣索賄得來的玉帶鉤，鉤頭雕著一條螭龍。攻擊 +2、防禦 +2。',
+    source: '在安喜驛館的馬廄結束行動', atk: 2, def: 2,
+  },
+  wolfPelt: {
+    name: '白狼裘', en: 'White Wolf Coat', text: '烏桓人用白狼皮縫成的皮裘，北風再大也吹不透。防禦 +3，我方回合開始時，若身旁有友軍，恢復 4 點兵力。',
+    source: '在漁陽北邊的山丘結束行動', def: 3, adjacentHeal: 4,
+  },
+  tigerTally: {
+    name: '虎符', en: 'Tiger Tally', text: '董卓軍調兵用的銅虎符，剖成兩半，合起來才算數。攻擊 +3、防禦 +1。',
+    source: '在汜水關東邊的山丘結束行動', atk: 3, def: 1,
+  },
+  warHorn: {
+    name: '西涼號角', en: 'Xiliang Horn', text: '西涼騎兵衝鋒前吹響的牛角號，聲音在山谷間迴盪。攻擊 +2、移動力 +1。',
+    source: '在虎牢關前西邊的營寨結束行動', atk: 2, mov: 1,
+  },
+  tianfengPlan: {
+    name: '田豐兵策', en: "Tian Feng's Plans", text: '袁紹的謀士田豐寫給前線的行軍密策，字字切中要害——可惜袁紹很少聽。策略力 +3、移動力 +1。',
+    source: '在磐河東北的山丘結束行動', int: 3, mov: 1,
+  },
+  greatShield: {
+    name: '先登大櫓', en: 'Great Shield', text: '麴義的「先登死士」用來擋箭的大盾，又厚又重，上面插滿了斷箭。防禦 +3，受到弓弩的傷害 −30%。',
+    source: '在界橋西邊的淺灘旁結束行動', def: 3, arrowWard: 0.3,
   },
 };
 

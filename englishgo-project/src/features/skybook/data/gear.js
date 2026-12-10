@@ -35,6 +35,7 @@ export const CLASS_GEAR = {
   infantry: { weapon: ['blade'], armor: ['mail'] },
   cavalry: { weapon: ['spear'], armor: ['mail'] },
   archer: { weapon: ['bow'], armor: ['robe'] },
+  horsebow: { weapon: ['bow'], armor: ['robe'] },
   sage: { weapon: ['fan', 'staff'], armor: ['robe'] },
   taoist: { weapon: ['staff'], armor: ['robe'] },
   brute: { weapon: ['blade'], armor: ['mail'] },
@@ -71,6 +72,7 @@ export const GEAR = {
   guding: { name: '古錠刀', en: 'Guding Blade', kind: 'blade', owner: 'sunjian', move: '古錠刀斬', atk: 5, text: '孫堅家傳的寶刀，用古法鍛造。' },
   redScarf: { name: '赤幘', en: 'Red Headscarf', kind: 'robe', owner: 'sunjian', def: 3, text: '孫堅頭上的紅頭巾，戰場上一眼就認得出來。' },
   xiliang: { name: '西涼鐵甲', en: 'Xiliang Armour', kind: 'mail', owner: 'dongzhuo', def: 4, text: '董卓從西涼帶來的厚重鐵甲。' },
+  yajiao: { name: '涯角槍', en: 'Horizon Spear', kind: 'spear', owner: 'zhaoyun', move: '七探盤蛇', atk: 5, crit: 0.05, text: '趙雲的銀槍，號稱「海角天涯無對」。暴擊率 +5%。' },
 
   // ── Seized from rebel officers, or given after a victory ──
   // Every rebel general carries a prize of his own. Each chapter's is a step
@@ -102,19 +104,69 @@ export const GEAR = {
     name: '鐵槊', en: 'Iron Shuo', kind: 'spear', atk: 5, from: 'zhaohong',
     text: '黃巾渠帥趙弘的長槊。演義裡，孫堅就是飛身奪下這桿槊，把趙弘刺下馬。',
   },
+  // Chapter 4: +5
+  brocadeRobe: {
+    name: '錦繡官袍', en: 'Brocade Robe', kind: 'robe', def: 4, int: 1, from: 'duyou',
+    text: '督郵身上的錦袍，用各縣送的「孝敬」做的。穿在正直的人身上，總算物盡其用。策略力 +1。',
+  },
+  mitianLance: {
+    name: '彌天槊', en: 'Sky-filling Lance', kind: 'spear', atk: 5, crit: 0.05, from: 'zhangchun',
+    text: '自稱「彌天將軍」的張純，馬上用的長槊。暴擊率 +5%。',
+  },
+  wuhuanBow: {
+    name: '烏桓角弓', en: 'Wuhuan Bow', kind: 'bow', atk: 5, from: 'qiuliju',
+    text: '烏桓人在馬背上用的短角弓，又小又有力。烏桓大人丘力居的弓。',
+  },
+  // Chapter 5: no seized blade outdoes Zhang Fei's serpent spear, so Hua Xiong's
+  // edge is in its bite; Lü Bu, beaten only in the three heroes' duel, leaves a
+  // piece of his armour behind.
+  xiongBlade: {
+    name: '驍騎大刀', en: "Hua Xiong's Blade", kind: 'blade', atk: 4, crit: 0.1, from: 'huaxiong',
+    text: '華雄在汜水關前連斬數將的大刀。刀背很厚，砍下去帶著一股風聲。暴擊率 +10%。',
+  },
+  beastGuard: {
+    name: '獸面護心鏡', en: 'Beast-face Guard', kind: 'mail', def: 7, from: 'lubu',
+    text: '三英戰呂布時，從呂布的連環鎧上打落的獸面護心鏡。綁在胸前，刀槍難入。',
+  },
+  scaleMail: {
+    name: '魚鱗甲', en: 'Fish-scale Mail', kind: 'mail', def: 6, from: 'huzhen',
+    text: '一片片甲葉像魚鱗一樣疊起來，是西涼部將胡軫的鎧甲。',
+  },
+  baimaBow: {
+    name: '白馬角弓', en: 'White Horse Bow', kind: 'bow', atk: 5, crit: 0.05, gift: 'hulao',
+    text: '白馬義從在馬上用的角弓，公孫瓚送來的謝禮。暴擊率 +5%。',
+  },
+  // Chapter 6: Yuan Shao's officers.
+  ironSpear: {
+    name: '鐵脊長槍', en: "Wen Chou's Spear", kind: 'spear', atk: 4, crit: 0.05, from: 'wenchou',
+    text: '文醜在磐河邊追殺公孫瓚時用的長槍，槍脊鑄了一道鐵稜。暴擊率 +5%。',
+  },
+  vanguardMail: {
+    name: '先登鐵鎧', en: 'Vanguard Mail', kind: 'mail', def: 6, from: 'quyi',
+    text: '麴義的鐵鎧，胸前還留著好幾道弩箭擦過的痕跡。',
+  },
+  yuanSword: {
+    name: '四世三公劍', en: 'Yuan Family Sword', kind: 'sword', atk: 3, crit: 0.05, from: 'yuanshao',
+    text: '袁家四代人都當過三公，這把劍的劍柄上，鑲著袁氏的家徽。暴擊率 +5%。',
+  },
 };
 
 export const slotOf = item => GEAR_KINDS[GEAR[item]?.kind]?.slot || null;
 export const mainStat = item => GEAR[item]?.stat || (slotOf(item) === 'armor' ? 'def' : 'atk');
 
 // Exp each level needs: index 0 takes Lv 1 to Lv 2.
-export const GEAR_EXP = [8, 12, 16, 20];
+export const GEAR_EXP = [8, 12, 16, 20, 26, 32, 38, 44, 50];
 export const MAX_GEAR_LEVEL = GEAR_EXP.length + 1;
 export const gearNeed = lv => GEAR_EXP[lv - 1] ?? Infinity;
 
 // The level gear is issued at, from its bearer's level. Enemies and guests
 // carry gear this good; our own grows from there with use.
-export const gearLevelFor = lv => Math.max(1, Math.min(MAX_GEAR_LEVEL, 1 + Math.floor((lv || 1) / 3)));
+// A level every three up to Lv 5 at level 12; from level 20, one more every six.
+export const gearLevelFor = lv => {
+  const level = lv || 1;
+  const issued = level < 20 ? Math.min(5, 1 + Math.floor(level / 3)) : 6 + Math.floor((level - 20) / 6);
+  return Math.max(1, Math.min(MAX_GEAR_LEVEL, issued));
+};
 
 // What a piece of gear adds at its level.
 export function gearBonus(gear) {

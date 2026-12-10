@@ -5,15 +5,15 @@ import { AWAKENINGS, PROMOTIONS, PROMOTION_LEVELS, gainText, hasOwnLine } from '
 import { UNITS } from '../data/units.js';
 import { weaponLine, weaponOf } from '../data/weapons.js';
 import { CLASS_GEAR, GEAR_KINDS, MAX_GEAR_LEVEL } from '../data/gear.js';
-import { MOMENTUM, MOMENTUM_MAX, TACTICS } from '../data/tactics.js';
-import { FLANK, FLANK_MAX } from '../engine/combat.js';
+import { GRADE_NAMES, MOMENTUM, MOMENTUM_MAX, TACTICS, TACTIC_LEVELS } from '../data/tactics.js';
+import { FLANK, FLANK_MAX, MAX_LEVEL } from '../engine/combat.js';
 import { rangeText } from './common.jsx';
 
 // Named heroes who follow promotion lines of their own.
 const NAMED = Object.keys(UNITS).filter(hasOwnLine);
 
 export const KIND = { foot: '步', horse: '騎', bow: '弓', mage: '策', civ: '民' };
-const SHOWN = ['lord', 'infantry', 'cavalry', 'archer', 'sage', 'taoist', 'brute', 'peasant', 'civilian'];
+const SHOWN = ['lord', 'infantry', 'cavalry', 'archer', 'horsebow', 'sage', 'taoist', 'brute', 'peasant', 'civilian'];
 const TOPICS = ['兵種', '策略', '戰法', '地形', '養成', '操作'];
 
 function ClassGuide() {
@@ -73,9 +73,10 @@ export default function Help({ onClose }) {
         <h4>角色養成</h4>
         <p>武力影響攻擊，統率影響防禦，智力影響策略力。策略力越高，烈火與回春越強，受到的策略傷害也越少。</p>
         <p>武力相同時，騎兵的攻擊比步兵成長快。統率相同時，步兵的防禦成長更快。兵力成長由兵種決定。</p>
-        <p>能力值 80 時採用兵種圖鑑的基礎成長，100 時多兩成。每 100 經驗升一級，小數會累積到後續等級。點選戰場上的角色，或到營中查看個人成長。</p>
+        <p>能力值 80 時採用兵種圖鑑的基礎成長，100 時多兩成。每 100 經驗升一級，最高 Lv {MAX_LEVEL}，小數會累積到後續等級。點選戰場上的角色，或到營中查看個人成長。</p>
         <p>章節之間的操練會讓部隊直接升級，而且加在你已經練出來的等級上，戰鬥中多拿的經驗不會白費。</p>
-        <p>一般作戰部隊在 {PROMOTION_LEVELS[0]} 級與 {PROMOTION_LEVELS[1]} 級自動進階，當級獲得兵種加成。進階後每級的攻擊、防禦和策略力成長分別比初階快一成、兩成。百姓與流民保留原兵種。</p>
+        <p>一般作戰部隊在 {PROMOTION_LEVELS.join('、')} 級自動進階，共 {PROMOTION_LEVELS.length} 階，當級獲得兵種加成。每進階一次，之後每級的攻擊、防禦和策略力成長再快一成。百姓與流民保留原兵種。</p>
+        <p>等級越高，攻擊越能穿透防禦：雙方平均過了 Lv 15 以後，每高一級，防禦就少擋一點，所以高等級的仗不會越打越久。</p>
         <p>主角由天書引領進階。{AWAKENINGS.map(reward => `${reward.event}後成為${reward.name}，永久增加${reward.gain}點${reward.label}。`).join('')}</p>
         <h4>武器與防具</h4>
         <p>每名部隊可以帶一件武器、一件防具和一件寶物，在出陣準備、營地的「部隊整備」裡更換。武器加攻擊（軍師的扇、杖加策略力），防具加防禦。</p>
@@ -84,7 +85,7 @@ export default function Help({ onClose }) {
           <b>{CLASSES[cls].name}</b><span>武器：{kinds.weapon.map(kind => GEAR_KINDS[kind].name).join('、')}・防具：{kinds.armor.map(kind => GEAR_KINDS[kind].name).join('、')}</span>
         </li>)}</ul>
         <h4>名將專屬</h4>
-        <p>劉備、關羽、張飛和簡雍不走一般兵種的進階，而是各有專屬路線，每次進階得到的加成比一般部隊多。三兄弟出征大興山前各自打造了專屬武器，裝在武器欄、只有本人能用，也會越用越強，黃巾將領的兵器都比不上。曹操、孫堅、董卓等名將也帶著自己的兵器與鎧甲上陣。</p>
+        <p>劉備、關羽、張飛和簡雍不走一般兵種的進階，而是各有專屬路線，每次進階得到的加成比一般部隊多。三兄弟出征大興山前各自打造了專屬武器，裝在武器欄、只有本人能用，也會越用越強，黃巾將領的兵器都比不上；而且會跟著主人成長，等級至少和主人的制式裝備一樣。曹操、孫堅、董卓等名將也帶著自己的兵器與鎧甲上陣。</p>
         <ul className="sb-help-named">{NAMED.map(hero => <li key={hero}>
           <b>{UNITS[hero].name}</b>
           <span>{UNITS[hero].promotions.map((tier, i) => `Lv ${PROMOTION_LEVELS[i]} ${tier.name}（${gainText(tier.gains)}）`).join(' → ')}</span>
@@ -95,16 +96,19 @@ export default function Help({ onClose }) {
       {topic === '策略' && <section>
         <h4>天書策略</h4>
         <div className="sb-help-spells">{Object.entries(SPELLS).map(([id, spell]) => <article key={id}><b>{spell.name} <small lang="en">{spell.en}</small></b>
-          <strong>天書 {spell.cost}</strong><p>{spell.target === 'ally' ? '友軍' : '敵軍'} · {rangeText(spell.range)} · Lv {spell.learn} 習得</p><p>{spell.text}</p></article>)}</div>
+          <strong>天書 {spell.cost}</strong><p>{spell.target === 'fallen' ? '撤退的武將' : `${spell.target === 'ally' ? '友軍' : '敵軍'} · ${rangeText(spell.range)}`} · Lv {spell.learn} 習得{spell.tier ? '・高階' : ''}</p><p>{spell.text}</p></article>)}</div>
         <p className="sb-muted">施展前要唸出一個英文單字：選對意思 ×1.0，「全力詠唱」拼出單字 ×1.4，答錯 ×0.5。</p>
+        <p className="sb-muted">Lv 20、30、40 開啟的高階策略，天書會從你的單字裡挑出比較長、比較難的字——越高階越難，「全力詠唱」最長要拼 10 個字母。</p>
       </section>}
 
       {topic === '戰法' && <section>
         <h4>氣勢與戰法</h4>
         <p>關羽、張飛、劉備和軍師各有一招<b>戰法</b>。每人有一條「氣勢」：開戰時 {MOMENTUM.start}，主動攻擊 +{MOMENTUM.strike}、擊退敵人再 +{MOMENTUM.kill}、挨打 +{MOMENTUM.struck}、施展天書策略 +{MOMENTUM.cast}、單挑獲勝 +{MOMENTUM.duel}，每個我方回合開始再 +{MOMENTUM.turn}。</p>
         <p>氣勢到 {MOMENTUM_MAX}，頭上會亮起「戰」字。選他行動時，指令裡的戰法就能發動，發動後氣勢歸零。</p>
+        <p>戰法會跟著等級變強：Lv {TACTIC_LEVELS.join('、')} 各升一段（{GRADE_NAMES.slice(1).join(' → ')}），之前的強化都會保留。</p>
         <div className="sb-help-spells">{Object.values(TACTICS).map(tactic => <article key={tactic.name}><b>{tactic.name} <small lang="en">{tactic.en}</small></b>
-          <strong>{tactic.owner === 'hero' ? '軍師' : UNITS[tactic.owner].name}</strong><p>{tactic.text}</p></article>)}</div>
+          <strong>{tactic.owner === 'hero' ? '軍師' : UNITS[tactic.owner].name}</strong><p>{tactic.text}</p>
+          <ul className="sb-help-grades">{tactic.grades.map((grade, i) => <li key={grade.note}><b>Lv {TACTIC_LEVELS[i]} {GRADE_NAMES[i + 1]}</b>{grade.note}</li>)}</ul></article>)}</div>
         <h4>圍攻</h4>
         <p>主動攻擊時，目標身旁每多一名我方部隊，傷害 +{Math.round(FLANK * 100)}%（最多 +{Math.round(FLANK * FLANK_MAX * 100)}%）。反擊不算。敵人也會圍攻，別讓軍師被包圍！</p>
         <p className="sb-muted">小技巧：讓張飛衝進敵陣大吼，把敵人引到他身上；關羽趁敵人擠在一起時橫掃；劉備等大家都行動完，再激勵關羽多砍一輪。</p>

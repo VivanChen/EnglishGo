@@ -16,7 +16,9 @@ export function ownedTreasures(save) {
 
 export function treasureBearers(save) {
   const entry = CAMPAIGN[save.step];
-  const upcoming = entry?.type === 'briefing' ? SCENARIOS[entry.id].deploy : [];
+  const battle = entry?.type === 'briefing' ? SCENARIOS[entry.id] : null;
+  // Guests (scenario.guests) carry only their own kit.
+  const upcoming = (battle?.deploy || []).filter(unit => !battle.guests?.includes(unit.id));
   const ids = [...Object.keys(save.roster || {}), ...upcoming.map(unit => unit.id)];
   return [...new Set(ids)].filter(id => UNITS[id] && CLASSES[UNITS[id].cls].kind !== 'civ');
 }

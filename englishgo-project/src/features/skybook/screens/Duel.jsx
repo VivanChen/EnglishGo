@@ -10,10 +10,12 @@ const RULES = {
 };
 
 // Single combat: each right answer is a blow landed, each miss (or a
-// timeout) is a blow taken. Three blows decide it.
-export default function Duel({ hero, foe, profile, pool, holder, recent, difficulty = 'normal', speak, onDone }) {
+// timeout) is a blow taken. Three blows decide it, unless the scenario's duel
+// gives the foe more (`foeLives`: Lü Bu takes five). `party` stands beside
+// the hero (Guan Yu and Zhang Fei with Liu Bei), and `title` names the fight.
+export default function Duel({ hero, foe, party = [], title = null, foeLives = 3, profile, pool, holder, recent, difficulty = 'normal', speak, onDone }) {
   const rule = RULES[difficulty] || RULES.normal;
-  const [lives, setLives] = useState({ hero: rule.lives, foe: 3 });
+  const [lives, setLives] = useState({ hero: rule.lives, foe: foeLives });
   const [round, setRound] = useState(1);
   const [picked, setPicked] = useState(null);
   const [blow, setBlow] = useState(null);
@@ -61,14 +63,15 @@ export default function Duel({ hero, foe, profile, pool, holder, recent, difficu
   const pips = (count, total) => Array.from({ length: total }, (_, i) => <i key={i} className={i < count ? 'is-on' : ''}/>);
   return <div className="sb-modal sb-duel" role="dialog" aria-label="單挑" style={{ '--duel-bg': `url(${IMG}/scenes/daxing.webp)` }}>
     <div className="sb-duel-stage">
-      <div className="sb-duel-title"><small>一騎討</small><h3>單　挑</h3><span>第 {Math.min(round, 9)} 合</span></div>
+      <div className={`sb-duel-title ${title ? 'is-named' : ''}`}><small>{title ? '合　戰' : '一騎討'}</small><h3>{title || '單　挑'}</h3><span>第 {Math.min(round, 9)} 合</span></div>
       <div className={`sb-duel-fighter is-hero ${blow === 'hero' ? 'is-striking' : ''} ${blow === 'foe' ? 'is-struck' : ''} ${over && !won ? 'is-down' : ''}`}>
+        {party.length > 0 && <div className="sb-duel-party" aria-hidden="true">{party.map(unit => <Portrait key={unit.uid} id={portraitOf(unit, profile)}/>)}</div>}
         <Portrait id={portraitOf(hero, profile)}/>
-        <div className="sb-duel-plate"><b>{unitName(hero, profile)}</b><span className="sb-pips">{pips(lives.hero, rule.lives)}</span></div>
+        <div className="sb-duel-plate"><b>{[hero, ...party].map(unit => unitName(unit, profile)).join('・')}</b><span className="sb-pips">{pips(lives.hero, rule.lives)}</span></div>
       </div>
       <div className={`sb-duel-fighter is-foe ${blow === 'foe' ? 'is-striking' : ''} ${blow === 'hero' ? 'is-struck' : ''} ${over && won ? 'is-down' : ''}`}>
         <Portrait id={portraitOf(foe, profile)} mirrored/>
-        <div className="sb-duel-plate"><b>{unitName(foe, profile)}</b><span className="sb-pips">{pips(lives.foe, 3)}</span></div>
+        <div className="sb-duel-plate"><b>{unitName(foe, profile)}</b><span className="sb-pips">{pips(lives.foe, foeLives)}</span></div>
       </div>
       {blow && !over && <div className={`sb-duel-flash is-${blow}`}>{blow === 'hero' ? '命中！' : picked === -1 ? '太慢了！' : '被擊中！'}</div>}
 
@@ -84,7 +87,7 @@ export default function Duel({ hero, foe, profile, pool, holder, recent, difficu
 
       {over && <div className={`sb-duel-end ${won ? 'is-won' : 'is-lost'}`}>
         <h4>{won ? `${unitName(hero, profile)} 勝！` : `${unitName(hero, profile)} 敗下陣來……`}</h4>
-        <p>{won ? '敵將被擊退，黃巾兵的士氣大減（攻擊 −10%）。' : '兵力減少 30%。下次再找機會吧！'}</p>
+        <p>{won ? '敵將被擊退，敵兵的士氣大減（攻擊 −10%）。' : '兵力減少 30%。下次再找機會吧！'}</p>
         <button type="button" className="sb-btn is-primary" onClick={() => onDone(won, words.current)}>繼續</button>
       </div>}
     </div>

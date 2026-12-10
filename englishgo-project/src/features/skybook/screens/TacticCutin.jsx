@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { TACTICS } from '../data/tactics.js';
+import { TACTICS, tacticFor, tacticTitle } from '../data/tactics.js';
 import { Portrait, portraitOf, unitName } from './common.jsx';
 
 // The officer's portrait band and the tactic's name, brushed across the
 // battlefield before it takes effect. Tap or Esc to skip.
 export default function TacticCutin({ unit, tactic: id, duration, onDone, profile }) {
-  const tactic = TACTICS[id];
+  const tactic = tacticFor(unit)?.id === id ? tacticFor(unit) : { ...TACTICS[id], grade: 0 };
   useEffect(() => {
     const end = setTimeout(onDone, duration);
     const skip = event => { if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') onDone(); };
@@ -18,7 +18,7 @@ export default function TacticCutin({ unit, tactic: id, duration, onDone, profil
       <Portrait id={portraitOf(unit, profile)}/>
       <div className="sb-cutin-words">
         <small>戰法</small>
-        <strong>{tactic.name}</strong>
+        <strong>{tacticTitle(tactic)}</strong>
         <b>{unitName(unit, profile)} <i lang="en">{tactic.en}</i></b>
       </div>
     </div>

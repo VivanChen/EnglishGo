@@ -112,6 +112,61 @@ SUNZHONG = ('Sun Zhong, a sly nervous Yellow Turban rebel chief with a yellow he
 SUNJIAN = ('Sun Jian, the bold handsome Tiger of Jiangdong in his late twenties, a strong jaw, a short neat beard, '
            'a red headscarf tied under a bronze helmet, red and black lamellar armor with tiger-stripe trim, a fearless grin')
 
+# Chapter 4: the inspector at Anxi, and Zhang Chun's revolt with the Wuhuan in You province.
+DUYOU = ('A pompous fat middle-aged Han-dynasty government inspector with a smug haughty sneer, small greedy eyes, a '
+         'thin pointed moustache and goatee, a black official gauze cap with stiff side wings, a rich crimson and gold '
+         'brocade robe stretched over a big round belly, a carved jade hook on his belt')
+ZHANGCHUN = ('Zhang Chun, a proud ambitious rebel warlord of about forty-five who calls himself the General Who Fills '
+             'the Heavens, a hard face with a long black beard, black-lacquered lamellar armor with gold trim, a dark '
+             'wolf-fur mantle over his shoulders, a tall helmet with a black plume')
+QIULIJU = ('Qiuliju, a weathered dignified chieftain of the Wuhuan steppe people in his fifties, a shaved crown with '
+           'two long grey braids at the sides, a drooping grey moustache, a tall fur-trimmed felt hat, a fur-lined '
+           'leather coat with bronze plaques, wise wary eyes')
+WUHUAN = ('A young Wuhuan steppe horse archer with a partly shaved head and thin braids, a fur-trimmed felt cap, a '
+          'brown leather coat with a sheepskin collar, a quiver of arrows at his hip')
+LIUYU = ('Liu Yu, the gentle wise elderly Han governor of You province in his sixties, a long neat white beard, a '
+         'kind calm face, a tall black official hat, plain dark blue scholar-official robes with no ornaments')
+ZCSOLDIER = ('A rebel foot soldier of Zhang Chun\'s army in black leather armor with a black headscarf, a hard '
+             'scarred face')
+
+# Chapter 5: the coalition against Dong Zhuo, Hua Xiong at Sishui and Lü Bu at Hulao.
+HUAXIONG = ('Hua Xiong, a towering ferocious human Xiliang general of about forty with a big square head and a broad '
+            'scowling face, a thick bristling black beard, heavy eyebrows, a dark iron helmet with a red horsehair '
+            'tassel, black iron lamellar armor with bronze plates, a dark red cloak')
+HUZHEN = ('Hu Zhen, a stern scheming Xiliang officer in his forties with narrow eyes, a thin moustache and a short '
+          'pointed beard, overlapping dark iron fish-scale armor, a dark green cloak, a plain iron helmet')
+LUBU = ('Lu Bu, the peerless warrior, a strikingly handsome tall young general of about thirty with a cold proud '
+        'arrogant gaze, a purple-gold hair crown with three prongs and two very long pheasant tail feathers curving '
+        'back, a red brocade battle robe embroidered with a hundred flowers, a gleaming armor of interlinked plates '
+        'with a fierce beast-face chest guard, a lion-head belt buckle')
+GONGSUNZAN = ('Gongsun Zan, the White Horse General, a tall handsome northern Han commander in his late thirties, a '
+              'clean strong face with a short neat beard, bright silver-white lamellar armor, a white cloak, a silver '
+              'helmet with a white tassel')
+BAIMA = ('A Han cavalry archer of the White Horse Volunteers in white-lacquered leather armor with a white cloak and '
+         'a white headscarf, a quiver of white-fletched arrows at his hip')
+XLSOLDIER = ('A tough Xiliang soldier from the far northwest frontier in dark brown leather and iron scale armor with '
+             'a black headscarf, a weathered sunburnt face with a scruffy beard')
+YUANSHAO = ('Yuan Shao, the noble handsome leader of the coalition of lords in his forties, dignified but vain, a neat '
+            'long black beard, a tall golden official crown, gold-trimmed armor under a rich deep purple brocade cloak')
+YUANSHU = ('Yuan Shu, an arrogant spoiled nobleman in his late thirties with a sneering haughty face and a thin '
+           'moustache, a jeweled golden headpiece, a flashy gold and green brocade robe over gilded armor')
+
+# Chapter 6: Gongsun Zan against Yuan Shao at the Pan River and Jie Bridge, and
+# Zhao Yun. Yuan Shao's Hebei army wears deep indigo, apart from every other side.
+ZHAOYUN = ('Zhao Yun, a strikingly handsome heroic young general of about twenty, tall and upright, bright brave '
+           'eyes under strong dark eyebrows, a calm resolute expression, black hair in a topknot tied with a white '
+           'ribbon, polished silver-white scale armor over a white robe, a flowing white cape')
+WENCHOU = ('Wen Chou, a hulking ferocious northern Han general of about forty with a broad brutal face, a thick '
+           'black beard, small fierce eyes, a heavy dark bronze helmet with a black plume, dark bronze and black plate '
+           'armor with a bear pelt across his shoulders')
+QUYI = ('Qu Yi, a hard veteran commander from the western frontier in his forties with a lean scarred face, a short '
+        'grizzled beard and narrow cold eyes, a plain iron helmet, dark iron lamellar armor over deep indigo cloth, a '
+        'deep indigo cloak')
+HEBEI = ('A soldier of Yuan Shao\'s Hebei army in deep indigo cloth under iron lamellar armor with a deep indigo '
+         'headscarf, a plain stern face')
+TIANFENG = ('Tian Feng, an upright stern scholar-advisor in his fifties with a long grey beard and worried earnest '
+            'eyes, a black scholar\'s cap, a plain dark indigo official robe')
+
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
     ('portraits', 'guanyu', GUANYU + '.'),
@@ -151,6 +206,25 @@ PORTRAITS = [
     ('portraits', 'sunjian', SUNJIAN + '.'),
     ('portraits', 'wu_soldier', 'A young soldier from the lower Yangtze region in red and black leather armor with a '
                                 'red headscarf, sunburnt determined face.'),
+    ('portraits', 'duyou', DUYOU + '.'),
+    ('portraits', 'zhangchun', ZHANGCHUN + '.'),
+    ('portraits', 'qiuliju', QIULIJU + '.'),
+    ('portraits', 'wuhuan_rider', WUHUAN + ', fierce proud face.'),
+    ('portraits', 'zc_soldier', ZCSOLDIER + '.'),
+    ('portraits', 'liuyu', LIUYU + '.'),
+    ('portraits', 'huaxiong', HUAXIONG + '.'),
+    ('portraits', 'huzhen', HUZHEN + '.'),
+    ('portraits', 'lubu', LUBU + '.'),
+    ('portraits', 'gongsunzan', GONGSUNZAN + '.'),
+    ('portraits', 'baima', BAIMA + ', a proud young face.'),
+    ('portraits', 'xl_soldier', XLSOLDIER + '.'),
+    ('portraits', 'yuanshao', YUANSHAO + '.'),
+    ('portraits', 'yuanshu', YUANSHU + '.'),
+    ('portraits', 'zhaoyun', ZHAOYUN + '.'),
+    ('portraits', 'wenchou', WENCHOU + '.'),
+    ('portraits', 'quyi', QUYI + '.'),
+    ('portraits', 'ys_soldier', HEBEI + '.'),
+    ('portraits', 'tianfeng', TIANFENG + '.'),
 ]
 
 SPRITES = [
@@ -205,9 +279,31 @@ SPRITES = [
                                    'shoulder.'),
     ('units', 'wu_soldier', 'A soldier from the lower Yangtze region in red and black leather armor with a red '
                             'headscarf, holding a round shield and a short spear.'),
+    ('units', 'duyou', DUYOU + ', on foot, waving a rolled bamboo-slip document and pointing in outrage.'),
+    ('units', 'zhangchun', ZHANGCHUN + ', riding a big black warhorse and holding a long heavy lance.'),
+    ('units', 'qiuliju', QIULIJU + ', riding a stocky shaggy dun steppe pony and holding a short recurved bow.'),
+    ('units', 'wuhuan_rider', WUHUAN + ', riding a small shaggy brown steppe pony and drawing a short recurved bow.'),
+    ('units', 'zc_soldier', ZCSOLDIER + ', holding a long spear and a rectangular black wooden shield.'),
+    ('units', 'huaxiong', HUAXIONG + ', riding a big dark bay warhorse and holding a huge broad-bladed heavy saber.'),
+    ('units', 'huzhen', HUZHEN + ', on foot, holding a long iron halberd.'),
+    ('units', 'lubu', LUBU + ', riding Red Hare, a magnificent fiery red warhorse, and holding a long halberd with a '
+                             'crescent-moon side blade.'),
+    ('units', 'gongsunzan', GONGSUNZAN + ', riding a white warhorse and holding a long double-ended iron spear.'),
+    ('units', 'baima', BAIMA + ', riding a white horse and drawing a short recurved bow.'),
+    ('units', 'xl_soldier', XLSOLDIER + ', holding a long spear and a round leather shield.'),
+    ('units', 'xl_archer', XLSOLDIER + ', holding a heavy wooden crossbow.'),
     ('units', 'paper_soldier', 'A spooky but cute magic soldier cut and folded from yellow paper and straw, a flat '
                                'paper body with red ink talisman markings, a blank paper face with two painted dot '
                                'eyes, holding a paper sword, its paper edges fluttering.'),
+    ('units', 'zhaoyun', ZHAOYUN + ', riding a white warhorse and holding a long silver spear with a red tassel.'),
+    ('units', 'wenchou', WENCHOU + ', riding a big black warhorse and holding a long heavy spear.'),
+    ('units', 'quyi', QUYI + ', on foot, holding a straight sword and a huge rectangular wooden shield.'),
+    ('units', 'yuanshao', YUANSHAO + ', on foot, holding a jeweled long sword.'),
+    ('units', 'ys_soldier', HEBEI + ', holding a long spear and a round deep indigo shield.'),
+    ('units', 'ys_rider', HEBEI + ', riding a brown warhorse and holding a long lance.'),
+    ('units', 'ys_archer', HEBEI + ', drawing a longbow.'),
+    ('units', 'xiandeng', HEBEI + ', a vanguard crossbowman crouching behind a huge tall rectangular wooden pavise '
+                                  'shield studded with stuck arrows, aiming a heavy crossbow over its top.'),
 ]
 
 DECOR = [
@@ -233,6 +329,8 @@ DECOR = [
     ('decor', 'shut', 'A Han-dynasty city gate shut tight: a short grey brick wall section with a big arched wooden gate '
                       'door barred by a thick timber beam, iron studs, a small dark tiled gate-tower roof above it, one '
                       'torn yellow rebel banner.'),
+    ('decor', 'yurt', 'A round steppe felt tent with off-white felt walls tied with ropes, a low domed felt roof, a small '
+                      'red-painted wooden door, and a pole with a black horse-tail banner beside it.'),
     ('decor', 'brokenaltar', 'A toppled broken small square stone Taoist altar, a knocked-over bronze incense burner, '
                              'snapped poles and torn yellow paper talismans scattered on the ground, no smoke.'),
 ]
@@ -273,10 +371,42 @@ SCENES = [
                            'gate and a gate tower flying yellow rebel banners, imperial red-banner camps with siege ladders '
                            'and a battering ram on the plain, an open road leading away from the quiet east gate, smoke '
                            'rising, no close-up people.'),
+    ('scenes', 'anxi', 'A small Han-dynasty county post station on a town street at dusk: a walled courtyard with grey '
+                       'tiled roofs, a heavy wooden front gate shut tight, a wooden hitching post out front, weeping '
+                       'willow trees along the dirt street, paper lanterns just lit, a tense quiet mood, no people.'),
+    ('scenes', 'yuyang', 'A wide northern frontier plain in late autumn under a big pale sky: a river with a wooden '
+                         'bridge and reed beds, many round off-white felt tents of a steppe camp with horse-tail banners '
+                         'across the river, herds of horses, distant brown mountains, Han red-banner troops gathering on '
+                         'the near bank, golden grass, no close-up people.'),
+    ('scenes', 'coalition', 'A great allied army camp of many lords in ancient China at dusk: rows of white command tents, '
+                            'dozens of colorful war banners in different colors, a large central command tent with an '
+                            'open front and a raised wooden platform, torches being lit, a single bronze wine cup '
+                            'steaming on a low lacquered table in the foreground, no close-up people.'),
+    ('scenes', 'sishui', 'A narrow mountain pass in ancient China at dawn: a stone fortress wall and gate tower between '
+                         'steep cliffs flying black banners, a river with a wooden bridge in front of it, on the near bank '
+                         'the smoking ruins of a burnt army camp with charred wooden posts, mist and ash in the air, no '
+                         'close-up people.'),
+    ('scenes', 'hulao', 'A towering fortress pass between high mountains in ancient China under a dramatic stormy sky: '
+                        'massive grey walls and a great gate tower flying black banners, a wide dusty battlefield in '
+                        'front of it, a lone tiny rider on a red horse facing a sea of many-colored coalition banners in '
+                        'the distance, no close-up people.'),
+    ('scenes', 'luoyang', 'The ancient Han capital Luoyang burning at night: grand palace halls with tall sweeping roofs '
+                          'engulfed in towering flames and black smoke, embers drifting in a red sky, a wide stone avenue, '
+                          'long lines of tiny fleeing common people far in the distance heading west, no close-up people.'),
     ('scenes', 'quyang', 'A rocky valley in ancient China under a sky of swirling black clouds and purple lightning: a '
                          'Taoist altar with yellow banners on a hilltop, dark wind blowing sand and paper talismans '
                          'through the air, an eerie mood, a small imperial camp with red banners in the foreground, '
                          'no close-up people.'),
+    ('scenes', 'panhe', 'A wide river plain in northern China in late autumn: a broad slow river with a simple wooden '
+                        'bridge, a grassy slope on the north bank with a riderless white horse standing on it and a '
+                        'fallen silver helmet in the grass, far rows of army tents with deep indigo banners on the far '
+                        'side and white banners on the near side, a lone tiny rider in white on a white horse coming '
+                        'out of tall grass on the left, no close-up people.'),
+    ('scenes', 'jieqiao', 'A wooden plank bridge over a river on a wide northern plain at dusk in ancient China: on the '
+                          'near bank a long line of tall rectangular wooden shields bristling with arrows, half hidden '
+                          'in tall golden grass, broken white banners and spent arrows on the ground, on the far bank a '
+                          'large command camp with deep indigo banners and a low earthen wall, drifting smoke, no '
+                          'close-up people.'),
 ]
 
 

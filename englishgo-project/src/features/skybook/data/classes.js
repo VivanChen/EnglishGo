@@ -17,6 +17,8 @@ export const TERRAIN = {
   village: { name: '村莊', en: 'Village', cost: { foot: 1, horse: 1 }, def: 0.1, fire: 1, heal: 0.15 },
   ruins: { name: '廢墟', en: 'Ruins', cost: { foot: 1, horse: 1 }, def: 0.05, fire: 1 },
   camp: { name: '營寨', en: 'Camp', cost: { foot: 1, horse: 1 }, def: 0.2, fire: 1, heal: 0.15, burn: true },
+  // The felt tents of a steppe camp (the Wuhuan at Yuyang): a camp by another look.
+  yurt: { name: '氈帳', en: 'Felt Tent', cost: { foot: 1, horse: 1 }, def: 0.15, fire: 1.2, heal: 0.15, burn: true },
   bigtree: { name: '古樹', en: 'Old Tree', cost: { foot: 2, horse: 3 }, def: 0.2, fire: 1.3, high: true, burn: true },
   // Only a climber (move type 'climb', such as Sun Jian) can scale a wall; troops on top can see far.
   wall: { name: '城牆', en: 'City Wall', cost: { foot: null, horse: null, climb: 2 }, def: 0.25, fire: 0.5, high: true },
@@ -35,7 +37,7 @@ export const TERRAIN = {
 export const MAP_KEYS = {
   '.': 'plain', '=': 'road', f: 'forest', h: 'hill', m: 'mountain', '~': 'river', _: 'ford',
   b: 'bridge', v: 'village', r: 'ruins', c: 'camp', T: 'bigtree', W: 'wall', G: 'gate', S: 'shut',
-  g: 'grass', '*': 'blaze', a: 'ashes', A: 'altar', x: 'brokenaltar',
+  g: 'grass', '*': 'blaze', a: 'ashes', A: 'altar', x: 'brokenaltar', Y: 'yurt',
 };
 
 // `kind` drives the advantage triangle: horse beats foot, foot beats bow,
@@ -82,6 +84,12 @@ export const CLASSES = {
     base: { hp: 30, atk: 8, def: 6, int: 14 }, grow: { hp: 3.4, atk: 0.8, def: 0.9, int: 1.8 },
     blurb: '太平道的術士。帶著幾張符咒，能替同伴療傷或施放妖術；符咒用完就只能拿木杖近身肉搏。優先解決他！',
   },
+  // Steppe riders who shoot from the saddle: a rider that fights like a bowman.
+  horsebow: {
+    name: '騎射', en: 'Horse Archer', kind: 'horse', move: 'horse', mov: 6, range: [2, 2],
+    base: { hp: 34, atk: 15, def: 7, int: 4 }, grow: { hp: 3.8, atk: 1.8, def: 1, int: 0.4 },
+    blurb: '在馬背上隔 2 格放箭，跑得又遠又快，剋制步兵。被貼身時無法反擊，又怕弓兵——用騎兵追上去，或用弓兵對射。',
+  },
   brute: {
     name: '力士', en: 'Brute', kind: 'foot', move: 'foot', mov: 3, range: [1, 1],
     base: { hp: 56, atk: 17, def: 9, int: 2 }, grow: { hp: 6, atk: 1.9, def: 1.3, int: 0.2 },
@@ -106,5 +114,8 @@ export const TRAITS = {
   roar: { name: '燕人怒吼', en: 'Roar', text: '兵力低於一半時，攻擊 +25%。' },
   tyrant: { name: '西涼霸氣', en: 'Overlord', text: '驕橫的邊關猛將。受傷時仍然出手兇狠，兵力低於一半時攻擊 +15%。' },
   paper: { name: '紙人', en: 'Paper Soldier', text: '張寶用妖術變出來的紙人。召喚它的法壇一被破壞，就會變回一張紙落在地上。' },
+  peerless: { name: '無雙', en: 'Peerless', text: '人中呂布，馬中赤兔。一對一時，打在他身上的傷害只有一半；每多一名我軍貼在他身邊包夾，傷害就多回來四分之一，兩人以上包夾才能正常傷到他。天書策略不受影響。' },
   climb: { name: '先登', en: 'First up the Wall', text: '江東猛虎，攻城總是第一個爬上城頭。能攀爬城牆（每格移動力 2），站在城頭上防禦 +25%。' },
+  dauntless: { name: '一身是膽', en: 'Dauntless', text: '常山趙子龍，越是被敵人包圍越勇猛：身旁每有一名敵軍，攻擊、防禦 +10%（最多 +30%）。' },
+  pavise: { name: '大櫓強弩', en: 'Pavise', text: '麴義的「先登死士」：躲在大盾後面，弓箭只能造成一半傷害；強弩專射戰馬，對騎兵傷害再 +20%。讓步兵貼上去打，或用天書策略！' },
 };

@@ -14,19 +14,31 @@ export const UNITS = {
   liubei: {
     name: '劉備', zi: '玄德', cls: 'lord', trait: 'benevolence', lv: 3, hpBonus: 6,
     abilities: { strength: 75, leadership: 88, intelligence: 80 },
-    promotions: [{ name: '義勇統帥', gains: { atk: 1, def: 2 } }, { name: '仁德之君', gains: { def: 1, int: 3 } }],
+    promotions: [
+      { name: '義勇統帥', gains: { atk: 1, def: 2 } }, { name: '平原相', gains: { def: 1, int: 3 } },
+      { name: '豫州牧', gains: { atk: 2, def: 2, int: 1 } }, { name: '左將軍', gains: { atk: 2, def: 2, int: 2 } },
+      { name: '仁德之君', gains: { atk: 3, def: 3, int: 3 } },
+    ],
     sprite: 'liubei', portrait: 'liubei',
   },
   guanyu: {
     name: '關羽', zi: '雲長', cls: 'cavalry', trait: 'slayer', lv: 6, hpBonus: 10,
     abilities: { strength: 98, leadership: 95, intelligence: 78 },
-    promotions: [{ name: '偃月騎將', gains: { atk: 2, def: 1 } }, { name: '武聖', gains: { atk: 3, def: 2 } }],
+    promotions: [
+      { name: '偃月騎將', gains: { atk: 2, def: 1 } }, { name: '別部司馬', gains: { atk: 3, def: 2 } },
+      { name: '盪寇將軍', gains: { atk: 3, def: 2 } }, { name: '前將軍', gains: { atk: 4, def: 3 } },
+      { name: '武聖', gains: { atk: 6, def: 3 } },
+    ],
     sprite: 'guanyu', portrait: 'guanyu',
   },
   zhangfei: {
     name: '張飛', zi: '翼德', cls: 'infantry', trait: 'roar', lv: 6, hpBonus: 12,
     abilities: { strength: 99, leadership: 82, intelligence: 36 },
-    promotions: [{ name: '燕人猛將', gains: { atk: 2, def: 1 } }, { name: '萬人敵', gains: { atk: 3, def: 2 } }],
+    promotions: [
+      { name: '燕人猛將', gains: { atk: 2, def: 1 } }, { name: '中郎將', gains: { atk: 3, def: 2 } },
+      { name: '征虜將軍', gains: { atk: 3, def: 3 } }, { name: '右將軍', gains: { atk: 4, def: 3 } },
+      { name: '萬人敵', gains: { atk: 5, def: 4 } },
+    ],
     sprite: 'zhangfei', portrait: 'zhangfei',
   },
   zoujing: {
@@ -40,7 +52,11 @@ export const UNITS = {
   jianyong: {
     name: '簡雍', zi: '憲和', cls: 'archer', trait: 'eloquence', lv: 2,
     abilities: { strength: 50, leadership: 56, intelligence: 78 },
-    promotions: [{ name: '從事中郎', gains: { atk: 1, int: 2 } }, { name: '昭德將軍', gains: { atk: 2, def: 1, int: 1 } }],
+    promotions: [
+      { name: '從事中郎', gains: { atk: 1, int: 2 } }, { name: '縱橫說客', gains: { atk: 2, def: 1, int: 1 } },
+      { name: '昭德將軍', gains: { atk: 2, def: 2, int: 1 } }, { name: '談笑名士', gains: { atk: 2, def: 2, int: 2 } },
+      { name: '蜀漢元老', gains: { atk: 3, def: 3, int: 2 } },
+    ],
     sprite: 'jianyong', portrait: 'jianyong',
   },
   han_archer: {
@@ -188,6 +204,144 @@ export const UNITS = {
     abilities: { strength: 60, leadership: 55, intelligence: 40 },
     sprite: 'wu_soldier', portrait: 'wu_soldier',
   },
+  // Chapter 4, Anxi: the inspector who came to squeeze the county, and his escort.
+  // They are government men in government red, but they take his orders.
+  duyou: {
+    name: '督郵', title: '郡府督郵', cls: 'infantry', lv: 13, general: true, boss: true, hpBonus: 6,
+    abilities: { strength: 38, leadership: 45, intelligence: 62 },
+    sprite: 'duyou', portrait: 'duyou',
+  },
+  escort: {
+    name: '督郵親兵', title: '步兵', generic: true, cls: 'infantry', hpBonus: -4,
+    abilities: { strength: 50, leadership: 44, intelligence: 34 },
+    sprite: 'han_soldier', portrait: 'han_soldier',
+  },
+  escort_rider: {
+    name: '督郵騎從', title: '騎兵', generic: true, cls: 'cavalry', hpBonus: -6,
+    abilities: { strength: 55, leadership: 40, intelligence: 32 },
+    sprite: 'han_rider', portrait: 'han_soldier',
+  },
+  escort_archer: {
+    name: '督郵弩手', title: '弓兵', generic: true, cls: 'archer', hpBonus: -4,
+    abilities: { strength: 50, leadership: 38, intelligence: 36 },
+    sprite: 'han_archer', portrait: 'han_soldier',
+  },
+  // The county elders who came to plead for Liu Bei and were beaten at the gate.
+  fulao: {
+    name: '安喜父老', title: '百姓', generic: true, cls: 'civilian', lv: 6,
+    abilities: { strength: 20, leadership: 40, intelligence: 50 },
+    sprite: 'villager', portrait: 'villager',
+  },
+  // Chapter 4, Yuyang: Zhang Chun's rebellion and his Wuhuan riders.
+  zhangchun: {
+    name: '張純', title: '彌天將軍', cls: 'cavalry', lv: 16, general: true, boss: true, hpBonus: 32,
+    abilities: { strength: 82, leadership: 74, intelligence: 58 },
+    sprite: 'zhangchun', portrait: 'zhangchun',
+  },
+  // The Wuhuan chieftain. Liu Yu means to make peace with him, not war.
+  qiuliju: {
+    name: '丘力居', title: '烏桓大人', cls: 'horsebow', lv: 15, general: true, hpBonus: 16,
+    abilities: { strength: 80, leadership: 78, intelligence: 52 },
+    sprite: 'qiuliju', portrait: 'qiuliju',
+  },
+  wuhuan_rider: {
+    name: '烏桓騎射', title: '騎射', generic: true, cls: 'horsebow', hpBonus: -4,
+    abilities: { strength: 56, leadership: 40, intelligence: 30 },
+    sprite: 'wuhuan_rider', portrait: 'wuhuan_rider',
+  },
+  zc_soldier: {
+    name: '叛軍步兵', title: '步兵', generic: true, cls: 'infantry', hpBonus: -4,
+    abilities: { strength: 50, leadership: 42, intelligence: 30 },
+    sprite: 'zc_soldier', portrait: 'zc_soldier',
+  },
+  // Chapter 5: Dong Zhuo's Xiliang army at Sishui and Hulao, and Gongsun Zan's
+  // white-horse riders who fight beside us.
+  huaxiong: {
+    name: '華雄', title: '驍騎校尉', cls: 'cavalry', lv: 18, general: true, boss: true, hpBonus: 30,
+    abilities: { strength: 90, leadership: 72, intelligence: 40 },
+    sprite: 'huaxiong', portrait: 'huaxiong',
+  },
+  huzhen: {
+    name: '胡軫', title: '西涼部將', cls: 'infantry', lv: 16, general: true, hpBonus: 14,
+    abilities: { strength: 74, leadership: 66, intelligence: 48 },
+    sprite: 'huzhen', portrait: 'huzhen',
+  },
+  // Peerless (combat.js): alone against him, a blow lands at half strength.
+  lubu: {
+    name: '呂布', zi: '奉先', title: '中郎將', cls: 'cavalry', trait: 'peerless', lv: 17, general: true, boss: true, hpBonus: 50,
+    abilities: { strength: 100, leadership: 82, intelligence: 30 },
+    sprite: 'lubu', portrait: 'lubu',
+  },
+  gongsunzan: {
+    name: '公孫瓚', zi: '伯珪', title: '北平太守', cls: 'cavalry', lv: 17, hpBonus: 16,
+    abilities: { strength: 82, leadership: 80, intelligence: 66 },
+    sprite: 'gongsunzan', portrait: 'gongsunzan',
+  },
+  baima: {
+    name: '白馬義從', title: '騎射', generic: true, cls: 'horsebow', hpBonus: -2,
+    abilities: { strength: 64, leadership: 56, intelligence: 36 },
+    sprite: 'baima', portrait: 'baima',
+  },
+  xl_soldier: {
+    name: '西涼步兵', title: '步兵', generic: true, cls: 'infantry', hpBonus: -2,
+    abilities: { strength: 58, leadership: 46, intelligence: 32 },
+    sprite: 'xl_soldier', portrait: 'xl_soldier',
+  },
+  xl_archer: {
+    name: '西涼弩手', title: '弓兵', generic: true, cls: 'archer', hpBonus: -4,
+    abilities: { strength: 54, leadership: 42, intelligence: 36 },
+    sprite: 'xl_archer', portrait: 'xl_soldier',
+  },
+  // Chapter 6: Gongsun Zan's war with Yuan Shao, and the young spearman from
+  // Changshan who left Yuan Shao for him. Zhao Yun fights beside us as a guest
+  // (scenario.guests): we command him, but he serves under his own banner.
+  zhaoyun: {
+    name: '趙雲', zi: '子龍', title: '常山義士', cls: 'cavalry', trait: 'dauntless', lv: 18, hpBonus: 12,
+    abilities: { strength: 96, leadership: 90, intelligence: 76 },
+    promotions: [
+      { name: '常山槍騎', gains: { atk: 2, def: 1 } }, { name: '主騎', gains: { atk: 3, def: 2 } },
+      { name: '牙門將軍', gains: { atk: 3, def: 2 } }, { name: '翊軍將軍', gains: { atk: 4, def: 3 } },
+      { name: '常勝將軍', gains: { atk: 5, def: 4 } },
+    ],
+    sprite: 'zhaoyun', portrait: 'zhaoyun',
+  },
+  wenchou: {
+    name: '文醜', title: '河北名將', cls: 'cavalry', trait: 'tyrant', lv: 19, general: true, boss: true, hpBonus: 40,
+    abilities: { strength: 94, leadership: 70, intelligence: 30 },
+    sprite: 'wenchou', portrait: 'wenchou',
+  },
+  // Qu Yi led Yuan Shao's "first up the wall" vanguard: crossbowmen crouched
+  // behind great shields (trait 'pavise').
+  quyi: {
+    name: '麴義', title: '先登校尉', cls: 'infantry', lv: 19, general: true, hpBonus: 24,
+    abilities: { strength: 84, leadership: 86, intelligence: 58 },
+    sprite: 'quyi', portrait: 'quyi',
+  },
+  yuanshao: {
+    name: '袁紹', zi: '本初', title: '冀州牧', cls: 'lord', lv: 20, general: true, boss: true, hpBonus: 30,
+    abilities: { strength: 70, leadership: 84, intelligence: 72 },
+    sprite: 'yuanshao', portrait: 'yuanshao',
+  },
+  ys_soldier: {
+    name: '冀州步兵', title: '步兵', generic: true, cls: 'infantry', hpBonus: -2,
+    abilities: { strength: 56, leadership: 48, intelligence: 34 },
+    sprite: 'ys_soldier', portrait: 'ys_soldier',
+  },
+  ys_rider: {
+    name: '冀州騎兵', title: '騎兵', generic: true, cls: 'cavalry', hpBonus: -4,
+    abilities: { strength: 60, leadership: 46, intelligence: 32 },
+    sprite: 'ys_rider', portrait: 'ys_soldier',
+  },
+  ys_archer: {
+    name: '冀州弓手', title: '弓兵', generic: true, cls: 'archer', hpBonus: -4,
+    abilities: { strength: 54, leadership: 44, intelligence: 36 },
+    sprite: 'ys_archer', portrait: 'ys_soldier',
+  },
+  xiandeng: {
+    name: '先登死士', title: '強弩', generic: true, cls: 'archer', trait: 'pavise', hpBonus: -2,
+    abilities: { strength: 58, leadership: 54, intelligence: 34 },
+    sprite: 'xiandeng', portrait: 'ys_soldier',
+  },
   // Conjured at Zhang Bao's altars; they fall back into paper when their altar breaks.
   paper_soldier: {
     name: '紙人兵', title: '妖術', cls: 'infantry', trait: 'paper', hpBonus: -34,
@@ -209,4 +363,12 @@ export const SPEAKERS = {
   huangfusong: { name: '皇甫嵩', portrait: 'huangfusong' },
   zhujun: { name: '朱儁', portrait: 'zhujun' },
   trio: { name: '劉備・關羽・張飛', portrait: 'liubei' },
+  liuyu: { name: '劉虞', portrait: 'liuyu' },
+  escortcaptain: { name: '督郵親兵', portrait: 'han_soldier' },
+  clerk: { name: '縣吏' },
+  yuanshu: { name: '袁術', portrait: 'yuanshu' },
+  wuhuan: { name: '烏桓騎兵', portrait: 'wuhuan_rider' },
+  tianfeng: { name: '田豐', portrait: 'tianfeng' },
+  yangang: { name: '嚴綱', portrait: 'baima' },
+  envoy: { name: '朝廷使者', portrait: 'han_soldier' },
 };

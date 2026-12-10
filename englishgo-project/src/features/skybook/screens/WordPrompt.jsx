@@ -3,15 +3,18 @@ import { SPELL_POWER } from '../data/spells.js';
 import { choiceQuestion, rememberWord, spellingQuestion } from '../engine/words.js';
 import { play } from '../sound.js';
 
+const HIGH_TIER = ['', '高階・壹', '高階・貳', '高階・參'];
+
 // The Skybook asks for a word before a strategy goes off. A chosen meaning
 // casts at full strength, a spelled word at ×1.4, a wrong answer at half.
-export default function WordPrompt({ pool, holder, recent, title, hint, modes = ['choice', 'spell'], speak, autoVoice = true, okText, badText, actionLabel = '施放！', onDone, onCancel }) {
+// `tier` (SPELLS[id].tier) asks a harder word for a higher strategy.
+export default function WordPrompt({ pool, holder, recent, title, hint, tier = 0, modes = ['choice', 'spell'], speak, autoVoice = true, okText, badText, actionLabel = '施放！', onDone, onCancel }) {
   const [mode, setMode] = useState(modes.length === 1 ? modes[0] : null);
   const [result, setResult] = useState(null);
   const question = useMemo(() => {
     if (!mode) return null;
     const make = mode === 'spell' ? spellingQuestion : choiceQuestion;
-    return make(holder.current, pool, recent.current);
+    return make(holder.current, pool, recent.current, tier);
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Remembered outside the memo: React may run a memo twice, and the second
   // run must not see the word the first one picked as already asked.
@@ -41,7 +44,8 @@ export default function WordPrompt({ pool, holder, recent, title, hint, modes = 
 
   return <div className="sb-modal sb-word-modal" role="dialog" aria-label="天書詠唱">
     <div className="sb-word-card">
-      <div className="sb-word-head"><small>無字天書</small><h3>{title}</h3>{hint && <p>{hint}</p>}</div>
+      <div className="sb-word-head"><small>無字天書{tier > 0 && <em className="sb-word-tier">{HIGH_TIER[tier]}</em>}</small><h3>{title}</h3>{hint && <p>{hint}</p>}
+        {tier > 0 && !mode && <p className="sb-word-tier-note">高階策略：天書會挑出比較長、比較難的單字。</p>}</div>
 
       {!mode && <div className="sb-word-modes">
         <button type="button" className="sb-mode-btn" onClick={() => { play('page'); setMode('choice'); }}>

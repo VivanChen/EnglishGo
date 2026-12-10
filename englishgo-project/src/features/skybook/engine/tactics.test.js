@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MOMENTUM, MOMENTUM_MAX } from '../data/tactics.js';
+import { GRADE_NAMES, MOMENTUM, MOMENTUM_MAX, TACTICS, TACTIC_LEVELS, tacticFor, tacticTitle } from '../data/tactics.js';
 import { attackUnit, createBattle, endPlayerPhase, enemyStep, findUnit, tacticReady, tacticTargets, useTactic, waitUnit } from './battle.js';
-import { FLANK, FLANK_MAX, previewAttack } from './combat.js';
+import { FLANK, FLANK_MAX, LEVEL_EXP, PANIC, addExp, effective, previewAttack } from './combat.js';
 import { planTurn } from './ai.js';
 
 // An open field where each test places its own troops.
@@ -115,5 +115,71 @@ describe('flanking', () => {
     expect(strike(flanked).max / strike(lone).max).toBeCloseTo(1 + FLANK * FLANK_MAX, 1);
     // The brute's answer is no harder for the crowd around it.
     expect(strike(flanked).counter.max).toBe(strike(lone).counter.max);
+  });
+});
+
+describe('tactic grades', () => {
+  it('raises every tactic a grade at levels 20, 30 and 40, keeping the earlier grades', () => {
+    expect(TACTIC_LEVELS).toEqual([20, 30, 40]);
+    for (const tactic of Object.values(TACTICS)) expect(tactic.grades).toHaveLength(TACTIC_LEVELS.length);
+    const sweep = lv => tacticFor({ id: 'guanyu', lv });
+    expect(sweep(19)).toMatchObject({ grade: 0, radius: 1, power: 1, notes: [] });
+    expect(sweep(20)).toMatchObject({ grade: 1, radius: 1, power: 1.2 });
+    expect(sweep(30)).toMatchObject({ grade: 2, radius: 2, power: 1.2 });
+    expect(sweep(40)).toMatchObject({ grade: 3, radius: 2, power: 1.4 });
+    expect(sweep(40).notes).toHaveLength(3);
+    expect(tacticTitle(sweep(12))).toBe('青龍偃月斬');
+    expect(tacticTitle(sweep(40))).toBe(`青龍偃月斬・${GRADE_NAMES[3]}`);
+    expect(tacticFor({ id: 'jianyong', lv: 40 })).toBeNull();
+  });
+
+  it('sweeps two tiles out, and harder, once Guan Yu is high enough', () => {
+    const make = lv => charged(createBattle(field('t-sweep-grade', [{ id: 'guanyu', x: 3, y: 3, lv }, { id: 'liubei', x: 0, y: 0, lv }], [
+      { id: 'yt_soldier', x: 3, y: 2, lv: 9 }, { id: 'yt_soldier', x: 3, y: 5, lv: 9 },
+    ])), 'guanyu');
+    expect(tacticTargets(make(29), findUnit(make(29), 'guanyu'))).toHaveLength(1);
+    const state = make(30);
+    expect(tacticTargets(state, findUnit(state, 'guanyu'))).toHaveLength(2);
+    expect(useTactic(state, findUnit(state, 'guanyu').uid).fx.find(fx => fx.type === 'tactic').grade).toBe(2);
+  });
+
+  it('lets a grown Zhang Fei shield himself and shake foes harder', () => {
+    let state = charged(createBattle(field('t-roar-grade', [{ id: 'zhangfei', x: 3, y: 3, lv: 40 }, { id: 'liubei', x: 0, y: 0, lv: 40 }],
+      [{ id: 'yt_soldier', x: 3, y: 6, lv: 30 }])), 'zhangfei');
+    const calm = effective(state, findUnit(state, 'yt_soldier')).atk;
+    state = useTactic(state, findUnit(state, 'zhangfei').uid);
+    const foe = findUnit(state, 'yt_soldier');
+    expect(foe.buffs.find(buff => buff.type === 'panic').amount).toBe(0.3);
+    expect(effective(state, foe).atk).toBeCloseTo(calm * (1 - 0.3), 0);
+    expect(0.3).toBeGreaterThan(PANIC);
+    expect(findUnit(state, 'zhangfei').buffs).toContainEqual({ type: 'shield', amount: 0.3, turns: 1 });
+  });
+
+  it('has a grown Liu Bei heal and rally the ally he inspires, and the grown ward last longer', () => {
+    let state = createBattle(field('t-inspire-grade', [{ id: 'liubei', x: 3, y: 3, lv: 40 }, { id: 'guanyu', x: 3, y: 5, lv: 40 }, { id: 'hero', x: 2, y: 3, lv: 40 }],
+      [{ id: 'yt_soldier', x: 6, y: 6, lv: 3 }]));
+    const guanyu = findUnit(state, 'guanyu');
+    guanyu.hp = 10;
+    state = charged(waitUnit(state, guanyu.uid), 'liubei', 'hero');
+    const inspired = useTactic(state, findUnit(state, 'liubei').uid, guanyu.uid);
+    const after = findUnit(inspired, 'guanyu');
+    expect(after.acted).toBe(false);
+    expect(after.hp).toBe(10 + Math.round(after.stats.maxHp * 0.2));
+    expect(after.buffs).toContainEqual({ type: 'rally', amount: 0.2, turns: 1 });
+    const warded = useTactic(state, findUnit(state, 'hero').uid);
+    expect(findUnit(warded, 'liubei').buffs).toContainEqual({ type: 'shield', amount: 0.4, turns: 2 });
+  });
+
+  it('announces a tactic grade with the level-up that brings it', () => {
+    const state = createBattle(field('t-grade-up', [{ id: 'guanyu', x: 3, y: 3, lv: 19 }, { id: 'liubei', x: 0, y: 0 }],
+      [{ id: 'yt_soldier', x: 3, y: 2, lv: 30 }]));
+    const guanyu = findUnit(state, 'guanyu');
+    guanyu.exp = LEVEL_EXP - 1;
+    const foe = findUnit(state, 'yt_soldier');
+    foe.hp = foe.stats.maxHp = 999;
+    const after = attackUnit(state, guanyu.uid, foe.uid);
+    const up = after.fx.find(fx => fx.type === 'levelup');
+    expect(up).toMatchObject({ lv: 20, promotion: '盪寇將軍', tacticName: '青龍偃月斬', tactic: TACTICS.sweep.grades[0].note });
+    expect(addExp(findUnit(after, 'guanyu'), LEVEL_EXP).every(next => !next.tactic)).toBe(true);
   });
 });

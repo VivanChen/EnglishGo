@@ -308,7 +308,8 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
       armory: armoryAfter(state, previous.armory),
       items: { ...state.items },
       treasures: collectTreasures(ownedTreasures(previous), state.treasures),
-      flags: { ...previous.flags, recruited: previous.flags.recruited || state.stats.recruited > 0, [`won_${state.id}`]: true },
+      // A scenario may note how its battle went for the story that follows (SCENARIOS[id].flags).
+      flags: { ...previous.flags, recruited: previous.flags.recruited || state.stats.recruited > 0, [`won_${state.id}`]: true, ...(SCENARIOS[state.id]?.flags?.(state) || {}) },
       missed: missed.slice(0, 10),
       step: Math.min(CAMPAIGN.length - 1, previous.step + 1),
     }));

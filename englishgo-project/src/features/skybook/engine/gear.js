@@ -42,6 +42,11 @@ export function issuedKit(id, lv, rebel = false) {
   return kit;
 }
 
+// A hero's own gear grows with him: never below the level his standard
+// issue would come at, so it stays his best choice however high he climbs.
+export const ownFloor = (gear, bearerLv) => (GEAR[gear?.item]?.owner && gear.lv < gearLevelFor(bearerLv)
+  ? { ...gear, lv: gearLevelFor(bearerLv), exp: 0 } : gear);
+
 // The gear one of ours goes into battle with. `forged` lists the brothers'
 // weapons made so far; `lv` sets the level of gear issued fresh.
 export function kitFor(id, { entry = {}, armory = {}, forged = [], lv = 1 } = {}) {
@@ -52,7 +57,7 @@ export function kitFor(id, { entry = {}, armory = {}, forged = [], lv = 1 } = {}
     const uid = chosen && armory[chosen] && canWield(id, armory[chosen].item, slot) ? chosen : own || basicUid(id, slot);
     const stored = armory[uid];
     const item = stored?.item || (uid === own ? own : basicItem(id, slot));
-    kit[slot] = item ? { uid, item, lv: stored?.lv || gearLevelFor(lv), exp: stored?.exp || 0 } : null;
+    kit[slot] = item ? ownFloor({ uid, item, lv: stored?.lv || gearLevelFor(lv), exp: stored?.exp || 0 }, lv) : null;
   }
   return kit;
 }
@@ -103,12 +108,13 @@ const upcomingBattle = save => {
 // The units whose gear the player sorts out: our own troops, not the guests
 // fighting under their own banners in the coming battle.
 export function gearBearers(save) {
-  const guests = upcomingBattle(save)?.allies || {};
-  return treasureBearers(save).filter(id => !guests[id] && !guestOnly(id) && kindsFor(id, 'weapon').length);
+  const battle = upcomingBattle(save);
+  const guests = battle?.allies || {};
+  return treasureBearers(save).filter(id => !guests[id] && !battle?.guests?.includes(id) && !guestOnly(id) && kindsFor(id, 'weapon').length);
 }
 
 // Guests in every battle they fight in (older saves may list them in the roster).
-const guestOnly = id => Object.values(SCENARIOS).every(scenario => scenario.allies?.[id]
+const guestOnly = id => Object.values(SCENARIOS).every(scenario => scenario.allies?.[id] || scenario.guests?.includes(id)
   || ![...scenario.deploy, ...(scenario.reserve || [])].some(entry => entry.id === id));
 
 // A bearer's level now: saved, else the level the coming battle brings him at.
@@ -125,7 +131,8 @@ export const kitOf = (save, id) => kitFor(id, {
 export function sharedGear(save) {
   const owned = { ...(save.armory || {}) };
   for (const item of weaponsAt(save.step)) if (!owned[item]) owned[item] = { item, lv: gearLevelFor(bearerLevel(save, GEAR[item].owner)), exp: 0 };
-  return Object.entries(owned).filter(([, gear]) => GEAR[gear.item] && !GEAR[gear.item].basic).map(([uid, gear]) => ({ uid, ...gear }));
+  return Object.entries(owned).filter(([, gear]) => GEAR[gear.item] && !GEAR[gear.item].basic)
+    .map(([uid, gear]) => ({ uid, ...ownFloor(gear, bearerLevel(save, GEAR[gear.item].owner)) }));
 }
 
 // Who is carrying `uid` in `slot` now, if anyone.

@@ -5,7 +5,7 @@
 import { CLASSES } from '../data/classes.js';
 import { SCENARIOS } from '../data/scenarios.js';
 import { EQUIPS, ITEMS, SPELLS } from '../data/spells.js';
-import { MOMENTUM, MOMENTUM_MAX, TACTICS, tacticOf } from '../data/tactics.js';
+import { MOMENTUM, MOMENTUM_MAX, TACTIC_LEVELS, tacticFor, tacticOf } from '../data/tactics.js';
 import { UNITS } from '../data/units.js';
 import { heroStageForBattle } from '../data/progression.js';
 import { GEAR } from '../data/gear.js';
@@ -13,7 +13,7 @@ import { weaponsForBattle } from '../data/weapons.js';
 import { issuedKit, kitFor, trainGear } from './gear.js';
 import { collectTreasures } from './treasures.js';
 import { burnable, firesArrows, spreadTargets } from './fire.js';
-import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, effective, expFor, flankers, inRange, rollDamage, skybookGuards, spellAmount, weaponOf } from './combat.js';
+import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, effective, expFor, flankers, inRange, rollDamage, skybookGuards, spellAmount, thunderDamage, thunderSplash, weaponOf } from './combat.js';
 import { escapeField, planAlly, planTurn, threatMap } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, tilesWithin, unitAt } from './grid.js';
 
@@ -59,6 +59,8 @@ export function createBattle(scenario, {
   const armed = entry => {
     const merged = { ...entry, side: 'player', ...(roster[entry.id] || {}) };
     if (scenario.allies?.[entry.id]) return { ...merged, weapon: null, armor: null };
+    // A guest brings his own gear (issuedKit) rather than drawing on our armory.
+    if (scenario.guests?.includes(entry.id)) return { ...merged, weapon: null, armor: null };
     return { ...merged, ...kitFor(entry.id, { entry: roster[entry.id], armory, forged: weapons, lv: deployLevel(merged) }) };
   };
   for (const deploy of scenario.deploy) addUnit(state, { ...armed(deploy), heroStage: deploy.id === 'hero' ? heroStage : 0 });
@@ -119,9 +121,12 @@ function addUnit(state, entry) {
     moved: false, acted: false, moveDist: 0, from: null,
     ai: entry.side === 'enemy' || ally ? { type: 'charge', ...(ally || {}), ...(entry.ai || {}), post: { x: spot.x, y: spot.y } } : null,
     ...(ally ? { ally: true } : {}),
+    // A guest (scenario.guests) takes our orders for this battle only.
+    ...(entry.side === 'player' && !ally && scenarioOf(state)?.guests?.includes(entry.id) ? { guest: true } : {}),
     buffs: [], equip: entry.equip || null, weapon: gear('weapon'), armor: gear('armor'), general: Boolean(template.general), boss: Boolean(template.boss), out: false,
     ...(cls.magic ? { charms: charmsFor(state.difficulty), maxCharms: charmsFor(state.difficulty) } : {}),
-    ...(entry.side === 'player' && !ally && tacticOf(entry) ? { momentum: MOMENTUM.start } : {}),
+    // A scenario can start an officer's gauge fuller (Zhang Fei, roused at Anxi).
+    ...(entry.side === 'player' && !ally && tacticOf(entry) ? { momentum: Math.min(MOMENTUM_MAX, entry.momentum ?? MOMENTUM.start) } : {}),
   };
   state.units.push(unit);
   return unit;
@@ -142,8 +147,14 @@ function matches(state, when, trigger) {
   if (when.enter) {
     if (!trigger.acted) return false;
     const [x1, y1, x2, y2] = when.enter.rect;
-    return living(state).some(unit => unit.side === (when.enter.side || 'player') && (!when.enter.who || unit.id === when.enter.who)
+    return living(state).some(unit => unit.side === (when.enter.side || 'player') && (!when.enter.who || [].concat(when.enter.who).includes(unit.id))
       && unit.x >= x1 && unit.x <= x2 && unit.y >= y1 && unit.y <= y2);
+  }
+  // Two units standing side by side once one of ours has acted.
+  if (when.adjacent) {
+    if (!trigger.acted) return false;
+    const [a, b] = when.adjacent.map(id => findUnit(state, id));
+    return Boolean(a && b && !a.out && !b.out && manhattan(a, b) === 1);
   }
   if (when.plundered) return Boolean(trigger.plundered);
   if (when.recruited) return Boolean(trigger.recruited);
@@ -261,6 +272,8 @@ function knockOut(state, unit, by) {
   else if (trait === 'surrender') state.stats.refugeesDown += 1;
   else state.stats.defeated += 1;
   if (by?.side === 'player') state.stats.mvp[by.id] = (state.stats.mvp[by.id] || 0) + (unit.boss ? 5 : unit.general ? 3 : 1);
+  // Who brought each officer down, for goals like "Zhang Fei takes the inspector himself".
+  if (by && (unit.general || unit.boss)) (state.stats.downedBy ||= {})[unit.id] = by.id;
   runEvents(state, { defeated: unit.tag });
   if (unit.tag !== unit.id) runEvents(state, { defeated: unit.id });
   checkOutcome(state);
@@ -310,7 +323,10 @@ function giveExp(state, unit, amount) {
   if (!commandable(unit) || unit.out || amount <= 0) return;
   const ups = addExp(unit, amount);
   state.fx.push({ type: 'exp', uid: unit.uid, amount: Math.round(amount) });
-  for (const up of ups) state.fx.push({ type: 'levelup', uid: unit.uid, ...up });
+  for (const up of ups) {
+    const tactic = TACTIC_LEVELS.includes(up.lv) ? tacticFor(unit) : null;
+    state.fx.push({ type: 'levelup', uid: unit.uid, ...up, ...(tactic ? { tactic: tactic.notes.at(-1), tacticName: tactic.name } : {}) });
+  }
 }
 
 // ─── Momentum and tactics ─────────────────────────────────────────────────
@@ -327,14 +343,22 @@ export const tacticReady = unit => Boolean(unit && unit.momentum != null && unit
 // The units a tactic would reach from where `unit` stands: whom it strikes,
 // shakes or shields, or (inspire) whom the player may pick.
 export function tacticTargets(state, unit) {
-  const id = tacticOf(unit);
-  if (!id || !unit || unit.out) return [];
-  const { kind, radius } = TACTICS[id];
+  const tactic = tacticFor(unit);
+  if (!tactic || unit.out) return [];
+  const { kind, radius } = tactic;
   const near = other => other.uid !== unit.uid && manhattan(other, unit) <= radius;
   if (kind === 'sweep' || kind === 'roar') return living(state).filter(other => other.side !== unit.side && near(other) && CLASSES[other.cls].trait !== 'surrender');
   if (kind === 'inspire') return living(state).filter(other => commandable(other) && near(other) && other.acted);
   if (kind === 'ward') return living(state).filter(other => other.side === unit.side && (other.uid === unit.uid || near(other)) && CLASSES[other.cls].kind !== 'civ');
   return [];
+}
+
+// Puts a shield on `unit` unless it already has a stronger one.
+function shieldUnit(unit, amount, turns) {
+  const current = unit.buffs.find(buff => buff.type === 'shield');
+  if (current && current.amount >= amount && current.turns >= turns) return;
+  unit.buffs = unit.buffs.filter(buff => buff.type !== 'shield')
+    .concat({ type: 'shield', amount: Math.max(amount, current?.amount || 0), turns: Math.max(turns, current?.turns || 0) });
 }
 
 // Spends a full gauge on the unit's tactic. `targetUid` picks whom an inspire
@@ -345,13 +369,13 @@ export function useTactic(input, uid, targetUid = null) {
   const unit = byUid(state, uid);
   const id = tacticOf(unit);
   if (!canAct(state, unit) || !tacticReady(unit)) return input;
-  const tactic = TACTICS[id];
+  const tactic = tacticFor(unit);
   const targets = tacticTargets(state, unit);
   const picked = tactic.kind === 'inspire' ? targets.filter(other => other.uid === targetUid) : targets;
   if (!picked.length) return input;
   unit.momentum = 0;
   state.stats.tactics = (state.stats.tactics || 0) + 1;
-  state.fx.push({ type: 'tactic', uid, tactic: id, targets: picked.map(other => other.uid) });
+  state.fx.push({ type: 'tactic', uid, tactic: id, grade: tactic.grade, targets: picked.map(other => other.uid) });
   if (tactic.kind === 'sweep') {
     for (const foe of picked) {
       if (state.outcome || unit.out) break;
@@ -360,18 +384,22 @@ export function useTactic(input, uid, targetUid = null) {
   } else if (tactic.kind === 'roar') {
     for (const foe of picked) {
       foe.buffs = foe.buffs.filter(buff => buff.type !== 'panic' && buff.type !== 'taunt')
-        .concat({ type: 'panic', turns: 2 }, { type: 'taunt', by: unit.uid, turns: 2 });
+        .concat({ type: 'panic', turns: 2, ...(tactic.panic ? { amount: tactic.panic } : {}) }, { type: 'taunt', by: unit.uid, turns: 2 });
     }
-    state.fx.push({ type: 'roar', uid, uids: picked.map(foe => foe.uid) });
+    if (tactic.guard) shieldUnit(unit, tactic.guard, 1);
+    state.fx.push({ type: 'roar', uid, uids: picked.map(foe => foe.uid), panic: tactic.panic || null, guard: tactic.guard || 0 });
     giveExp(state, unit, 10 + 5 * picked.length);
   } else if (tactic.kind === 'inspire') {
     const ally = picked[0];
     Object.assign(ally, { acted: false, moved: false, from: null, moveDist: 0 });
-    state.fx.push({ type: 'inspire', uid, target: ally.uid });
+    const healed = tactic.heal ? Math.min(ally.stats.maxHp - ally.hp, Math.round(ally.stats.maxHp * tactic.heal)) : 0;
+    ally.hp += healed;
+    if (tactic.rally) ally.buffs = ally.buffs.filter(buff => buff.type !== 'rally').concat({ type: 'rally', amount: tactic.rally, turns: 1 });
+    state.fx.push({ type: 'inspire', uid, target: ally.uid, healed, rally: tactic.rally || 0 });
     giveExp(state, unit, 15);
   } else if (tactic.kind === 'ward') {
-    for (const ally of picked) ally.buffs = ally.buffs.filter(buff => buff.type !== 'shield').concat({ type: 'shield', amount: tactic.cut, turns: 1 });
-    state.fx.push({ type: 'ward', uid, uids: picked.map(ally => ally.uid) });
+    for (const ally of picked) shieldUnit(ally, tactic.cut, tactic.turns);
+    state.fx.push({ type: 'ward', uid, uids: picked.map(ally => ally.uid), cut: tactic.cut, turns: tactic.turns });
     giveExp(state, unit, 8 + 4 * picked.length);
   }
   if (!state.outcome && !unit.out) finishAction(state, unit);
@@ -656,14 +684,27 @@ export function attackUnit(input, uid, targetUid) {
   return state;
 }
 
+// Who a strategy can reach from where `unit` stands. Revive reaches the
+// officers who fell this battle instead (see revivable).
 export const spellTargets = (state, unit, spellId) => {
   const spell = SPELLS[spellId];
+  if (spell.target === 'fallen') return revivable(state, unit);
   return living(state).filter(other => {
     const d = manhattan(unit, other);
     if (d < spell.range[0] || d > spell.range[1]) return false;
     return spell.target === 'enemy' ? other.side !== unit.side : other.side === unit.side;
   });
 };
+
+// The officers on `unit`'s side who fell this battle and can be called back:
+// named ones (not common troops or villagers), each once, while there is
+// ground to bring them back on.
+export function revivable(state, unit) {
+  if (!unit) return [];
+  return state.units.filter(other => other.out && !other.safe && !other.fled && other.side === unit.side
+    && !UNITS[other.id]?.generic && CLASSES[other.cls].kind !== 'civ' && !(state.revived || []).includes(other.uid)
+    && freeTileNear(state, unit.x, unit.y, other.move));
+}
 
 // `power` is SPELL_POWER for how the word went; `word` is logged for review.
 export function castSpell(input, uid, spellId, targetUid, power = 1, word = null) {
@@ -699,6 +740,34 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
     state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount, power });
     useGear(state, unit, 'weapon', 1);
     giveExp(state, unit, 12 * learned);
+  } else if (spellId === 'thunder') {
+    // Every blow is worked out before any lands, so a foe knocked out by the
+    // strike does not shield its neighbours from the splash.
+    const hits = [{ foe: target, dmg: amount }, ...thunderSplash(state, unit, target)
+      .map(foe => ({ foe, dmg: thunderDamage(state, unit, foe, power, SPELLS.thunder.splash) }))];
+    let downed = 0;
+    for (const { foe, dmg } of hits) {
+      if (state.outcome) break;
+      foe.hp -= Math.min(foe.hp, dmg);
+      state.fx.push({ type: 'spell', spell: spellId, uid, target: foe.uid, amount: dmg, power, ...(foe === target ? {} : { splash: true }) });
+      if (foe.hp <= 0) { downed += 1; knockOut(state, foe, unit); } else runEvents(state, { damaged: true });
+    }
+    useGear(state, unit, 'weapon', downed ? 3 : 1);
+    giveExp(state, unit, (expFor(unit, target, target.out) + 4 + 3 * (hits.length - 1)) * learned);
+  } else if (spellId === 'bind') {
+    // A buff on a foe wears off at the start of its phases: one more turn
+    // than it is meant to hold for.
+    target.buffs = target.buffs.filter(buff => buff.type !== 'bind').concat({ type: 'bind', hold: amount.hold, turns: amount.turns + 1 });
+    state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount: 0, hold: amount.hold, turns: amount.turns, power });
+    useGear(state, unit, 'weapon', 1);
+    giveExp(state, unit, 12 * learned);
+  } else if (spellId === 'revive') {
+    const spot = freeTileNear(state, unit.x, unit.y, target.move);
+    Object.assign(target, { out: false, hp: Math.min(target.stats.maxHp, amount), x: spot.x, y: spot.y, buffs: [], acted: true, moved: true, moveDist: 0, from: null });
+    (state.revived ||= []).push(target.uid);
+    state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount: target.hp, power, x: spot.x, y: spot.y });
+    useGear(state, unit, 'weapon', 1);
+    giveExp(state, unit, 20 * learned);
   }
   finishAction(state, unit);
   return state;
@@ -1068,11 +1137,11 @@ export function battleRank(state) {
   return score >= 92 ? 'S' : score >= 75 ? 'A' : score >= 55 ? 'B' : 'C';
 }
 
-// The survivors' progress to carry into the next battle. Allies fight under
-// their own banners, so what they learn leaves with them.
+// The survivors' progress to carry into the next battle. Allies and guests
+// fight under their own banners, so what they learn leaves with them.
 export function rosterAfter(state, roster = {}) {
   const next = { ...roster };
-  for (const unit of state.units.filter(other => commandable(other) && CLASSES[other.cls].trait !== 'evacuate')) {
+  for (const unit of state.units.filter(other => commandable(other) && !other.guest && CLASSES[other.cls].trait !== 'evacuate')) {
     next[unit.id] = {
       ...next[unit.id], lv: unit.lv, exp: unit.exp, equip: unit.equip || null,
       ...(unit.weapon?.uid ? { weapon: unit.weapon.uid } : {}), ...(unit.armor?.uid ? { armor: unit.armor.uid } : {}),

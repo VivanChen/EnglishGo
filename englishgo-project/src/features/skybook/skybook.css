@@ -305,6 +305,7 @@
 }
 .sb-tile.t-ruins { background: radial-gradient(circle at 50% 50%, #8e8a62, #6f6a4a); }
 .sb-tile.t-camp { --edge: 6%; --round: 30%; --patch: radial-gradient(circle at 50% 50%, #d6b882, #b8955c); }
+.sb-tile.t-yurt { --edge: 6%; --round: 30%; --patch: radial-gradient(circle at 50% 50%, #cdbf9a, #a8996f); }
 .sb-tile.t-wall { background: linear-gradient(180deg, #8f8b80, #6f6b62); }
 .sb-tile.t-gate { background: linear-gradient(180deg, #8f8b80, #6f6b62 55%, #b59a6a 56%, #c9ad79); }
 
@@ -326,7 +327,7 @@ html[data-eg-calm=true] .sb-clouds::before, html[data-eg-calm=true] .sb-tile::be
 .sb-decor.d-mountain { left: calc(var(--x) * var(--t) - var(--t) * .18); top: calc(var(--y) * var(--t) - var(--t) * .5); width: calc(var(--t) * 1.36); height: calc(var(--t) * 1.4); }
 .sb-decor.d-hill { top: calc(var(--y) * var(--t) - var(--t) * .12); height: calc(var(--t) * 1.05); opacity: .95; }
 .sb-decor.d-bigtree { left: calc(var(--x) * var(--t) - var(--t) * .3); top: calc(var(--y) * var(--t) - var(--t) * .75); width: calc(var(--t) * 1.6); height: calc(var(--t) * 1.7); }
-.sb-decor.d-village, .sb-decor.d-camp { left: calc(var(--x) * var(--t) - var(--t) * .12); top: calc(var(--y) * var(--t) - var(--t) * .2); width: calc(var(--t) * 1.24); height: calc(var(--t) * 1.18); }
+.sb-decor.d-village, .sb-decor.d-camp, .sb-decor.d-yurt { left: calc(var(--x) * var(--t) - var(--t) * .12); top: calc(var(--y) * var(--t) - var(--t) * .2); width: calc(var(--t) * 1.24); height: calc(var(--t) * 1.18); }
 .sb-decor.d-wall { left: calc(var(--x) * var(--t) - var(--t) * .04); top: calc(var(--y) * var(--t) - var(--t) * .12); width: calc(var(--t) * 1.08); height: calc(var(--t) * 1.08); }
 .sb-decor.d-wall.is-flip { transform: none; }
 .sb-decor.d-gate { left: calc(var(--x) * var(--t) - var(--t) * .2); top: calc(var(--y) * var(--t) - var(--t) * .45); width: calc(var(--t) * 1.4); height: calc(var(--t) * 1.4); }
@@ -609,6 +610,7 @@ html[data-eg-calm=true] .sb-banner > div::after, html[data-eg-calm=true] .sb-ban
 .sb-levelup ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-weight: 700; }
 .sb-levelup ul b { color: #8ef27d; }
 .sb-learned { margin-top: 6px; color: #9fd2ff; font-weight: 800; }
+.sb-learned.is-tactic { color: #ffd56b; }
 
 /* ── Word prompt ── */
 .sb-word-card { position: relative; display: grid; gap: 12px; width: min(96%, 520px); max-height: 100%; overflow: auto; padding: 18px 20px; border-radius: 14px; color: var(--sb-ink); border: 2px solid var(--sb-line); background: radial-gradient(120% 70% at 50% 0%, #fff6dc, transparent 60%), linear-gradient(180deg, var(--sb-paper), var(--sb-paper-2)); box-shadow: 0 0 0 4px rgba(27, 22, 17, .6), 0 0 50px rgba(255, 200, 90, .35); animation: sb-page .3s ease-out; }
@@ -668,6 +670,15 @@ html[data-eg-calm=true] .sb-banner > div::after, html[data-eg-calm=true] .sb-ban
 .sb-duel-fighter.is-hero { left: 0; }
 .sb-duel-fighter.is-foe { right: 0; }
 .sb-duel-fighter .sb-portrait { width: 100%; height: 100%; filter: drop-shadow(0 0 20px rgba(0, 0, 0, .8)); }
+.sb-duel-fighter > .sb-portrait { position: relative; z-index: 1; }
+/* The sworn brothers who fight beside the hero (三英戰呂布), half a step behind. */
+.sb-duel-party { position: absolute; inset: 0; pointer-events: none; }
+.sb-duel-party .sb-portrait { position: absolute; width: 66%; height: 70%; filter: brightness(.78) saturate(.9) drop-shadow(0 0 14px rgba(0, 0, 0, .8));
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 90%); mask-image: linear-gradient(to bottom, #000 55%, transparent 90%); }
+/* Guan Yu over the hero's left shoulder, Zhang Fei standing tall behind his right. */
+.sb-duel-party .sb-portrait:nth-child(1) { left: -16%; top: -18%; }
+.sb-duel-party .sb-portrait:nth-child(2) { left: 26%; top: -30%; }
+.sb-duel-title.is-named h3 { font-size: 34px; letter-spacing: .16em; }
 .sb-duel-fighter.is-hero.is-striking { transform: translateX(14%) scale(1.04); }
 .sb-duel-fighter.is-foe.is-striking { transform: translateX(-14%) scale(1.04); }
 .sb-duel-fighter.is-struck { animation: sb-hurt .45s; }
@@ -792,13 +803,15 @@ html[data-eg-calm=true] .sb-banner > div::after, html[data-eg-calm=true] .sb-ban
 .sb-help-spells { display: grid; gap: 7px; }
 .sb-help-spells article { display: grid; grid-template-columns: 1fr auto; }
 .sb-help-spells article strong { color: #405e74; font-size: 13px; }
+.sb-help-grades { grid-column: 1 / -1; margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 13px; color: #5a4526; }
+.sb-help-grades b { margin-right: 6px; color: #8a5a12; }
 .sb-help-spells p { grid-column: 1 / -1; font-size: 14px; }
 .sb-help-terrain { width: 100%; border-collapse: collapse; font-size: 13px; }
 .sb-help-terrain th, .sb-help-terrain td { padding: 5px 6px; border-bottom: 1px solid rgba(138, 106, 58, .3); text-align: left; }
 .sb-help-terrain th { font-weight: 900; color: var(--sb-red-2); }
 .sb-swatch { display: inline-block; width: 14px; height: 14px; margin-right: 6px; border-radius: 3px; vertical-align: -2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
 .sb-swatch.t-plain { background: #95bd60; } .sb-swatch.t-forest { background: #5c8a3c; } .sb-swatch.t-hill { background: #b6c06c; }
-.sb-swatch.t-mountain { background: #8f8b72; } .sb-swatch.t-village { background: #c49a5a; } .sb-swatch.t-camp { background: #cfb07a; }
+.sb-swatch.t-mountain { background: #8f8b72; } .sb-swatch.t-village { background: #c49a5a; } .sb-swatch.t-camp { background: #cfb07a; } .sb-swatch.t-yurt { background: #b9aa80; }
 .sb-swatch.t-wall { background: #7d796f; } .sb-swatch.t-gate { background: #b59a6a; }
 .sb-swatch.t-ford { background: #8ccbe4; } .sb-swatch.t-river { background: #3c8acb; } .sb-swatch.t-bigtree { background: #3f7a2e; }
 .sb-help-list { display: grid; gap: 4px; font-size: 14px; }
@@ -887,7 +900,11 @@ html[data-eg-calm=true] .sb-banner > div::after, html[data-eg-calm=true] .sb-ban
   .sb-word-prompt.is-en { font-size: 32px; }
   .sb-slots span { width: 34px; height: 42px; font-size: 22px; }
   .sb-tiles button { width: 40px; height: 46px; font-size: 21px; }
-  .sb-duel-fighter { width: 50%; height: 46%; }
+  /* Above the quiz, which sits at the bottom on a phone, so the fighters stay in view. */
+  .sb-duel-fighter { width: 50%; height: 40%; bottom: auto; top: 22%; }
+  .sb-duel-party .sb-portrait:nth-child(1) { left: -12%; top: -6%; }
+  .sb-duel-party .sb-portrait:nth-child(2) { left: 28%; top: -14%; }
+  .sb-duel-title.is-named h3 { font-size: 26px; letter-spacing: .06em; white-space: nowrap; }
   .sb-duel-quiz { top: auto; bottom: 8px; transform: translateX(-50%); }
   .sb-duel-title h3 { font-size: 30px; }
   .sb-result-top { grid-template-columns: 1fr; justify-items: center; }
@@ -1339,6 +1356,9 @@ html[data-eg-calm=true] .sb-unit.is-primed .sb-unit-base, html[data-eg-calm=true
 .sb-bar.is-momentum.is-full b { color: #ffd56b; }
 @keyframes sb-bar-sheen { to { background-position: -200% 0; } }
 .sb-card-line.is-tactic b { color: #ffd56b; }
+.sb-grade-notes { display: block; margin-top: 3px; color: #ffe3a3; font-size: .92em; }
+.sb-card-line.is-grade { color: #ffe3a3; padding-left: 1em; text-indent: -1em; }
+.sb-card-line.is-grade::before { content: '◆ '; color: #ffd56b; }
 
 .sb-troop-momentum { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 2px; background: rgba(0, 0, 0, .5); overflow: hidden; }
 .sb-troop-momentum span { display: block; height: 100%; background: linear-gradient(90deg, #c46a12, #ffc84a); }
@@ -1363,3 +1383,16 @@ html[data-eg-calm=true] .sb-unit.is-primed .sb-unit-base, html[data-eg-calm=true
 .sb-tactic-seal { position: absolute; z-index: 5; right: 7%; top: 10%; display: grid; place-items: center; width: clamp(54px, 11cqw, 110px); aspect-ratio: 1; border: 4px solid #c8301e; border-radius: 10px; color: #c8301e; font: 900 clamp(34px, 7.5cqw, 76px)/1 var(--sb-kai); background: rgba(255, 244, 220, .88); box-shadow: 0 4px 14px #0008; opacity: 0; animation: sb-seal var(--cutin) ease-out both; }
 @keyframes sb-tactic-dim { 0% { opacity: 0; } 12%, 85% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes sb-seal { 0%, 30% { opacity: 0; transform: rotate(-10deg) scale(2.4); } 40% { opacity: 1; transform: rotate(-10deg) scale(.9); } 46%, 86% { opacity: 1; transform: rotate(-10deg) scale(1); } 100% { opacity: 0; transform: rotate(-10deg) scale(1); } }
+
+/* The higher Skybook strategies: Thunder, Bind and Revive. */
+.sb-burst.is-thunder { background: radial-gradient(circle, #ffffff 0%, #d8ecff 22%, rgba(120, 170, 255, .55) 42%, transparent 68%); animation: sb-boom .7s ease-out forwards; mix-blend-mode: screen; }
+.sb-burst.is-thunder::after { content: ''; position: absolute; left: 42%; top: -140%; width: 16%; height: 190%; background: linear-gradient(180deg, transparent, #fff 30%, #bfe0ff 70%, transparent); clip-path: polygon(40% 0, 100% 0, 55% 45%, 90% 45%, 10% 100%, 35% 55%, 0 55%); filter: drop-shadow(0 0 6px #9cc8ff); animation: sb-bolt .5s ease-out forwards; }
+@keyframes sb-bolt { 0% { opacity: 0; } 15% { opacity: 1; } 40% { opacity: .4; } 55% { opacity: 1; } 100% { opacity: 0; } }
+.sb-burst.is-bind { box-shadow: 0 0 0 3px #f3cf6b, inset 0 0 0 3px rgba(243, 207, 107, .8), 0 0 22px rgba(255, 200, 80, .8); animation: sb-ring .9s ease-out forwards; }
+.sb-burst.is-bind::after { content: '⛓'; position: absolute; inset: 0; display: grid; place-items: center; color: #ffe7a1; font-size: calc(var(--t) * .45); text-shadow: 0 0 6px #b8860b; animation: sb-rise .9s ease-out forwards; }
+.sb-burst.is-revive { background: radial-gradient(circle, #fffbe6 0%, #ffe08a 28%, rgba(255, 190, 70, .45) 48%, transparent 70%); animation: sb-boom 1s ease-out forwards; mix-blend-mode: screen; }
+.sb-burst.is-revive::after { content: '回天'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff4c4; font-weight: 800; font-size: calc(var(--t) * .3); letter-spacing: .1em; text-shadow: 0 0 8px #c98a00; animation: sb-rise 1s ease-out forwards; }
+.sb-unit-buff.is-bind { background: #8a6a1c; color: #fff2c4; }
+.sb-fc-fire.is-thunder { color: #9cc8ff; }
+.sb-word-tier { margin-left: .5em; padding: 0 .45em; border-radius: 999px; background: linear-gradient(90deg, #6a4a10, #a8781e); color: #fff3cf; font-style: normal; font-size: .85em; letter-spacing: .08em; }
+.sb-word-tier-note { color: var(--sb-gold-2, #e8c46a); font-size: .9em; }

@@ -1330,7 +1330,1074 @@ export const WANCHENG = {
   },
 };
 
+// ─── 第四章 · 安喜驛館之戰 ──────────────────────────────────────────────────
+// The inspector has shut himself in the post station and beaten the elders
+// who came to plead at the gate. Zhang Fei gets there first, alone and roused
+// (his Momentum starts full); the others follow on turn 2. Once one of ours
+// stands beside the front gate it is kicked open, and the inspector runs out
+// of the back gate for the north road. If he reaches the west end of it he is
+// gone, and Liu Bei will be named a rebel.
+const KICKERS = ['zhangfei', 'guanyu', 'liubei', 'jianyong', 'hero'];
+const OPEN_FRONT = { open: [{ x: 6, y: 5 }] };
+export const ANXI = {
+  id: 'anxi',
+  chapter: '第四章',
+  title: '安喜驛館之戰',
+  en: 'The Post Station at Anxi',
+  bg: 'anxi',
+  map: [
+    '=========..hf',
+    'f.vWWWWWGW.ff',
+    '...Wvv...W..h',
+    '.v.W.....W.v.',
+    '...W.....W...',
+    '.f.WWWSWWW.f.',
+    '......=......',
+    '.v....=======',
+    'f..v..=..v..f',
+    '.h....=.....h',
+    'ff....=....ff',
+  ],
+  // Where the elders get clear of the guards, down the street to the south.
+  exits: [{ x: 5, y: 10 }, { x: 6, y: 10 }, { x: 7, y: 10 }],
+  // The road to the commandery seat, where the inspector would cry rebellion.
+  escape: [{ x: 0, y: 0 }],
+  treasure: { x: 8, y: 4, item: 'jadeHook' },
+  ambush: [{ x: 12, y: 7 }, { x: 12, y: 6 }, { x: 11, y: 6 }],
+  deploy: [
+    // Zhang Fei, a few cups of wine in him, rides up alone.
+    { id: 'zhangfei', x: 6, y: 8, lv: 13, minLv: 13, momentum: 100 },
+    // The elders, beaten back from the gate. They make for the south street by themselves.
+    { id: 'fulao', x: 4, y: 6 },
+    { id: 'fulao', x: 5, y: 6 },
+    { id: 'fulao', x: 7, y: 6 },
+    { id: 'fulao', x: 5, y: 7 },
+  ],
+  allies: { fulao: {} },
+  reserve: [
+    { id: 'liubei', lv: 12, minLv: 12 },
+    { id: 'hero', lv: 12, minLv: 12 },
+    { id: 'jianyong', lv: 10, minLv: 10 },
+    { id: 'guanyu', lv: 13, minLv: 13 },
+  ],
+  enemies: [
+    // The doormen, cudgels out, driving the elders off.
+    { id: 'escort', x: 6, y: 6, lv: 10, tag: 'door' },
+    { id: 'escort', x: 8, y: 6, lv: 10, tag: 'door' },
+    // In the yard: the inspector in the hall, his guard and his riders by the stable.
+    { id: 'duyou', x: 4, y: 2, ai: { type: 'flee', wakeTurn: 99 } },
+    { id: 'escort', x: 5, y: 4, lv: 11, tag: 'yard', ai: { type: 'hold', radius: 0, wakeTurn: 99 } },
+    { id: 'escort', x: 7, y: 4, lv: 11, tag: 'yard', ai: { type: 'hold', radius: 0, wakeTurn: 99 } },
+    { id: 'escort_archer', x: 6, y: 3, lv: 11, tag: 'yard', ai: { type: 'hold', radius: 0, wakeTurn: 99 } },
+    { id: 'escort_rider', x: 7, y: 2, lv: 11, tag: 'yard', ai: { type: 'guard', leash: 4, radius: 0, wakeTurn: 99 } },
+    { id: 'escort_rider', x: 8, y: 3, lv: 11, tag: 'yard', notEasy: true, ai: { type: 'guard', leash: 4, radius: 0, wakeTurn: 99 } },
+    { id: 'escort', x: 4, y: 3, lv: 11, tag: 'yard', hardOnly: true, ai: { type: 'hold', radius: 0, wakeTurn: 99 } },
+    // Crossbowmen posted on the rooftops along the street.
+    { id: 'escort_archer', x: 11, y: 3, lv: 11, notEasy: true, ai: { type: 'hold', radius: 4, wakeTurn: 3 } },
+    { id: 'escort_archer', x: 11, y: 8, lv: 12, hardOnly: true, ai: { type: 'hold', radius: 3, wakeTurn: 3 } },
+  ],
+  win: { defeat: 'duyou', text: '拿下督郵' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 12,
+  par: 7,
+  objectives: {
+    win: '拿下督郵（別讓他從西北的大路逃走）',
+    lose: '劉備或軍師撤退／督郵逃走／超過 12 回合',
+  },
+  bonus: [
+    { id: 'elders', text: '安喜父老無一傷亡', check: state => state.stats.civiliansDown === 0 },
+    { id: 'whip', text: '張飛親手拿下督郵', check: state => state.stats.downedBy?.duyou === 'zhangfei' },
+    { id: 'tactic', text: '發動過戰法', check: state => (state.stats.tactics || 0) > 0 },
+    { id: 'treasure', text: '找到馬廄裡的螭龍玉帶鉤', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '7 回合內獲勝', check: state => state.turn <= 7 },
+  ],
+  retreatLines: {
+    hero: [think('眼前……一片模糊……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    duyou: [T('duyou', '哎喲！別、別打了！我認栽、我認栽……'), T('zhangfei', '想跑？門都沒有！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……這酒喝得不是時候……大哥，俺先退一步！')],
+    fulao: [T('villager', '哎喲……老骨頭挨不住了……'), T('zhangfei', '連老人家都打？！')],
+    jianyong: JIANYONG_OUT,
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          T('escortcaptain', '督郵大人正在辦案！一群老不死的，還不快滾！'),
+          T('villager', '劉公是好官哪！你們怎麼能誣賴他……哎喲！'),
+          T('zhangfei', '住手——！哪個鳥人敢打俺安喜的百姓？！'),
+          T('escortcaptain', '你、你是劉備的結義兄弟……攔住他！'),
+        ] },
+        { tip: '張飛喝了酒、正在氣頭上——他的「氣勢」已經滿了！選張飛行動，走到門口兩名親兵 2 格以內，再選指令裡的戰法「燕人咆哮」：親兵會陷入混亂，下回合只能衝著張飛來，老人家就能趁機往南邊大街的撤離點逃。' },
+      ],
+    },
+    {
+      id: 'arrive', when: { turn: 2, phase: 'player' }, do: [
+        { spawn: [
+          { id: 'liubei', side: 'player', x: 4, y: 10 },
+          { id: 'hero', side: 'player', x: 5, y: 9 },
+          { id: 'jianyong', side: 'player', x: 8, y: 10 },
+          // Guan Yu has ridden round to the north road, behind the back gate.
+          { id: 'guanyu', side: 'player', x: 9, y: 0 },
+        ] },
+        { say: [
+          T('liubei', '翼德！別鬧出人命！'),
+          T('guanyu', '大哥，關某已繞到驛館後面的大路上。督郵若從後門逃，正好撞在我刀口上。'),
+          think('督郵一旦逃回郡裡，就會說玄德公「造反」。絕對不能放他走！'),
+        ] },
+        { tip: '驛館的前門還關著——讓我軍任何一人站到門前，就能一腳踢開。門一開，督郵會從北邊的後門逃，沿著北邊大路往西北角發紅光的「退路」跑。關羽已經繞到驛館後面的大路上——讓他守住後門，督郵就無路可逃！' },
+      ],
+    },
+    {
+      id: 'kick', when: { enter: { rect: [5, 6, 7, 6], who: KICKERS } }, if: state => state.map.tiles[5][6] === 'shut', do: [
+        OPEN_FRONT,
+        { say: [
+          T('zhangfei', '開門——！'),
+          { who: 'narrator', text: '一聲巨響，驛館的大門被一腳踹開了！' },
+          T('duyou', '反、反了！劉備的人造反了！快備馬，我要回郡裡稟報太守！'),
+        ] },
+        { wake: 'yard' }, { wake: 'duyou' },
+      ],
+    },
+    {
+      id: 'bolt', when: { turn: 5, phase: 'enemy' }, if: state => !state.fired.includes('kick'), do: [
+        { say: [T('duyou', '外面吵成這樣……不行，從後門走！'), think('督郵要從後門溜了！')] },
+        { wake: 'yard' }, { wake: 'duyou' },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 3, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'escort_rider', side: 'enemy', x: 12, y: 7, lv: 11, tag: 'ambush' },
+          { id: 'escort', side: 'enemy', x: 12, y: 6, lv: 11, tag: 'ambush' },
+          { id: 'escort_rider', side: 'enemy', x: 11, y: 6, lv: 12, tag: 'ambush', notEasy: true },
+        ] },
+        { say: [T('escortcaptain', '巡邏的弟兄回來了！快，保護督郵大人！'), think('東邊的大路……天書說的騎從！')] },
+      ],
+    },
+    { id: 'duyou-hurt', when: { hpBelow: ['duyou', 0.5] }, do: [{ say: [T('duyou', '你們敢打朝廷命官？！我、我記住你們了！')] }] },
+    { id: 'duyou-cornered', when: { cornered: true }, do: [{ say: [T('duyou', '沒、沒路了……來人！來人哪！'), T('zhangfei', '叫啊！叫破喉嚨也沒人理你！')] }] },
+    { id: 'elders-safe', when: { evacuated: true }, do: [{ say: [T('villager', '三將軍，多謝了！我們先回去了！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · Anxi Post Station',
+    lines: [
+      { en: 'The inspector is hiding in the hall of the post station.', zh: '督郵躲在驛館的大廳裡。' },
+      { en: 'The front gate is shut. Stand by it, and we can kick it open.', zh: '前門關著。站到門前，就能一腳把它踢開。' },
+      { en: 'Then the inspector will run out of the back gate and take the north road west.', zh: '那時督郵會從後門跑出去，沿著北邊的大路往西逃。' },
+      { en: 'The old men at the gate are hurt. Keep the guards away from them.', zh: '門口的老人家受了傷。別讓衛兵靠近他們。' },
+      { en: 'On turn three, riders will come back along the east road.', zh: '第三回合，騎兵會沿著東邊的大路回來。' },
+      { en: 'A jade belt hook is hidden in the stable in the east corner of the yard.', zh: '一個玉帶鉤藏在院子東邊角落的馬廄裡。' },
+    ],
+    glossary: {
+      inspector: '督察官；督郵', hiding: '躲藏', hall: '大廳', post: '驛站', station: '站', front: '前面的', gate: '大門',
+      shut: '關閉的', stand: '站', by: '在……旁邊', kick: '踢', open: '打開', then: '然後', run: '跑', back: '後面的',
+      take: '走（某條路）', north: '北方', road: '道路', west: '向西', old: '年老的', men: '人們（man 的複數）',
+      hurt: '受傷的', keep: '使保持', guards: '衛兵', away: '遠離', turn: '回合', three: '三', riders: '騎兵',
+      come: '來', along: '沿著', jade: '玉', belt: '腰帶', hook: '鉤子', hidden: '藏起來的（hide 的過去分詞）',
+      stable: '馬廄', east: '東方', corner: '角落', yard: '院子',
+    },
+    questions: [
+      {
+        q: '根據軍情，玉帶鉤藏在哪裡？', options: ['大廳的屏風後面', '院子東邊角落的馬廄', '北邊的大路旁', '南邊大街的民房'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了馬廄的位置！',
+      },
+      {
+        q: '第三回合，騎兵會從哪裡回來？', options: ['西邊的小路', '南邊的大街', '東邊的大路', '驛館的後門'], answer: 2,
+        reward: 'ambush', rewardText: '騎從的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第四章 · 漁陽之戰 ──────────────────────────────────────────────────────
+// Zhang Chun has thrown in with the Wuhuan. His camp of felt tents lies across
+// the river; his Wuhuan horse archers ride out to rob the villages on our
+// side, and more wait in the reeds. Liu Yu wants Zhang Chun alone: let
+// Qiuliju's people go home and the peace can hold.
+const RAID = { type: 'plunder', wakeTurn: 2 };
+export const YUYANG = {
+  id: 'yuyang',
+  chapter: '第四章',
+  title: '漁陽之戰',
+  en: 'The Fields of Yuyang',
+  bg: 'yuyang',
+  map: [
+    'hh.....Y.Y..hmm',
+    'h..f..Y.Y.Y..hm',
+    '............f.h',
+    '.gg..h.........',
+    '~~~~~~b~~~~_~~~',
+    '.ggg..=........',
+    '..g...=..f...v.',
+    'v.....=........',
+    '..f...===...f..',
+    '...v....=.....h',
+    'f.......=....hh',
+    'ff......=...ffh',
+  ],
+  treasure: { x: 0, y: 0, item: 'wolfPelt' },
+  // Wuhuan riders lying low in the reeds west of the bridge.
+  ambush: [{ x: 1, y: 5 }, { x: 2, y: 5 }, { x: 3, y: 5 }],
+  deploy: [
+    { id: 'liubei', x: 7, y: 10, lv: 13, minLv: 13 },
+    { id: 'hero', x: 8, y: 11, lv: 13, minLv: 13 },
+    { id: 'guanyu', x: 9, y: 9, lv: 14, minLv: 14 },
+    { id: 'zhangfei', x: 7, y: 9, lv: 14, minLv: 14 },
+    { id: 'jianyong', x: 6, y: 10, lv: 11, minLv: 11 },
+    // Zou Jing and Liu Yu's men, our allies, on the east wing by the ford.
+    { id: 'zoujing', x: 11, y: 9, lv: 13 },
+    { id: 'han_rider', x: 11, y: 8, lv: 12 },
+    { id: 'han_archer', x: 10, y: 10, lv: 12 },
+  ],
+  allies: { zoujing: {}, han_rider: {}, han_archer: {} },
+  enemies: [
+    // Zhang Chun keeps to his tents until the battle comes to him.
+    { id: 'zhangchun', x: 8, y: 1, ai: { type: 'guard', leash: 2, radius: 3, wakeTurn: 7 } },
+    { id: 'zc_soldier', x: 7, y: 2, lv: 12, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'zc_soldier', x: 9, y: 2, lv: 12, notEasy: true, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'wuhuan_rider', x: 10, y: 0, lv: 12, hardOnly: true, ai: { type: 'guard', leash: 3, radius: 4 } },
+    // The bridge is held.
+    { id: 'zc_soldier', x: 6, y: 3, lv: 12, ai: { type: 'guard', leash: 1, radius: 3 } },
+    { id: 'zc_soldier', x: 5, y: 2, lv: 12, ai: { type: 'guard', leash: 2, radius: 3 } },
+    // Qiuliju and his riders range along the north bank.
+    { id: 'qiuliju', x: 11, y: 2, ai: { type: 'guard', leash: 5, radius: 5 } },
+    { id: 'wuhuan_rider', x: 3, y: 2, lv: 12, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'wuhuan_rider', x: 9, y: 3, lv: 12, ai: { type: 'guard', leash: 4, radius: 4 } },
+    // Raiders bound for the villages on our side of the river.
+    { id: 'wuhuan_rider', x: 13, y: 2, lv: 12, tag: 'raiders', ai: RAID },
+    { id: 'wuhuan_rider', x: 12, y: 3, lv: 12, tag: 'raiders', notEasy: true, ai: RAID },
+  ],
+  win: { defeat: 'zhangchun', text: '擊退彌天將軍張純' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 16,
+  par: 10,
+  objectives: {
+    win: '擊退彌天將軍 張純',
+    lose: '劉備或軍師撤退／超過 16 回合',
+  },
+  bonus: [
+    { id: 'peace', text: '劉虞的和議：沒有擊倒烏桓大人丘力居', check: state => !state.units.some(unit => unit.id === 'qiuliju' && unit.out) },
+    { id: 'villages', text: '村莊都沒被烏桓騎兵劫掠', check: state => state.stats.plundered === 0 },
+    { id: 'duel', text: '劉備在單挑中擊敗張純', check: state => state.stats.duelsWon > 0 },
+    { id: 'treasure', text: '找到西北山丘上的白狼裘', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '10 回合內獲勝', check: state => state.turn <= 10 },
+  ],
+  // The story that follows asks whether Qiuliju was left standing.
+  flags: state => ({ spared_qiuliju: !state.units.some(unit => unit.id === 'qiuliju' && unit.out) }),
+  duels: [
+    {
+      hero: 'liubei', foe: 'zhangchun',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * 0.6,
+      locked: '張純：「賣草鞋的，也配和本將軍交手？」（讓張純兵力低於 60% 後才能單挑）',
+      intro: [
+        T('zhangchun', '劉備？一個賣草鞋的，也敢來擋彌天將軍的路！'),
+        T('liubei', '張純！你身為漢臣，卻勾結外族、劫掠百姓。今日劉備替幽州父老討個公道！'),
+        T('zhangchun', '好大的口氣！看槊！'),
+      ],
+      win: [{ who: 'narrator', text: '雙股劍一架一絞，張純的長槊脫手飛出——劉備反手一劍，張純翻身落馬！' }, T('liubei', '下馬受縛吧。劉公只要你一人。')],
+      lose: [T('zhangchun', '哈哈哈！漢室宗親，就這點本事？'), T('liubei', '……再來！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('箭……好多箭……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    liubei: [T('liubei', '我……中箭了……'), T('guanyu', '大哥！')],
+    zhangchun: [T('zhangchun', '可惡……烏桓的騎兵呢？！怎麼沒人來救我！'), T('wuhuan', '張純敗了！撤，回草原去！')],
+    qiuliju: [T('qiuliju', '漢人的刀……好快……'), T('wuhuan', '大人受傷了！快，護著大人走！')],
+    zoujing: [T('zoujing', '鄒某老了……玄德，接下來靠你了！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……射冷箭算什麼本事！大哥，俺先退一步！')],
+    jianyong: JIANYONG_OUT,
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          T('zhangchun', '劉虞那個老好人，也想擋我張純？烏桓的勇士們，給我把幽州搶個精光！'),
+          T('zoujing', '玄德，我帶騎兵守東邊的淺灘。木橋那邊，就交給你們了！'),
+          T('liubei', '好！弟兄們，先護住河南岸的村子！'),
+          think('烏桓騎兵在馬上放箭，最怕被貼身……還有劉虞說的：只要張純一人。'),
+        ] },
+        { tip: '烏桓騎兵是「騎射」：隔 2 格放箭、移動力很高、剋制步兵；但被貼身時無法反擊，又怕弓兵。讓關羽或簡雍去對付他們！部分烏桓騎兵會渡過東邊的淺灘去搶村莊。劉虞只要張純：不擊倒烏桓大人丘力居就能達成額外目標。' },
+      ],
+    },
+    {
+      id: 'raid', when: { turn: 2, phase: 'player' }, do: [
+        { say: [T('wuhuan', '過河！村子裡有糧食和牛羊！'), T('zoujing', '烏桓騎兵往淺灘去了！玄德，別讓他們搶了村子！')] },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 3, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'wuhuan_rider', side: 'enemy', x: 1, y: 5, lv: 12, tag: 'ambush' },
+          { id: 'wuhuan_rider', side: 'enemy', x: 3, y: 5, lv: 12, tag: 'ambush' },
+          { id: 'zc_soldier', side: 'enemy', x: 2, y: 5, lv: 12, tag: 'ambush', notEasy: true },
+          { id: 'wuhuan_rider', side: 'enemy', x: 2, y: 6, lv: 13, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [T('wuhuan', '蘆葦裡的弟兄們，放箭！'), think('西邊的蘆葦叢……天書說的伏兵！')] },
+      ],
+    },
+    {
+      id: 'zhangchun-wake', when: { turn: 7, phase: 'player' }, do: [
+        { say: [T('zhangchun', '一群廢物！牽我的馬來，本將軍親自出陣！')] },
+      ],
+    },
+    { id: 'plunder', when: { plundered: true }, do: [{ say: [T('villager', '我的牛……我的羊……'), T('liubei', '可惡！快追！')] }] },
+    { id: 'zhangchun-hurt', when: { hpBelow: ['zhangchun', 0.5] }, do: [{ say: [T('zhangchun', '丘力居！你收了我的金子，還不快來救我！')] }] },
+    {
+      id: 'qiuliju-hurt', when: { hpBelow: ['qiuliju', 0.5] }, do: [
+        { say: [T('qiuliju', '張純說漢軍不堪一擊……他騙了我們。'), think('丘力居動搖了……別把他逼死，劉虞要的是和議。')] },
+      ],
+    },
+  ],
+  report: {
+    title: 'Scout Report · The Fields of Yuyang',
+    lines: [
+      { en: 'Zhang Chun waits in his camp of felt tents across the river.', zh: '張純待在河對岸的氈帳營地裡。' },
+      { en: 'The Wuhuan shoot from their horses. They cannot shoot a man right beside them.', zh: '烏桓人在馬背上射箭。緊貼在他們身旁的人，他們射不到。' },
+      { en: 'Some riders will cross the shallows in the east to rob the villages.', zh: '有些騎兵會渡過東邊的淺灘，去搶劫村莊。' },
+      { en: 'More riders are hiding in the reeds to the west of the bridge.', zh: '還有騎兵躲在木橋西邊的蘆葦叢裡。' },
+      { en: 'Lord Liu Yu wants peace with the Wuhuan. Beat Zhang Chun, and they will go home.', zh: '劉虞大人想和烏桓人和平相處。打敗張純，他們就會回家。' },
+      { en: 'A white wolf coat lies on the hill in the far northwest.', zh: '一件白狼裘放在西北角的山丘上。' },
+    ],
+    glossary: {
+      waits: '等待', camp: '營地', felt: '毛氈', tents: '帳篷', across: '在對面', river: '河', shoot: '射箭',
+      horses: '馬（複數）', cannot: '不能', man: '人', right: '正好', beside: '在旁邊', some: '一些', riders: '騎兵',
+      cross: '渡過', shallows: '淺灘', east: '東方', rob: '搶劫', villages: '村莊', more: '更多的', hiding: '躲藏',
+      reeds: '蘆葦', west: '西方', bridge: '橋', lord: '大人；主公', wants: '想要', peace: '和平', beat: '打敗',
+      home: '家', white: '白色的', wolf: '狼', coat: '外套；皮裘', lies: '放著；躺著', hill: '山丘', far: '遠的',
+      northwest: '西北方',
+    },
+    questions: [
+      {
+        q: '根據軍情，白狼裘放在哪裡？', options: ['張純的氈帳裡', '西北角的山丘上', '東邊的淺灘旁', '我軍後方的村莊'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了山丘的位置！',
+      },
+      {
+        q: '還有騎兵躲在哪裡？', options: ['張純的營地後面', '東邊的山上', '木橋西邊的蘆葦叢', '南邊的樹林'], answer: 2,
+        reward: 'ambush', rewardText: '伏兵的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第五章 · 汜水關之戰 ──────────────────────────────────────────────────
+// Hua Xiong has broken Sun Jian's camp in the night and come out of the pass
+// with his whole army. Sun Jian's red headscarf hangs on a burnt post in the
+// ashes of that camp, his riders circling it. Cao Cao has poured Guan Yu a cup
+// of hot wine: bring Hua Xiong down by turn 6 and it is still warm.
+const OURS = ['liubei', 'guanyu', 'zhangfei', 'jianyong', 'hero'];
+const WINE_TURNS = 6;
+const wineWarm = state => state.stats.downedBy?.huaxiong === 'guanyu' && state.turn <= WINE_TURNS;
+const coldIfAlive = state => state.units.some(unit => unit.id === 'huaxiong' && !unit.out);
+export const SISHUI = {
+  id: 'sishui',
+  chapter: '第五章',
+  title: '汜水關之戰',
+  en: 'Sishui Pass',
+  bg: 'sishui',
+  map: [
+    'mmmmmWWGWWmmmmm',
+    'mmh....=....hmm',
+    'mf.....=.....fm',
+    '.f..c..=..c..f.',
+    '....c..=..c....',
+    '~~~~~~~b~~~_~~~',
+    '..ra...=...f...',
+    '.aaa...=...f...',
+    '..a.f..=.......',
+    'f......=...h...',
+    'ff.....=.....ff',
+    'fff....=....fff',
+  ],
+  treasure: { x: 12, y: 1, item: 'tigerTally' },
+  // Riders who cross the ford in the east to take us in the flank.
+  ambush: [{ x: 12, y: 6 }, { x: 13, y: 7 }, { x: 12, y: 7 }],
+  deploy: [
+    { id: 'liubei', x: 6, y: 10, lv: 15, minLv: 15 },
+    { id: 'hero', x: 7, y: 11, lv: 15, minLv: 15 },
+    { id: 'guanyu', x: 8, y: 9, lv: 16, minLv: 16 },
+    { id: 'zhangfei', x: 6, y: 9, lv: 16, minLv: 16 },
+    { id: 'jianyong', x: 5, y: 10, lv: 13, minLv: 13 },
+    // What is left of Sun Jian's vanguard, regrouping by the western woods.
+    { id: 'sunjian', x: 1, y: 9, lv: 16, wounded: 0.55 },
+    { id: 'wu_soldier', x: 2, y: 10, lv: 14, wounded: 0.7 },
+    { id: 'wu_soldier', x: 0, y: 8, lv: 14, wounded: 0.7 },
+  ],
+  allies: { sunjian: {}, wu_soldier: {} },
+  enemies: [
+    // Hua Xiong waits on the far bank, then rides out on turn 3.
+    { id: 'huaxiong', x: 8, y: 3, ai: { type: 'guard', leash: 3, radius: 4, wakeTurn: 3 } },
+    { id: 'huzhen', x: 7, y: 4, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'xl_soldier', x: 6, y: 4, lv: 14, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'xl_soldier', x: 8, y: 4, lv: 14, notEasy: true, ai: { type: 'guard', leash: 1, radius: 2 } },
+    // Crossbowmen in the camps on the north bank.
+    { id: 'xl_archer', x: 4, y: 4, lv: 14, ai: { type: 'hold', radius: 4 } },
+    { id: 'xl_archer', x: 10, y: 4, lv: 14, ai: { type: 'hold', radius: 4 } },
+    { id: 'xl_archer', x: 10, y: 3, lv: 15, hardOnly: true, ai: { type: 'hold', radius: 4 } },
+    // Riders circling the burnt post, wary of an ambush (as they were with Zu Mao).
+    { id: 'liang_rider', x: 1, y: 6, lv: 14, ai: { type: 'guard', leash: 2, radius: 2 } },
+    { id: 'liang_rider', x: 3, y: 7, lv: 14, ai: { type: 'guard', leash: 2, radius: 2 } },
+    { id: 'liang_rider', x: 3, y: 6, lv: 14, notEasy: true, ai: { type: 'guard', leash: 2, radius: 2 } },
+    { id: 'liang_rider', x: 12, y: 3, lv: 14, ai: { type: 'guard', leash: 3, radius: 3 } },
+    { id: 'xl_soldier', x: 2, y: 3, lv: 15, hardOnly: true, ai: { type: 'guard', leash: 2, radius: 3 } },
+  ],
+  win: { defeat: 'huaxiong', text: '斬華雄' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 14,
+  par: 8,
+  objectives: {
+    win: '擊敗華雄',
+    lose: '劉備或軍師撤退／超過 14 回合',
+  },
+  bonus: [
+    { id: 'wine', text: `溫酒斬華雄：${WINE_TURNS} 回合內由關羽擊倒華雄`, check: wineWarm },
+    { id: 'scarf', text: '從燒焦的柱子上取回孫堅的赤幘', check: state => Boolean(state.flags.scarf) },
+    { id: 'sunjian', text: '孫堅沒有撤退', check: state => !state.units.some(unit => unit.id === 'sunjian' && unit.out) },
+    { id: 'treasure', text: '找到關口東邊山丘上的虎符', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '8 回合內獲勝', check: state => state.turn <= 8 },
+  ],
+  // The story that follows asks whether the wine was still warm and the scarf came home.
+  flags: state => ({ wine_warm: wineWarm(state), scarf_returned: Boolean(state.flags.scarf) }),
+  duels: [
+    {
+      hero: 'guanyu', foe: 'huaxiong',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * 0.7,
+      locked: '華雄：「先過了我的西涼鐵騎再說！」（讓華雄兵力低於 70% 後才能單挑）',
+      intro: [
+        T('huaxiong', '紅臉的！你就是那個馬弓手？諸侯帳下沒人了嗎，派你來送死！'),
+        T('guanyu', '關某的酒還在帳中溫著。華雄，借你的頭一用。'),
+        T('huaxiong', '狂妄！看刀！'),
+      ],
+      win: [{ who: 'narrator', text: '青龍偃月刀一閃——華雄連人帶刀，被劈落馬下！' }, T('guanyu', '（撫鬚）回營，喝酒。')],
+      lose: [T('huaxiong', '哈哈哈！馬弓手就這點本事？'), T('guanyu', '……再來。')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('天書……好燙……眼前發黑……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    huaxiong: [T('huaxiong', '我華雄……竟會敗在一個馬弓手手上……'), T('zhangfei', '哈哈！什麼馬弓手，那是俺二哥！')],
+    huzhen: [T('huzhen', '華將軍……末將先退了！')],
+    sunjian: [T('sunjian', '可惡……孫堅也有今天……弟兄們，退！')],
+    guanyu: [T('guanyu', '關某……慚愧。這杯酒，怕是要涼了。')],
+    zhangfei: [T('zhangfei', '可惡……西涼兵還真不好惹！大哥，俺先退一步！')],
+    jianyong: JIANYONG_OUT,
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          T('huaxiong', '昨夜殺得孫堅丟盔棄甲，連頭巾都留下了！諸侯還有誰敢出來，跟我華雄打一場？'),
+          T('sunjian', '華雄……祖茂的仇，孫堅一定要報！'),
+          T('liubei', '孫太守，先退到樹林邊歇一歇！西涼兵交給我們！'),
+          T('guanyu', '大哥，那杯酒還在帳中溫著。關某去去便回。'),
+          think(`曹操斟的那杯熱酒……${WINE_TURNS} 回合之內讓雲長斬了華雄，酒就還是溫的！`),
+        ] },
+        { tip: `華雄在河對岸，第 3 回合才會出陣。等華雄兵力低於 70%，關羽攻擊他時就能「單挑」；${WINE_TURNS} 回合內由關羽擊倒華雄，就達成「溫酒斬華雄」。孫堅的赤幘掛在西邊燒焦的柱子上——讓我軍任何一人走到那根柱子上，就能取回來。孫堅和江東子弟是友軍，他們受了傷，別讓西涼騎兵追上他們。` },
+      ],
+    },
+    {
+      id: 'huaxiong-out', when: { turn: 3, phase: 'player' }, do: [
+        { say: [T('huaxiong', '一群縮頭烏龜！看我親自過河，把你們一個個砍了！'), think('華雄出陣了！')] },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 3, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'liang_rider', side: 'enemy', x: 12, y: 6, lv: 14, tag: 'ambush' },
+          { id: 'liang_rider', side: 'enemy', x: 13, y: 7, lv: 14, tag: 'ambush' },
+          { id: 'xl_soldier', side: 'enemy', x: 12, y: 7, lv: 14, tag: 'ambush', notEasy: true },
+          { id: 'liang_rider', side: 'enemy', x: 13, y: 6, lv: 15, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [T('huzhen', '從淺灘繞過去，抄他們的後路！'), think('東邊的淺灘……天書說的騎兵！')] },
+      ],
+    },
+    {
+      id: 'wine-cooling', when: { turn: 5, phase: 'player' }, if: coldIfAlive, do: [
+        { say: [{ who: 'narrator', text: '（諸侯帳中，曹操斟下的那杯酒，熱氣漸漸散了……）' }] },
+      ],
+    },
+    {
+      id: 'wine-cold', when: { turn: WINE_TURNS + 1, phase: 'player' }, if: coldIfAlive, do: [
+        { say: [{ who: 'narrator', text: '（那杯酒，已經涼透了。）' }, T('zhangfei', '二哥，酒涼了也照樣喝！先把華雄砍了再說！')] },
+      ],
+    },
+    {
+      id: 'scarf', when: { enter: { rect: [2, 6, 2, 6], who: OURS } }, do: [
+        { flag: 'scarf' },
+        { say: [
+          { who: 'narrator', text: '燒焦的柱子上，掛著一頂被燻黑的紅頭巾。' },
+          T('zhangfei', '這是……孫堅的赤幘！西涼兵圍著它轉了一整夜，原來是怕有埋伏！'),
+          T('liubei', '收好。打完這一仗，親手還給孫太守。'),
+        ] },
+      ],
+    },
+    { id: 'huaxiong-hurt', when: { hpBelow: ['huaxiong', 0.5] }, do: [{ say: [T('huaxiong', '可惡……諸侯帳下，什麼時候冒出這幾個人來！')] }] },
+    { id: 'sunjian-hurt', when: { hpBelow: ['sunjian', 0.35] }, do: [{ say: [T('sunjian', '咳……還撐得住！'), T('liubei', '孫太守，別硬撐，往後退！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · Sishui Pass',
+    lines: [
+      { en: 'Hua Xiong has come out of the pass with his Xiliang army.', zh: '華雄帶著西涼軍出了關口。' },
+      { en: 'Last night he beat Sun Jian. Sun Jian\'s men are hurt and need help.', zh: '昨晚他打敗了孫堅。孫堅的部下受了傷，需要幫助。' },
+      { en: 'Sun Jian\'s red headscarf hangs on a burnt post in his old camp.', zh: '孫堅的紅頭巾掛在他舊營地裡一根燒焦的柱子上。' },
+      { en: 'On turn three, riders will cross the shallow water in the east.', zh: '第三回合，騎兵會渡過東邊的淺水。' },
+      { en: 'Lord Cao has poured a cup of hot wine for Guan Yu. Come back before it gets cold!', zh: '曹公為關羽斟了一杯熱酒。要在酒涼之前回來！' },
+      { en: 'A bronze tiger tally lies on the hill east of the pass.', zh: '一枚銅虎符落在關口東邊的山丘上。' },
+    ],
+    glossary: {
+      come: '來（過去分詞同形）', out: '出來', pass: '關口', army: '軍隊', last: '上一個', night: '夜晚', beat: '打敗（過去式同形）',
+      men: '部下；人們', hurt: '受傷的', need: '需要', help: '幫助', red: '紅色的', headscarf: '頭巾', hangs: '懸掛',
+      burnt: '燒焦的', post: '柱子', old: '舊的', camp: '營地', turn: '回合', three: '三', riders: '騎兵', cross: '渡過',
+      shallow: '淺的', water: '水', east: '東方', lord: '大人；主公', poured: '倒（pour 的過去分詞）', cup: '杯',
+      hot: '熱的', wine: '酒', back: '回來', before: '在……之前', gets: '變得', cold: '冷的', bronze: '青銅',
+      tiger: '老虎', tally: '符節', lies: '放著；躺著', hill: '山丘',
+    },
+    questions: [
+      {
+        q: '根據軍情，虎符落在哪裡？', options: ['關口東邊的山丘上', '孫堅燒毀的營寨裡', '木橋的橋頭', '西邊的樹林裡'], answer: 0,
+        reward: 'treasure', rewardText: '天書在地圖上標出了虎符的位置！',
+      },
+      {
+        q: '第三回合，騎兵會從哪裡過河？', options: ['中間的木橋', '西邊的河灘', '東邊的淺水', '關口的城門'], answer: 2,
+        reward: 'ambush', rewardText: '騎兵的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第五章 · 虎牢關之戰 ──────────────────────────────────────────────────
+// Lü Bu is Peerless (combat.js): one against him lands half a blow, two land
+// three quarters, and only three around him fight him as an equal. When Liu
+// Bei, Guan Yu and Zhang Fei all stand beside him, Liu Bei can call the three
+// heroes' fight. Wear him down far enough and he rides back into the pass.
+const LUBU_RETREAT = 0.5;
+const besideLubu = (state, foe, id) => state.units.some(unit => unit.id === id && !unit.out
+  && Math.abs(unit.x - foe.x) + Math.abs(unit.y - foe.y) === 1);
+export const HULAO = {
+  id: 'hulao',
+  chapter: '第五章',
+  title: '虎牢關之戰',
+  en: 'Hulao Pass',
+  bg: 'hulao',
+  map: [
+    'mmmmWWWGWWWmmmm',
+    'mmh.c..=..c.hmm',
+    'mh.....=.....hm',
+    'f......=......f',
+    '..f....=....f..',
+    '..h....=....h..',
+    '.......=.......',
+    'f..f...=...f..f',
+    '....c..=..c....',
+    'v......=......v',
+    'ff.....=.....ff',
+    'fff...===...fff',
+  ],
+  treasure: { x: 4, y: 1, item: 'warHorn' },
+  // Fresh riders out of the pass gate.
+  ambush: [{ x: 6, y: 1 }, { x: 8, y: 1 }, { x: 7, y: 1 }],
+  deploy: [
+    { id: 'liubei', x: 7, y: 10, lv: 16, minLv: 16 },
+    { id: 'hero', x: 7, y: 11, lv: 16, minLv: 16 },
+    { id: 'guanyu', x: 8, y: 9, lv: 17, minLv: 17 },
+    { id: 'zhangfei', x: 6, y: 9, lv: 17, minLv: 17 },
+    { id: 'jianyong', x: 5, y: 10, lv: 14, minLv: 14 },
+    // Gongsun Zan and his white-horse archers, out in front on the east.
+    { id: 'gongsunzan', x: 10, y: 7, lv: 17 },
+    { id: 'baima', x: 11, y: 8, lv: 15 },
+    { id: 'baima', x: 12, y: 8, lv: 15 },
+  ],
+  // They hold their ground until Lü Bu or his riders come within reach.
+  allies: { gongsunzan: { type: 'guard', radius: 4 }, baima: { type: 'guard', radius: 4 } },
+  enemies: [
+    // Lü Bu rides out on turn 2, and goes for Gongsun Zan first.
+    { id: 'lubu', x: 7, y: 3, ai: { type: 'charge', prey: 'gongsunzan', wakeTurn: 2 } },
+    { id: 'liang_rider', x: 5, y: 3, lv: 15, ai: { type: 'charge', wakeTurn: 3 } },
+    { id: 'liang_rider', x: 9, y: 3, lv: 15, ai: { type: 'charge', wakeTurn: 3 } },
+    { id: 'liang_rider', x: 6, y: 2, lv: 15, notEasy: true, ai: { type: 'charge', wakeTurn: 4 } },
+    { id: 'liang_rider', x: 8, y: 2, lv: 16, hardOnly: true, ai: { type: 'charge', wakeTurn: 3 } },
+    { id: 'xl_soldier', x: 4, y: 4, lv: 14, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'xl_soldier', x: 10, y: 4, lv: 14, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'xl_archer', x: 2, y: 5, lv: 14, ai: { type: 'hold', radius: 4 } },
+    { id: 'xl_archer', x: 12, y: 5, lv: 14, notEasy: true, ai: { type: 'hold', radius: 4 } },
+    { id: 'xl_archer', x: 2, y: 1, lv: 16, hardOnly: true, ai: { type: 'hold', radius: 4 } },
+  ],
+  win: { defeat: 'lubu', text: '擊退呂布' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 14,
+  par: 9,
+  objectives: {
+    win: `擊退呂布（兵力打到 ${Math.round(LUBU_RETREAT * 100)}% 以下，或在「三英戰呂布」中獲勝）`,
+    lose: '劉備或軍師撤退／超過 14 回合',
+  },
+  bonus: [
+    { id: 'trio', text: '三英戰呂布：劉關張合力，在單挑中擊退呂布', check: state => Boolean(state.flags.duel_lubu) },
+    { id: 'gongsun', text: '公孫瓚沒有撤退', check: state => !state.units.some(unit => unit.id === 'gongsunzan' && unit.out) },
+    { id: 'brothers', text: '關羽、張飛都沒有撤退', check: state => !state.units.some(unit => ['guanyu', 'zhangfei'].includes(unit.id) && unit.out) },
+    { id: 'treasure', text: '找到關口西邊營寨裡的西涼號角', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '9 回合內獲勝', check: state => state.turn <= 9 },
+  ],
+  flags: state => ({ trio: Boolean(state.flags.duel_lubu) }),
+  duels: [
+    {
+      hero: 'liubei', foe: 'lubu', title: '三英戰呂布', foeLives: 5, party: ['guanyu', 'zhangfei'],
+      requires: (state, foe) => besideLubu(state, foe, 'guanyu') && besideLubu(state, foe, 'zhangfei'),
+      locked: '呂布：「一個一個來，我一個也不放在眼裡！」（讓關羽、張飛都貼在呂布身邊，劉備才能發動「三英戰呂布」）',
+      intro: [
+        T('zhangfei', '三姓家奴！燕人張飛在此！'),
+        T('guanyu', '翼德，關某來助你！'),
+        T('liubei', '二位賢弟，備來也！'),
+        T('lubu', '哈哈哈！三個一起上？好——今日就讓天下看看，誰才是天下無雙！'),
+      ],
+      win: [
+        { who: 'narrator', text: '三匹馬丁字兒廝殺，像走馬燈一樣圍著呂布轉。呂布架隔遮攔不定，虛晃一戟，撥馬便走！' },
+      ],
+      lose: [T('lubu', '哼！三個打一個，也不過如此！'), T('liubei', '穩住陣腳……再來！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('呂布的戟……好快……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    lubu: [T('lubu', '哼……今日就到這裡！'), { who: 'narrator', text: '呂布撥轉赤兔馬，退回了虎牢關。' }],
+    gongsunzan: [T('gongsunzan', '呂布太強了……玄德，我先退一步！')],
+    guanyu: [T('guanyu', '關某……慚愧。呂布之勇，名不虛傳。')],
+    zhangfei: [T('zhangfei', '可惡……三姓家奴，下回再跟你打！'), T('liubei', '翼德！')],
+    jianyong: JIANYONG_OUT,
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '虎牢關前，方悅、穆順已經死在呂布戟下，武安國也被砍斷了手腕。諸侯的陣腳，亂了。' },
+          T('lubu', '十八路諸侯，就只有這點本事？還有誰，出來受死！'),
+          T('gongsunzan', '呂布小兒，休得猖狂！白馬義從，隨我來！'),
+          think('呂布有「無雙」——一對一，誰都只能打出一半的力氣。要圍住他，越多人越好！'),
+        ] },
+        { tip: `呂布有特性「無雙」：只有一人打他時，傷害只有一半；每多一名我軍貼在他身邊，傷害就多回來一些，兩人以上包夾才能正常傷到他。把他的兵力打到 ${Math.round(LUBU_RETREAT * 100)}% 以下，他就會退回關裡。只要關羽、張飛都貼在呂布身邊，劉備攻擊他時就能發動「三英戰呂布」！呂布第 2 回合出陣，會先衝向公孫瓚。` },
+      ],
+    },
+    {
+      id: 'lubu-out', when: { turn: 2, phase: 'player' }, do: [
+        { say: [T('lubu', '公孫瓚！就先拿你開刀！'), T('zhangfei', '三姓家奴休走！燕人張飛在此！'), think('呂布衝向公孫瓚了！')] },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 4, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'liang_rider', side: 'enemy', x: 6, y: 1, lv: 15, tag: 'ambush' },
+          { id: 'liang_rider', side: 'enemy', x: 8, y: 1, lv: 15, tag: 'ambush' },
+          { id: 'xl_soldier', side: 'enemy', x: 7, y: 1, lv: 15, tag: 'ambush', notEasy: true },
+        ] },
+        { say: [{ who: 'narrator', text: '虎牢關的城門大開，又一隊西涼騎兵衝了出來！' }, think('關門……天書說的援兵！')] },
+      ],
+    },
+    { id: 'lubu-hurt', when: { hpBelow: ['lubu', 0.7] }, do: [{ say: [T('lubu', '有點本事……可惜，還差得遠！')] }] },
+    {
+      id: 'lubu-retreat', when: { hpBelow: ['lubu', LUBU_RETREAT] }, do: [
+        { say: [T('lubu', '……哼，今日暫且饒你們！'), { who: 'narrator', text: '呂布撥轉赤兔馬，退回了虎牢關。' }] },
+        { win: '呂布退回虎牢關' },
+      ],
+    },
+    { id: 'gongsun-hurt', when: { hpBelow: ['gongsunzan', 0.5] }, do: [{ say: [T('gongsunzan', '好厲害的方天畫戟……'), T('zhangfei', '公孫將軍快走，這傢伙交給俺！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · Hulao Pass',
+    lines: [
+      { en: 'Lu Bu is the strongest fighter under heaven. He rides a red horse called Red Hare.', zh: '呂布是天下最強的武將。他騎著一匹叫「赤兔」的紅馬。' },
+      { en: 'Nobody can beat him alone. Stand around him together, and he can be hurt.', zh: '沒有人能單獨打敗他。大家一起圍住他，才能傷到他。' },
+      { en: 'Lu Bu will ride straight at Gongsun Zan first.', zh: '呂布會先直接衝向公孫瓚。' },
+      { en: 'On turn four, more riders will come out of the pass gate.', zh: '第四回合，會有更多騎兵從關口的城門衝出來。' },
+      { en: 'When Lu Bu is badly hurt, he will run back into the pass.', zh: '呂布傷得很重時，就會逃回關裡。' },
+      { en: 'A war horn was left in the camp on the west side of the pass.', zh: '一支號角被留在關口西邊的營寨裡。' },
+    ],
+    glossary: {
+      strongest: '最強的', fighter: '戰士', under: '在……之下', heaven: '天', rides: '騎', red: '紅色的', horse: '馬',
+      called: '叫做', hare: '野兔', nobody: '沒有人', beat: '打敗', alone: '單獨地', stand: '站', around: '在周圍',
+      together: '一起', hurt: '傷害（過去分詞同形）', straight: '直接地', first: '首先', turn: '回合', four: '四',
+      more: '更多的', riders: '騎兵', come: '來', out: '出來', pass: '關口', gate: '城門', badly: '嚴重地', run: '跑',
+      back: '回去', into: '進入', war: '戰爭', horn: '號角', left: '留下（leave 的過去分詞）', camp: '營寨', west: '西邊',
+      side: '邊',
+    },
+    questions: [
+      {
+        q: '根據軍情，號角被留在哪裡？', options: ['關口西邊的營寨', '關口東邊的山丘', '我軍的營寨', '南邊的村莊'], answer: 0,
+        reward: 'treasure', rewardText: '天書在地圖上標出了營寨的位置！',
+      },
+      {
+        q: '第四回合，援兵會從哪裡出來？', options: ['西邊的樹林', '虎牢關的城門', '東邊的山丘', '我軍的後方'], answer: 1,
+        reward: 'ambush', rewardText: '援兵的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第六章 · 磐河之戰 ──────────────────────────────────────────────────────
+// Wen Chou has routed Gongsun Zan on the north bank, and his horse has thrown
+// him on the slope. Wen Chou's riders hunt him while Wen Chou regroups by his
+// archers, then rides out on turn 3 without straying far from his lines. Zhao
+// Yun rides out of the grass to the west at the end of our first turn and
+// fights beside us as a guest. Drive Wen Chou back.
+const WENCHOU_RETREAT = 0.35;
+const WENCHOU_DUEL = 0.6;
+export const PANHE = {
+  id: 'panhe',
+  chapter: '第六章',
+  title: '磐河之戰',
+  en: 'The Pan River',
+  bg: 'panhe',
+  map: [
+    'mmm.cc.=.cc.mmm',
+    'mm...c.=.c...hm',
+    'g.....h=.......',
+    'gg.....=....f..',
+    'g..hh..=.....h.',
+    '.......=.......',
+    '~~~~~~~b~~~~_~~',
+    '..f....=.......',
+    'ff..c..=..c..ff',
+    'f......=.......',
+    '.......=......f',
+    '...v...=...v...',
+  ],
+  treasure: { x: 13, y: 1, item: 'tianfengPlan' },
+  // Riders who cross at the eastern ford to take us in the flank.
+  ambush: [{ x: 13, y: 4 }, { x: 14, y: 5 }, { x: 12, y: 5 }],
+  guests: ['zhaoyun'],
+  deploy: [
+    { id: 'liubei', x: 7, y: 9, lv: 17, minLv: 17 },
+    { id: 'hero', x: 7, y: 10, lv: 17, minLv: 17 },
+    { id: 'guanyu', x: 8, y: 8, lv: 18, minLv: 18 },
+    { id: 'zhangfei', x: 6, y: 8, lv: 18, minLv: 18 },
+    { id: 'jianyong', x: 5, y: 9, lv: 15, minLv: 15 },
+    // Gongsun Zan, thrown on the slope, and what is left of his white horses.
+    { id: 'gongsunzan', x: 4, y: 4, lv: 18, wounded: 0.32 },
+    { id: 'baima', x: 2, y: 5, lv: 16, wounded: 0.6 },
+    { id: 'baima', x: 5, y: 5, lv: 16, wounded: 0.5 },
+  ],
+  reserve: [{ id: 'zhaoyun', x: 1, y: 3, lv: 18 }],
+  allies: { gongsunzan: {}, baima: {} },
+  enemies: [
+    // Wen Chou regroups by his archers, then rides out on turn 3; his riders go for Gongsun Zan.
+    { id: 'wenchou', x: 7, y: 1, ai: { type: 'guard', leash: 4, radius: 3, wakeTurn: 3, prey: 'gongsunzan' } },
+    { id: 'ys_rider', x: 6, y: 2, lv: 17, ai: { type: 'charge', prey: 'gongsunzan' } },
+    { id: 'ys_rider', x: 8, y: 2, lv: 17, ai: { type: 'charge', prey: 'gongsunzan', wakeTurn: 2 } },
+    { id: 'ys_rider', x: 10, y: 2, lv: 17, notEasy: true, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'ys_soldier', x: 5, y: 3, lv: 16, ai: { type: 'guard', leash: 3, radius: 3 } },
+    { id: 'ys_soldier', x: 9, y: 3, lv: 16, ai: { type: 'guard', leash: 3, radius: 3 } },
+    { id: 'ys_archer', x: 4, y: 1, lv: 16, ai: { type: 'hold', radius: 4 } },
+    { id: 'ys_archer', x: 10, y: 1, lv: 16, notEasy: true, ai: { type: 'hold', radius: 4 } },
+    { id: 'ys_soldier', x: 12, y: 3, lv: 17, hardOnly: true, ai: { type: 'guard', leash: 3, radius: 3 } },
+    { id: 'ys_rider', x: 11, y: 1, lv: 18, hardOnly: true, ai: { type: 'charge', wakeTurn: 3 } },
+  ],
+  win: { defeat: 'wenchou', text: '擊退文醜' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 14,
+  par: 9,
+  objectives: {
+    win: `擊退文醜（兵力打到 ${Math.round(WENCHOU_RETREAT * 100)}% 以下，或在單挑中擊敗他）`,
+    lose: '劉備或軍師撤退／超過 14 回合',
+  },
+  bonus: [
+    { id: 'zilong', text: '趙雲大戰文醜：由趙雲在單挑中擊退文醜', check: state => Boolean(state.flags.duel_wenchou) },
+    { id: 'met', text: '玄德遇子龍：讓劉備走到趙雲身旁', check: state => Boolean(state.flags.met_zilong) },
+    { id: 'gongsun', text: '公孫瓚沒有撤退', check: state => !state.units.some(unit => unit.id === 'gongsunzan' && unit.out) },
+    { id: 'treasure', text: '找到磐河東北山丘上的田豐兵策', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '9 回合內獲勝', check: state => state.turn <= 9 },
+  ],
+  flags: state => ({
+    met_zilong: Boolean(state.flags.met_zilong),
+    zilong_duel: Boolean(state.flags.duel_wenchou),
+    gongsun_safe: !state.units.some(unit => unit.id === 'gongsunzan' && unit.out),
+  }),
+  duels: [
+    {
+      hero: 'zhaoyun', foe: 'wenchou',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * WENCHOU_DUEL,
+      locked: `文醜：「哪來的毛頭小子？先過了我的冀州兵再說！」（讓文醜兵力低於 ${Math.round(WENCHOU_DUEL * 100)}% 後，趙雲攻擊他就能單挑）`,
+      intro: [
+        T('wenchou', '哪裡來的白臉小子，敢擋我文醜的路？報上名來！'),
+        T('zhaoyun', '常山趙子龍。'),
+        T('wenchou', '沒聽過！看槍！'),
+      ],
+      win: [
+        { who: 'narrator', text: '兩匹馬盤旋交錯，槍來槍往，戰了五六十回合——文醜越打越心驚，撥馬便走！' },
+        T('zhaoyun', '……河北名將，不過如此。'),
+      ],
+      lose: [T('wenchou', '小子，再練幾年吧！'), T('zhaoyun', '再來！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('文醜的槍……好重……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    wenchou: [T('wenchou', '可惡……鳴金！退回大營！'), { who: 'narrator', text: '文醜撥轉馬頭，逃回了袁紹的大營。' }],
+    zhaoyun: [T('zhaoyun', '子龍……先退一步，稍後再戰！')],
+    gongsunzan: [T('gongsunzan', '可惡……白馬義從，撤！'), T('liubei', '伯珪兄！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……袁紹的兵還真多！大哥，俺先退一步！')],
+    jianyong: JIANYONG_OUT,
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '磐河北岸的山坡上，公孫瓚的馬前蹄一軟，把他摔了下來。' },
+          T('wenchou', '公孫瓚！快下馬受降！'),
+          T('gongsunzan', '袁紹的走狗……我公孫瓚寧死不降！'),
+          T('liubei', '伯珪兄撐住！備來也！'),
+          think('文醜盯上公孫將軍了！得快點過河——木橋在中間，東邊還有一處淺灘。'),
+        ] },
+        { tip: `袁軍騎兵正追著公孫瓚；文醜在北岸重整人馬，第 3 回合會再殺出來，但不會離開自己的陣地太遠。把文醜的兵力打到 ${Math.round(WENCHOU_RETREAT * 100)}% 以下，他就會退兵。公孫瓚傷得很重，會自己往後撤；白馬義從是友軍，由電腦指揮。磐河東北的山丘上，好像掉了什麼東西。` },
+      ],
+    },
+    {
+      id: 'zilong', when: { turn: 1, phase: 'enemy' }, do: [
+        { spawn: [{ id: 'zhaoyun', side: 'player', x: 1, y: 3, lv: 18 }] },
+        { say: [
+          { who: 'narrator', text: '忽然，西邊的草坡上轉出一騎白馬。馬上的少年將軍挺著一桿銀槍，直衝文醜而來。' },
+          T('zhaoyun', '文醜休得無禮！'),
+          T('wenchou', '哪裡來的毛頭小子？'),
+          think('來了……「草坡左側轉出個少年將軍」——常山趙子龍！'),
+        ] },
+      ],
+    },
+    {
+      id: 'zilong-guest', when: { turn: 2, phase: 'player' }, do: [
+        { say: [T('zhaoyun', '在下常山趙雲。願助諸位一臂之力——請下令吧！'), think('趙雲願意聽我們指揮！')] },
+        { tip: `趙雲以「客將」身分加入，這一戰由你指揮。特性「一身是膽」：身旁每有一名敵軍，攻擊、防禦 +10%（最多 +30%）——讓他衝進敵陣吧！等文醜兵力低於 ${Math.round(WENCHOU_DUEL * 100)}%，趙雲攻擊他就能「單挑」。讓劉備走到趙雲身旁，兩人就能說上話。` },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 4, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'ys_rider', side: 'enemy', x: 13, y: 4, lv: 17, tag: 'ambush' },
+          { id: 'ys_rider', side: 'enemy', x: 14, y: 5, lv: 17, tag: 'ambush' },
+          { id: 'ys_soldier', side: 'enemy', x: 12, y: 5, lv: 17, tag: 'ambush', notEasy: true },
+          { id: 'ys_rider', side: 'enemy', x: 13, y: 5, lv: 18, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [{ who: 'narrator', text: '東北方塵土飛揚，袁紹的騎兵從淺灘繞了過來！' }, think('東邊的淺灘……天書說的那隊騎兵！')] },
+      ],
+    },
+    {
+      id: 'met', when: { adjacent: ['liubei', 'zhaoyun'] }, do: [
+        { flag: 'met_zilong' },
+        { say: [
+          T('liubei', '這位小將軍，好槍法！在下劉備，字玄德。'),
+          T('zhaoyun', '……您就是破黃巾、戰虎牢的劉玄德？子龍久仰！'),
+          T('liubei', '虛名而已。今日能與子龍並肩，是備的福氣。'),
+          think('劉備和趙雲……第一次見面。'),
+        ] },
+      ],
+    },
+    { id: 'wenchou-hurt', when: { hpBelow: ['wenchou', 0.75] }, do: [{ say: [T('wenchou', '哼，有兩下子……可惜還不夠！')] }] },
+    {
+      id: 'wenchou-retreat', when: { hpBelow: ['wenchou', WENCHOU_RETREAT] }, do: [
+        { say: [T('wenchou', '可惡……今天先放過你們！'), { who: 'narrator', text: '文醜撥轉馬頭，退回了袁紹的大營。' }] },
+        { win: '文醜退回袁營' },
+      ],
+    },
+    { id: 'gongsun-hurt', when: { hpBelow: ['gongsunzan', 0.2] }, do: [{ say: [T('gongsunzan', '咳……這條命，難道要丟在磐河邊？'), T('liubei', '伯珪兄，往橋南撤！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · The Pan River',
+    lines: [
+      { en: 'Gongsun Zan fell from his horse on the north bank. Wen Chou is chasing him.', zh: '公孫瓚在北岸從馬上摔了下來。文醜正在追他。' },
+      { en: 'Wen Chou is the bravest general of the north. Hurt him badly and he will go back.', zh: '文醜是河北最勇猛的大將。把他打成重傷，他就會退回去。' },
+      { en: 'A young rider in white is waiting in the grass to the west.', zh: '一位穿白衣的年輕騎士，正在西邊的草叢裡等待。' },
+      { en: 'On turn four, riders will cross the shallow water in the east.', zh: '第四回合，騎兵會渡過東邊的淺水。' },
+      { en: 'A book of war plans was dropped on the hill in the north-east.', zh: '一本兵書掉在東北方的山丘上。' },
+    ],
+    glossary: {
+      fell: '跌落（fall 的過去式）', from: '從', his: '他的', horse: '馬', on: '在……上', north: '北方', bank: '河岸',
+      chasing: '追趕', him: '他', bravest: '最勇敢的', general: '將軍', hurt: '傷害', badly: '嚴重地', and: '而且；就',
+      will: '將會', go: '去', back: '回去', young: '年輕的', rider: '騎士', white: '白色', waiting: '等待',
+      grass: '草叢', west: '西方', turn: '回合', four: '四', riders: '騎兵', cross: '渡過', shallow: '淺的',
+      water: '水', east: '東方', book: '書', war: '戰爭', plans: '計畫', dropped: '掉落（drop 的過去分詞）',
+      hill: '山丘', 'north-east': '東北方',
+    },
+    questions: [
+      {
+        q: '根據軍情，兵書掉在哪裡？', options: ['西邊的草叢裡', '東北方的山丘上', '中間的木橋邊', '我軍的營寨裡'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了兵書的位置！',
+      },
+      {
+        q: '第四回合，騎兵會從哪裡過河？', options: ['中間的木橋', '西邊的草坡', '東邊的淺水', '袁紹的大營'], answer: 2,
+        reward: 'ambush', rewardText: '騎兵的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第六章 · 界橋之戰 ──────────────────────────────────────────────────────
+// Qu Yi's vanguard crouch behind great shields in the grass south of the
+// bridge (trait 'pavise'): arrows barely hurt them and their crossbows tear
+// into horsemen, so the foot must lead. On turn 3 Qu Yi charges for Gongsun
+// Zan's banner; once he falls, Yuan Shao's camp north of the bridge lies
+// open. Wound Yuan Shao badly enough and he flees.
+const YUANSHAO_FLEE = 0.6;
+export const JIEQIAO = {
+  id: 'jieqiao',
+  chapter: '第六章',
+  title: '界橋之戰',
+  en: 'Jie Bridge',
+  bg: 'jieqiao',
+  map: [
+    'mmh..cc.cc..hmm',
+    'mh...cc.cc...hm',
+    '.....W.=.W.....',
+    'f......=......f',
+    '~~_~~~~b~~~~~~~',
+    '.......=.......',
+    '.ggggg.=.ggggg.',
+    '.......=.......',
+    'f..h...=...h..f',
+    '.......=.......',
+    'ff...cc=cc...ff',
+    'fff..cc=cc..fff',
+  ],
+  treasure: { x: 1, y: 5, item: 'greatShield' },
+  // Riders who come round both ends of the river on turn 6.
+  ambush: [{ x: 0, y: 5 }, { x: 14, y: 5 }, { x: 13, y: 5 }],
+  guests: ['zhaoyun'],
+  deploy: [
+    { id: 'liubei', x: 7, y: 9, lv: 18, minLv: 18 },
+    { id: 'hero', x: 7, y: 10, lv: 18, minLv: 18 },
+    { id: 'guanyu', x: 9, y: 9, lv: 19, minLv: 19 },
+    { id: 'zhangfei', x: 6, y: 8, lv: 19, minLv: 19 },
+    { id: 'jianyong', x: 5, y: 9, lv: 16, minLv: 16 },
+    { id: 'zhaoyun', x: 8, y: 8, lv: 19 },
+    // Gongsun Zan holds his banner in the camp behind us.
+    { id: 'gongsunzan', x: 7, y: 11, lv: 18 },
+    { id: 'baima', x: 4, y: 10, lv: 17 },
+    { id: 'baima', x: 10, y: 10, lv: 17 },
+  ],
+  allies: { gongsunzan: { type: 'guard', radius: 3 }, baima: { type: 'guard', radius: 3 } },
+  enemies: [
+    // Qu Yi and his escort wait at the bridgehead, then charge on turn 3.
+    { id: 'quyi', x: 7, y: 5, ai: { type: 'hold', radius: 2, wakeTurn: 3, prey: 'gongsunzan' } },
+    { id: 'ys_soldier', x: 6, y: 5, lv: 17, ai: { type: 'hold', radius: 2, wakeTurn: 3 } },
+    { id: 'ys_soldier', x: 8, y: 5, lv: 17, ai: { type: 'hold', radius: 2, wakeTurn: 3 } },
+    // The vanguard crouched behind their shields in the tall grass: they hold
+    // their line and shoot whoever comes in reach.
+    { id: 'xiandeng', x: 2, y: 6, lv: 16, ai: { type: 'guard', leash: 1, radius: 3 } },
+    { id: 'xiandeng', x: 4, y: 6, lv: 16, ai: { type: 'guard', leash: 1, radius: 3 } },
+    { id: 'xiandeng', x: 10, y: 6, lv: 16, ai: { type: 'guard', leash: 1, radius: 3 } },
+    { id: 'xiandeng', x: 12, y: 6, lv: 16, notEasy: true, ai: { type: 'guard', leash: 1, radius: 3 } },
+    // Yuan Shao takes his ease in his camp with a few guards.
+    { id: 'yuanshao', x: 7, y: 1, tag: 'hq', ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'ys_soldier', x: 7, y: 2, lv: 17, tag: 'hq', ai: { type: 'guard', leash: 2, radius: 2 } },
+    { id: 'ys_archer', x: 5, y: 1, lv: 17, tag: 'hq', ai: { type: 'hold', radius: 4 } },
+    { id: 'ys_archer', x: 9, y: 1, lv: 17, tag: 'hq', ai: { type: 'hold', radius: 4 } },
+    { id: 'ys_rider', x: 8, y: 0, lv: 17, tag: 'hq', notEasy: true, ai: { type: 'guard', leash: 3, radius: 3 } },
+    { id: 'ys_rider', x: 6, y: 0, lv: 18, tag: 'hq', hardOnly: true, ai: { type: 'guard', leash: 3, radius: 3 } },
+  ],
+  win: { defeat: 'yuanshao', text: '擊退袁紹' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 15,
+  par: 10,
+  objectives: {
+    win: `擊退袁紹（兵力打到 ${Math.round(YUANSHAO_FLEE * 100)}% 以下）`,
+    lose: '劉備或軍師撤退／超過 15 回合',
+  },
+  bonus: [
+    { id: 'quyi', text: '趙雲斬麴義：由趙雲擊倒麴義', check: state => state.stats.downedBy?.quyi === 'zhaoyun' },
+    { id: 'gongsun', text: '帥旗不倒：公孫瓚沒有撤退', check: state => !state.units.some(unit => unit.id === 'gongsunzan' && unit.out) },
+    { id: 'horses', text: '騎兵不陷陣：關羽、趙雲都沒有撤退', check: state => !state.units.some(unit => ['guanyu', 'zhaoyun'].includes(unit.id) && unit.out) },
+    { id: 'treasure', text: '找到界橋西邊淺灘旁的先登大櫓', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '10 回合內獲勝', check: state => state.turn <= 10 },
+  ],
+  flags: state => ({ quyi_by_zilong: state.stats.downedBy?.quyi === 'zhaoyun' }),
+  retreatLines: {
+    hero: [think('弩箭……太密了……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    quyi: [T('quyi', '先登營……竟然被一個人衝破了……'), T('zhaoyun', '常山趙子龍在此！')],
+    yuanshao: [T('yuanshao', '撤……撤過界橋！'), { who: 'narrator', text: '袁紹被親兵護著，逃回了大營。' }],
+    zhaoyun: [T('zhaoyun', '子龍……先退一步，稍後再戰！')],
+    gongsunzan: [T('gongsunzan', '帥旗……倒了……'), T('liubei', '伯珪兄！')],
+    guanyu: [T('guanyu', '關某……慚愧。這弩陣，好生厲害。')],
+    zhangfei: [T('zhangfei', '可惡……全身都是箭！大哥，俺先退一步！')],
+    jianyong: JIANYONG_OUT,
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '嚴綱帶著白馬義從衝向袁軍的盾陣。盾牌後面一聲梆子響，一千張強弩一齊放箭——' },
+          T('yangang', '有埋伏！撤——'),
+          { who: 'narrator', text: '衝在最前面的騎兵，連人帶馬倒在了界橋南邊的草叢裡。' },
+          T('quyi', '哈哈哈！白馬義從，也不過如此！先登營，守住陣腳！'),
+          T('gongsunzan', '嚴綱……！'),
+          think('果然是弩陣。騎兵不能硬衝——步兵和天書，先上！'),
+        ] },
+        { tip: '草叢裡的「先登死士」有特性「大櫓強弩」：躲在大盾後面，弓箭只能造成一半傷害；強弩專射戰馬，對騎兵的傷害很高。讓張飛、劉備這些步兵貼上去打，或用天書策略。麴義第 3 回合會衝向公孫瓚的帥旗；擊倒麴義，袁紹的大營就門戶大開了。把袁紹的兵力打到 60% 以下，他就會逃走。' },
+      ],
+    },
+    {
+      id: 'quyi-out', when: { turn: 3, phase: 'enemy' }, do: [
+        { say: [T('quyi', '先登營，隨我過橋！砍倒公孫瓚的帥旗！'), think('麴義衝出來了——他要去砍帥旗！')] },
+      ],
+    },
+    {
+      id: 'hq-open', when: { defeated: 'quyi' }, do: [
+        { say: [
+          T('zhaoyun', '麴義已死！袁紹就在橋北！'),
+          { who: 'narrator', text: '袁紹的中軍大營裡，袁紹正和幾個將領閒坐說笑，身邊只剩下幾百名弓手。' },
+          T('tianfeng', '主公！敵兵殺過來了，快躲到牆後面！'),
+          T('yuanshao', '大丈夫願臨陣鬥死，豈可入牆而望活乎！'),
+        ] },
+        { wake: 'hq' },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 6, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'ys_rider', side: 'enemy', x: 0, y: 5, lv: 17, tag: 'ambush' },
+          { id: 'ys_rider', side: 'enemy', x: 14, y: 5, lv: 17, tag: 'ambush' },
+          { id: 'ys_soldier', side: 'enemy', x: 13, y: 5, lv: 17, tag: 'ambush', notEasy: true },
+          { id: 'ys_rider', side: 'enemy', x: 1, y: 5, lv: 18, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [{ who: 'narrator', text: '河的兩頭揚起塵土——袁紹的援軍繞過河來了！' }, think('天書說的那兩隊騎兵！')] },
+      ],
+    },
+    { id: 'quyi-hurt', when: { hpBelow: ['quyi', 0.5] }, do: [{ say: [T('quyi', '哼……先登營的人，沒有一個會後退！')] }] },
+    { id: 'yuanshao-hurt', when: { hpBelow: ['yuanshao', 0.85] }, do: [{ say: [T('yuanshao', '我袁本初四世三公，豈會敗在你們這群烏合之眾手上！')] }] },
+    {
+      id: 'yuanshao-flee', when: { hpBelow: ['yuanshao', YUANSHAO_FLEE] }, do: [
+        { say: [T('tianfeng', '主公，留得青山在啊！'), T('yuanshao', '……撤！'), { who: 'narrator', text: '袁紹被親兵護著，逃回了大營。' }] },
+        { win: '袁紹敗走' },
+      ],
+    },
+    { id: 'gongsun-hurt', when: { hpBelow: ['gongsunzan', 0.4] }, do: [{ say: [T('gongsunzan', '帥旗……不能倒！'), think('公孫將軍有危險！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · Jie Bridge',
+    lines: [
+      { en: 'Qu Yi\'s soldiers hide behind big shields in the tall grass.', zh: '麴義的士兵躲在高高草叢裡的大盾後面。' },
+      { en: 'Their crossbows are deadly to horses. Send foot soldiers first.', zh: '他們的強弩對馬匹非常致命。先派步兵上去。' },
+      { en: 'On turn three, Qu Yi will run for Gongsun Zan\'s flag.', zh: '第三回合，麴義會衝向公孫瓚的帥旗。' },
+      { en: 'Yuan Shao is resting in his camp north of the bridge.', zh: '袁紹正在橋北的營寨裡休息。' },
+      { en: 'On turn six, riders will come around both ends of the river.', zh: '第六回合，騎兵會從河的兩頭繞過來。' },
+      { en: 'A great shield was left by the shallow water in the west.', zh: '一面大盾被留在西邊的淺水旁。' },
+    ],
+    glossary: {
+      soldiers: '士兵', hide: '躲藏', behind: '在……後面', big: '大的', shields: '盾牌', tall: '高的', grass: '草叢',
+      their: '他們的', crossbows: '弩', deadly: '致命的', to: '對', horses: '馬', send: '派遣', foot: '徒步的',
+      first: '首先', turn: '回合', three: '三', will: '將會', run: '跑', for: '朝向', flag: '旗幟', resting: '休息',
+      camp: '營寨', north: '北方', of: '……的', bridge: '橋', six: '六', riders: '騎兵', come: '來', around: '繞過',
+      both: '兩個都', ends: '盡頭', river: '河', great: '巨大的', shield: '盾牌', left: '留下（leave 的過去分詞）',
+      by: '在……旁邊', shallow: '淺的', water: '水', west: '西方',
+    },
+    questions: [
+      {
+        q: '根據軍情，對付盾牌後的強弩，應該先派誰上去？', options: ['騎兵', '步兵', '弓兵', '百姓'], answer: 1,
+        reward: 'ambush', rewardText: '援軍的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+      {
+        q: '大盾被留在哪裡？', options: ['橋北的營寨', '東邊的草叢', '西邊的淺水旁', '公孫瓚的帥旗下'], answer: 2,
+        reward: 'treasure', rewardText: '天書在地圖上標出了大盾的位置！',
+      },
+    ],
+  },
+};
+
 export const SCENARIOS = {
   zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU, yingchuan: YINGCHUAN, guangzong: GUANGZONG, quyang: QUYANG,
-  openside: OPENSIDE, wancheng: WANCHENG,
+  openside: OPENSIDE, wancheng: WANCHENG, anxi: ANXI, yuyang: YUYANG, sishui: SISHUI, hulao: HULAO,
+  panhe: PANHE, jieqiao: JIEQIAO,
 };

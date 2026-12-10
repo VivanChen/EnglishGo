@@ -1,9 +1,9 @@
 import { rnd } from '../../doodle-brawl/engine/rng.js';
 import { ADVANTAGE, CLASSES } from '../data/classes.js';
-import { EQUIPS, SPELLS, learnedSpells } from '../data/spells.js';
+import { BIND, BIND_SLOW, EQUIPS, REVIVE, SPELLS, learnedSpells } from '../data/spells.js';
 import { UNITS } from '../data/units.js';
 import { GEAR, gearBonus } from '../data/gear.js';
-import { classRank, personalAbilities, promotionPath, PROMOTION_LEVELS } from '../data/progression.js';
+import { classRank, growthLevels, personalAbilities, promotionPath } from '../data/progression.js';
 import { living, manhattan, terrainAt } from './grid.js';
 
 export const LEVEL_EXP = 100;
@@ -13,8 +13,23 @@ export const WORD_EXP = 1.5;
 export const PANIC = 0.2;
 // Rebels with no way left to run fight to the death: attack up this much.
 export const DESPERATE = 0.25;
-export const MAX_LEVEL = 20;
-const K = 28; // defence softening: damage × K / (K + defence)
+// Zhao Yun (trait 'dauntless'): attack and defence up this much for each foe
+// next to him, counting DAUNTLESS_MAX at most.
+export const DAUNTLESS = 0.1;
+export const DAUNTLESS_MAX = 3;
+// Qu Yi's crossbowmen behind their great shields (trait 'pavise'): arrows do
+// this much less to them, and their bolts this much more to horsemen.
+export const PAVISE = { arrows: 0.5, horse: 0.2 };
+export const MAX_LEVEL = 50;
+// Defence softening: damage × K / (K + defence). Defence grows with level
+// while K would not, so past level SOFTEN_FROM K grows with the average level
+// of the two units: a fight between two level 40 armies takes about as many
+// blows as one between two level 15 ones. Using both levels keeps a gap in
+// levels from counting twice (the stronger side's stats already show it).
+const K = 28;
+export const SOFTEN_FROM = 15;
+export const SOFTEN_GROWTH = 1;
+export const softening = (a, b = a) => K + SOFTEN_GROWTH * Math.max(0, ((a || 1) + (b || 1)) / 2 - SOFTEN_FROM);
 // While any of a sorcerer's altars stands, the sorcerer (unit.ward) takes only
 // this share of the harm done to him.
 export const WARD = 0.35;
@@ -23,27 +38,32 @@ export const warded = (state, unit) => Boolean(unit?.ward && state.altars?.some(
 // to a blow (not to a counter), for at most FLANK_MAX of them: ganging up pays.
 export const FLANK = 0.1;
 export const FLANK_MAX = 2;
+// Lü Bu's Peerless: the share of a blow that lands on him, by how many of the
+// attacker's comrades stand beside him (no one, one, two or more).
+export const PEERLESS = [0.5, 0.75, 1];
 
 // What each difficulty changes. The enemy plays the same way on all three:
 // only how strong it is, how many come and what we start with differ.
 //   level    – share of its level every enemy gains or loses (bosses and
 //              later arrivals too): a level 10 rebel is level 7 on easy and
 //              level 12 on hard; on hard every enemy gains at least one
+//   levelCap – the most levels that share may add or take away, so late in
+//              the campaign easy stays a fight and hard stays winnable
 //   supplies – the herbs and tonics a new campaign starts with
 //   scout    – map marks the Skybook gives away before every battle
 //   undo     – how many moves the "天命" can take back
 //   charms   – how often a Yellow Turban taoist can heal
 // Which enemies come at all is up to each scenario (notEasy, hardOnly).
 export const DIFFICULTY = {
-  easy: { name: '初陣', en: 'Recruit', level: -0.3, supplies: { herb: 4, tonic: 2 }, scout: { treasure: true }, undo: Infinity, charms: 2 },
+  easy: { name: '初陣', en: 'Recruit', level: -0.3, levelCap: 6, supplies: { herb: 4, tonic: 2 }, scout: { treasure: true }, undo: Infinity, charms: 2 },
   normal: { name: '標準', en: 'Officer', level: 0, supplies: { herb: 2, tonic: 1 }, scout: {}, undo: 3, charms: 3 },
-  hard: { name: '名將', en: 'General', level: 0.2, supplies: { herb: 1, tonic: 0 }, scout: {}, undo: 0, charms: 4 },
+  hard: { name: '名將', en: 'General', level: 0.2, levelCap: 5, supplies: { herb: 1, tonic: 0 }, scout: {}, undo: 0, charms: 4 },
 };
 
 // An enemy's level on this difficulty.
 export function enemyLevel(lv, difficulty) {
-  const share = DIFFICULTY[difficulty]?.level || 0;
-  const shift = share > 0 ? Math.max(1, Math.round(lv * share)) : -Math.round(lv * -share);
+  const { level: share = 0, levelCap = Infinity } = DIFFICULTY[difficulty] || {};
+  const shift = share > 0 ? Math.min(levelCap, Math.max(1, Math.round(lv * share))) : -Math.min(levelCap, Math.round(lv * -share));
   return Math.max(1, Math.min(MAX_LEVEL, lv + shift));
 }
 
@@ -71,14 +91,15 @@ export function baseStats(id, lv, heroStage = 0) {
     atk: starting(base.atk, abilities.strength), def: starting(base.def, abilities.leadership),
     int: starting(base.int, abilities.intelligence),
   };
-  const rank = classRank(cls, lv);
+  const breaks = growthLevels(cls);
+  const rank = breaks.filter(level => lv >= level).length;
   for (let tier = 0; tier <= rank; tier++) {
-    const from = tier === 0 ? 1 : PROMOTION_LEVELS[tier - 1];
-    const to = tier === rank ? lv : PROMOTION_LEVELS[tier];
+    const from = tier === 0 ? 1 : breaks[tier - 1];
+    const to = tier === rank ? lv : breaks[tier];
     const rates = growthRates(unit, tier, heroStage);
     for (const key of Object.keys(stats)) stats[key] += rates[key] * (to - from);
     if (tier > 0) {
-      for (const [stat, gain] of Object.entries(promotionPath(cls, id)[tier - 1].gains)) stats[stat] += gain;
+      for (const [stat, gain] of Object.entries(promotionPath(cls, id)[tier - 1]?.gains || {})) stats[stat] += gain;
     }
   }
   return {
@@ -114,11 +135,18 @@ export function effective(state, unit) {
   for (const buff of unit.buffs || []) {
     if (buff.type === 'rally') atkScale += buff.amount;
     if (buff.type === 'shaken') atkScale -= 0.1;
-    if (buff.type === 'panic') { atkScale -= PANIC; defScale -= PANIC; }
+    if (buff.type === 'panic') { atkScale -= buff.amount || PANIC; defScale -= buff.amount || PANIC; }
     if (buff.type === 'desperate') atkScale += DESPERATE;
   }
   if (unit.trait === 'roar' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.25;
   if (unit.trait === 'tyrant' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.15;
+  // Zhao Yun's courage: the more foes around him, the harder he fights.
+  if (unit.trait === 'dauntless') {
+    const around = Math.min(DAUNTLESS_MAX, living(state).filter(other => other.side !== unit.side && manhattan(other, unit) === 1
+      && CLASSES[other.cls].kind !== 'civ').length);
+    atkScale += DAUNTLESS * around;
+    defScale += DAUNTLESS * around;
+  }
   atk *= atkScale;
   def *= defScale;
   if (cls.trait === 'formation') {
@@ -131,7 +159,10 @@ export function effective(state, unit) {
   if (cls.magic && !(unit.charms > 0)) range[1] = 1;
   if (weapon?.reach) range[1] = Math.max(range[1], weapon.reach);
   if (cls.trait === 'highground' && terrain.high) range[1] += 1;
-  return { atk, def, int, mov: cls.mov + (equip?.mov || 0), range, terrain };
+  // A Bind (data/spells.js) roots the foe or takes BIND_SLOW from its move.
+  const bind = unit.buffs?.find(buff => buff.type === 'bind');
+  const mov = bind?.hold === 'root' ? 0 : Math.max(0, cls.mov + (equip?.mov || 0) - (bind ? BIND_SLOW : 0));
+  return { atk, def, int, mov, range, terrain };
 }
 
 export function advantage(attacker, defender) {
@@ -173,20 +204,28 @@ function rawDamage(state, attacker, defender, { counter = false, scale = 1 } = {
   const cls = CLASSES[attacker.cls];
   let damage;
   if (cls.magic && !counter && attacker.charms > 0) {
-    damage = (a.int * 1.1 + 4) * K / (K + d.int) * (1 - d.terrain.def / 2);
+    const k = softening(attacker.lv, defender.lv);
+    damage = (a.int * 1.1 + 4) * k / (k + d.int) * (1 - d.terrain.def / 2);
     damage *= 1 - charmWard(defender);
   } else {
     let power = a.atk * advantage(attacker, defender);
     if (attacker.trait === 'slayer' && defender.general) power *= 1.3;
     if (cls.trait === 'charge' && !counter && (attacker.moveDist || 0) >= 4) power *= 1.2;
-    damage = power * K / (K + d.def) * (1 - d.terrain.def);
+    if (attacker.trait === 'pavise' && CLASSES[defender.cls].kind === 'horse') power *= 1 + PAVISE.horse;
+    const k = softening(attacker.lv, defender.lv);
+    damage = power * k / (k + d.def) * (1 - d.terrain.def);
   }
+  if (cls.kind === 'bow' || attacker.cls === 'horsebow') damage *= (1 - arrowWard(defender)) * (defender.trait === 'pavise' ? 1 - PAVISE.arrows : 1);
   if (counter) damage *= 0.7;
   else damage *= 1 + FLANK * flankers(state, attacker, defender);
+  if (defender.trait === 'peerless') damage *= PEERLESS[flankers(state, attacker, defender)];
   damage *= 1 - shielded(defender);
   if (warded(state, defender)) damage *= WARD;
   return Math.max(1, damage * scale);
 }
+
+// How much less a unit's treasure lets arrows and crossbow bolts hurt it.
+export const arrowWard = unit => Math.min(0.75, EQUIPS[unit.equip]?.arrowWard || 0);
 
 // How much less a unit's treasure and armour let sorcery hurt it.
 export const charmWard = unit => Math.min(0.75, (EQUIPS[unit.equip]?.charmWard || 0) + (armorOf(unit)?.charmWard || 0));
@@ -233,12 +272,35 @@ export function spellAmount(state, caster, spellId, target, power = 1) {
   const c = effective(state, caster);
   if (spellId === 'fire') {
     const t = effective(state, target);
-    const base = (c.int * 1.2 + 6) * K / (K + t.int) * t.terrain.fire * (1 - t.terrain.def / 2);
+    const k = softening(caster.lv, target.lv);
+    const base = (c.int * 1.2 + 6) * k / (k + t.int) * t.terrain.fire * (1 - t.terrain.def / 2);
     return Math.max(1, Math.round(base * power * (warded(state, target) ? WARD : 1)));
   }
   if (spellId === 'heal') return Math.max(1, Math.round((c.int * 1.4 + 12) * power * (1 + (weaponOf(caster)?.healBoost || 0))));
   if (spellId === 'rally') return power >= 1.4 ? 0.3 : power >= 1 ? 0.2 : 0.1;
+  if (spellId === 'thunder') return thunderDamage(state, caster, target, power);
+  if (spellId === 'bind') return bindHold(target, power);
+  if (spellId === 'revive') return Math.max(1, Math.round(target.stats.maxHp * (power >= 1.4 ? REVIVE.full : power >= 1 ? REVIVE.normal : REVIVE.weak)));
   return 0;
+}
+
+// Thunder strikes from the sky: the ground neither feeds it nor damps it,
+// only cover. A foe next to the one struck takes `share` of its own blow.
+export function thunderDamage(state, caster, target, power = 1, share = 1) {
+  const c = effective(state, caster), t = effective(state, target);
+  const k = softening(caster.lv, target.lv);
+  const base = (c.int * 1.2 + 6) * k / (k + t.int) * (1 - t.terrain.def / 2);
+  return Math.max(1, Math.round(base * power * share * (warded(state, target) ? WARD : 1)));
+}
+
+// The foes a Thunder on `target` also reaches.
+export const thunderSplash = (state, caster, target) => living(state).filter(other => other.uid !== target.uid
+  && other.side === target.side && manhattan(other, target) === 1 && CLASSES[other.cls].kind !== 'civ');
+
+// How a Bind holds `target` for this answer (BIND); a general one row less.
+export function bindHold(target, power = 1) {
+  const row = (power >= 1.4 ? 2 : power >= 1 ? 1 : 0) - (target.general ? 1 : 0);
+  return BIND[Math.max(0, row)];
 }
 
 export function canCast(unit, spellId) {

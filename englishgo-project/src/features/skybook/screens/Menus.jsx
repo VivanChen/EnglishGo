@@ -17,11 +17,13 @@ const STEP_LABEL = {
     relief: '第一章・解圍之後', guangzong: '第二章・廣宗大營', afterfire: '第二章・火攻之後',
     pursuit: '第二章・天公將軍', snub: '第二章・救駕之後', yangcheng: '第二章・黃巾敗亡',
     wancheng: '第三章・圍城之策', retaken: '第三章・宛城復失', pacified: '第三章・黃巾平定',
+    anxi: '第四章・安喜縣尉', whip: '第四章・怒鞭督郵', youzhou: '第四章・投奔幽州', pingyuan: '第四章・平原縣令',
+    coalition: '第五章・十八路諸侯', warmwine: '第五章・溫酒斬華雄', luoyang: '第五章・火燒洛陽',
   }[id] || '劇情'),
   battle: id => `${SCENARIOS[id]?.chapter || ''}・${SCENARIOS[id]?.title || ''}`,
   camp: () => '序章・營中夜談',
   briefing: id => `${SCENARIOS[id]?.chapter || ''}・出陣準備`,
-  end: () => '第三章・完',
+  end: () => '第五章・完',
 };
 // Every battle so far, in campaign order, for the records on the end screen.
 const BATTLES = CAMPAIGN.filter(entry => entry.type === 'battle').map(entry => entry.id);
@@ -45,7 +47,7 @@ export function TitleScreen({ save, onContinue, onNew, onLoad, onBack, settings,
       {started && <button type="button" className="sb-btn is-primary is-wide" onClick={() => { play('pick'); onContinue(); }}>
         <span>繼續征途</span><small>{stepLabel(save.step)}{save.suspended ? '（戰鬥中）' : ''}・{DIFFICULTY[save.difficulty]?.name}</small>
       </button>}
-      <button type="button" className={`sb-btn is-wide ${started ? '' : 'is-primary'}`} onClick={() => { play('pick'); onNew(); }}><span>{started ? '重新開始' : '開始新的征途'}</span><small>序章～第三章・黃巾之亂</small></button>
+      <button type="button" className={`sb-btn is-wide ${started ? '' : 'is-primary'}`} onClick={() => { play('pick'); onNew(); }}><span>{started ? '重新開始' : '開始新的征途'}</span><small>序章～第六章・從黃巾之亂到常山趙子龍</small></button>
       <div className="sb-row">
         {onLoad && <button type="button" className="sb-btn" onClick={() => { play('pick'); onLoad(); }}>讀取進度</button>}
         <button type="button" className="sb-btn" onClick={() => setPanel('help')}>兵法要略</button>
@@ -109,12 +111,12 @@ export function EndScreen({ save, onEquip, onArm, onSmelt, onTitle }) {
   const heroStage = heroStageAt(save.step);
   const heroLevel = save.roster?.hero?.lv || 1;
   const lit = sealsLitAt(save.step);
-  const story = '網開一面、先登破城——宛城的百姓活著回家了，第一道逆命印記「蒼生之願」也亮了起來。可是印記旁那行「執天書者，非汝一人」，還有寫著 FATE、WAIT、HOME、SORRY、SOON 的五張符紙，究竟是誰留下的？';
-  return <div className="sb-end" style={{ backgroundImage: `url(${IMG}/scenes/wancheng.webp)` }}>
+  const story = '磐河邊，白袍的常山趙子龍救下了公孫瓚；界橋前，他一槍挑破了袁紹的先登弩陣。可是他終究跟著公孫瓚回了北平，與玄德公灑淚而別。長安來的詔書匣子裡，夾著一張寫著 STAY 的符紙——寫字的人，叫你留下。';
+  return <div className="sb-end" style={{ backgroundImage: `url(${IMG}/scenes/jieqiao.webp)` }}>
     <div className="sb-title-shade"/>
     <div className="sb-sheet sb-end-sheet">
-      <header><small>第三章　網開一面</small><h3>完</h3></header>
-      <p>網開一面、先登破城——宛城的百姓活著回家了，第一道逆命印記「蒼生之願」也亮了起來。可是印記旁那行「執天書者，非汝一人」，還有寫著 {['FATE', 'WAIT', 'HOME', 'SORRY', 'SOON'].map((word, i) => <span key={word}>{i ? '、' : ''}<b lang="en">{word}</b></span>)} 的五張符紙，究竟是誰留下的？</p>
+      <header><small>第六章　常山趙子龍</small><h3>完</h3></header>
+      <p>磐河邊，白袍的常山趙子龍救下了公孫瓚；界橋前，他一槍挑破了袁紹的先登弩陣。可是他終究跟著公孫瓚回了北平，與玄德公灑淚而別。長安來的詔書匣子裡，夾著一張寫著 <b lang="en">STAY</b> 的符紙——寫字的人，叫你留下。</p>
       <ReadLine text={story}/>
       <div className="sb-end-records">{BATTLES.map(id => <div key={id}><small>{SCENARIOS[id].chapter}</small><b>{SCENARIOS[id].title}</b><span className={`sb-rank r-${records[id]?.rank || 'none'}`}>{records[id]?.rank || '—'}</span><em>{records[id] ? `${records[id].turns} 回合` : ''}</em></div>)}</div>
       <section className="sb-hero-record">
@@ -125,7 +127,7 @@ export function EndScreen({ save, onEquip, onArm, onSmelt, onTitle }) {
       {onArm && <Armory save={save} onArm={onArm} onEquip={onEquip} onSmelt={onSmelt}/>}
       <Treasury save={save}/>
       <SealsPage lit={lit}/>
-      <p className="sb-muted">逆命印記 {lit.length}／{SEALS.length}。下一章「怒鞭督郵」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
+      <p className="sb-muted">逆命印記 {lit.length}／{SEALS.length}。下一章「北海救孔融」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
       <button type="button" className="sb-btn is-primary" onClick={onTitle}>回到標題</button>
     </div>
   </div>;
