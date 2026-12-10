@@ -5,6 +5,7 @@ import { SCENARIOS } from './data/scenarios.js';
 import { CAMPAIGN } from './data/story.js';
 import { heroStageAt, heroStageForBattle } from './data/progression.js';
 import { WEAPONS, weaponsAt, weaponsForBattle } from './data/weapons.js';
+import { MOMENTUM, tacticOf } from './data/tactics.js';
 import { CLASSES } from './data/classes.js';
 import { UNITS } from './data/units.js';
 import { battleRank, charmsFor, createBattle, rosterAfter } from './engine/battle.js';
@@ -141,7 +142,9 @@ export function battleFor(save, id, { resume = true } = {}) {
       // Battles saved before allies acted on their own: hand the guests over to the computer.
       const plan = unit.side === 'player' && unit.ally === undefined ? SCENARIOS[id].allies?.[unit.id] : null;
       const ally = plan ? { ally: true, ai: { type: 'charge', ...plan, post: { x: unit.x, y: unit.y } } } : {};
-      return { ...unit, ...charms, ...weapon, ...ally, heroStage, stats: battleStats(unit.id, unit.lv, unit.side, state.difficulty, heroStage) };
+      // Battles saved before tactics existed: start the officers' Momentum now.
+      const momentum = ours && tacticOf(unit) && unit.momentum == null ? { momentum: MOMENTUM.start } : {};
+      return { ...unit, ...charms, ...weapon, ...ally, ...momentum, heroStage, stats: battleStats(unit.id, unit.lv, unit.side, state.difficulty, heroStage) };
     });
     const collected = state.treasure?.found ? [state.treasure.item] : [];
     const treasures = collectTreasures(ownedTreasures(save), state.treasures, collected, units.map(unit => unit.equip));

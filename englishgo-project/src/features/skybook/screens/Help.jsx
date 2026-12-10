@@ -5,6 +5,8 @@ import { AWAKENINGS, PROMOTIONS, PROMOTION_LEVELS, gainText, hasOwnLine } from '
 import { UNITS } from '../data/units.js';
 import { weaponLine, weaponOf } from '../data/weapons.js';
 import { CLASS_GEAR, GEAR_KINDS, MAX_GEAR_LEVEL } from '../data/gear.js';
+import { MOMENTUM, MOMENTUM_MAX, TACTICS } from '../data/tactics.js';
+import { FLANK, FLANK_MAX } from '../engine/combat.js';
 import { rangeText } from './common.jsx';
 
 // Named heroes who follow promotion lines of their own.
@@ -12,7 +14,7 @@ const NAMED = Object.keys(UNITS).filter(hasOwnLine);
 
 export const KIND = { foot: '步', horse: '騎', bow: '弓', mage: '策', civ: '民' };
 const SHOWN = ['lord', 'infantry', 'cavalry', 'archer', 'sage', 'taoist', 'brute', 'peasant', 'civilian'];
-const TOPICS = ['兵種', '策略', '地形', '養成', '操作'];
+const TOPICS = ['兵種', '策略', '戰法', '地形', '養成', '操作'];
 
 function ClassGuide() {
   const [id, setId] = useState('infantry');
@@ -95,6 +97,17 @@ export default function Help({ onClose }) {
         <div className="sb-help-spells">{Object.entries(SPELLS).map(([id, spell]) => <article key={id}><b>{spell.name} <small lang="en">{spell.en}</small></b>
           <strong>天書 {spell.cost}</strong><p>{spell.target === 'ally' ? '友軍' : '敵軍'} · {rangeText(spell.range)} · Lv {spell.learn} 習得</p><p>{spell.text}</p></article>)}</div>
         <p className="sb-muted">施展前要唸出一個英文單字：選對意思 ×1.0，「全力詠唱」拼出單字 ×1.4，答錯 ×0.5。</p>
+      </section>}
+
+      {topic === '戰法' && <section>
+        <h4>氣勢與戰法</h4>
+        <p>關羽、張飛、劉備和軍師各有一招<b>戰法</b>。每人有一條「氣勢」：開戰時 {MOMENTUM.start}，主動攻擊 +{MOMENTUM.strike}、擊退敵人再 +{MOMENTUM.kill}、挨打 +{MOMENTUM.struck}、施展天書策略 +{MOMENTUM.cast}、單挑獲勝 +{MOMENTUM.duel}，每個我方回合開始再 +{MOMENTUM.turn}。</p>
+        <p>氣勢到 {MOMENTUM_MAX}，頭上會亮起「戰」字。選他行動時，指令裡的戰法就能發動，發動後氣勢歸零。</p>
+        <div className="sb-help-spells">{Object.values(TACTICS).map(tactic => <article key={tactic.name}><b>{tactic.name} <small lang="en">{tactic.en}</small></b>
+          <strong>{tactic.owner === 'hero' ? '軍師' : UNITS[tactic.owner].name}</strong><p>{tactic.text}</p></article>)}</div>
+        <h4>圍攻</h4>
+        <p>主動攻擊時，目標身旁每多一名我方部隊，傷害 +{Math.round(FLANK * 100)}%（最多 +{Math.round(FLANK * FLANK_MAX * 100)}%）。反擊不算。敵人也會圍攻，別讓軍師被包圍！</p>
+        <p className="sb-muted">小技巧：讓張飛衝進敵陣大吼，把敵人引到他身上；關羽趁敵人擠在一起時橫掃；劉備等大家都行動完，再激勵關羽多砍一輪。</p>
       </section>}
 
       {topic === '地形' && <section>

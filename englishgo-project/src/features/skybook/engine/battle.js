@@ -5,6 +5,7 @@
 import { CLASSES } from '../data/classes.js';
 import { SCENARIOS } from '../data/scenarios.js';
 import { EQUIPS, ITEMS, SPELLS } from '../data/spells.js';
+import { MOMENTUM, MOMENTUM_MAX, TACTICS, tacticOf } from '../data/tactics.js';
 import { UNITS } from '../data/units.js';
 import { heroStageForBattle } from '../data/progression.js';
 import { GEAR } from '../data/gear.js';
@@ -12,7 +13,7 @@ import { weaponsForBattle } from '../data/weapons.js';
 import { issuedKit, kitFor, trainGear } from './gear.js';
 import { collectTreasures } from './treasures.js';
 import { burnable, firesArrows, spreadTargets } from './fire.js';
-import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, effective, expFor, inRange, rollDamage, skybookGuards, spellAmount, weaponOf } from './combat.js';
+import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, effective, expFor, flankers, inRange, rollDamage, skybookGuards, spellAmount, weaponOf } from './combat.js';
 import { escapeField, planAlly, planTurn, threatMap } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, tilesWithin, unitAt } from './grid.js';
 
@@ -42,7 +43,7 @@ export function createBattle(scenario, {
     outcome: null, reason: '', bonus: [], undo: DIFFICULTY[difficulty]?.undo ?? 3, marks: { ...marks }, loot: [],
     stats: {
       retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, lured: 0,
-      struckEarly: false, alliesBurned: 0, altarsDown: null, mvp: {}, fled: [], cornered: 0,
+      struckEarly: false, alliesBurned: 0, altarsDown: null, mvp: {}, fled: [], cornered: 0, tactics: 0,
     },
     treasure: scenario.treasure ? { ...scenario.treasure, found: false } : null,
     // `tiles` maps each blazing tile to how many ticks it has left and who lit it;
@@ -120,6 +121,7 @@ function addUnit(state, entry) {
     ...(ally ? { ally: true } : {}),
     buffs: [], equip: entry.equip || null, weapon: gear('weapon'), armor: gear('armor'), general: Boolean(template.general), boss: Boolean(template.boss), out: false,
     ...(cls.magic ? { charms: charmsFor(state.difficulty), maxCharms: charmsFor(state.difficulty) } : {}),
+    ...(entry.side === 'player' && !ally && tacticOf(entry) ? { momentum: MOMENTUM.start } : {}),
   };
   state.units.push(unit);
   return unit;
@@ -311,9 +313,76 @@ function giveExp(state, unit, amount) {
   for (const up of ups) state.fx.push({ type: 'levelup', uid: unit.uid, ...up });
 }
 
-// `follow` is the share of a weapon's second blow (see WEAPONS.follow).
-function strike(state, attacker, defender, { counter = false, follow = 0 } = {}) {
-  const { dmg, crit } = rollDamage(state, attacker, defender, { counter, scale: follow || 1 });
+// ─── Momentum and tactics ─────────────────────────────────────────────────
+
+// Only officers with a signature tactic keep a Momentum gauge.
+function gainMomentum(state, unit, amount) {
+  if (!unit || unit.out || unit.momentum == null || amount <= 0 || unit.momentum >= MOMENTUM_MAX) return;
+  unit.momentum = Math.min(MOMENTUM_MAX, unit.momentum + amount);
+  if (unit.momentum >= MOMENTUM_MAX) state.fx.push({ type: 'primed', uid: unit.uid });
+}
+
+export const tacticReady = unit => Boolean(unit && unit.momentum != null && unit.momentum >= MOMENTUM_MAX && tacticOf(unit));
+
+// The units a tactic would reach from where `unit` stands: whom it strikes,
+// shakes or shields, or (inspire) whom the player may pick.
+export function tacticTargets(state, unit) {
+  const id = tacticOf(unit);
+  if (!id || !unit || unit.out) return [];
+  const { kind, radius } = TACTICS[id];
+  const near = other => other.uid !== unit.uid && manhattan(other, unit) <= radius;
+  if (kind === 'sweep' || kind === 'roar') return living(state).filter(other => other.side !== unit.side && near(other) && CLASSES[other.cls].trait !== 'surrender');
+  if (kind === 'inspire') return living(state).filter(other => commandable(other) && near(other) && other.acted);
+  if (kind === 'ward') return living(state).filter(other => other.side === unit.side && (other.uid === unit.uid || near(other)) && CLASSES[other.cls].kind !== 'civ');
+  return [];
+}
+
+// Spends a full gauge on the unit's tactic. `targetUid` picks whom an inspire
+// reaches; the other tactics take everyone in reach.
+export function useTactic(input, uid, targetUid = null) {
+  const state = clone(input);
+  state.fx = [];
+  const unit = byUid(state, uid);
+  const id = tacticOf(unit);
+  if (!canAct(state, unit) || !tacticReady(unit)) return input;
+  const tactic = TACTICS[id];
+  const targets = tacticTargets(state, unit);
+  const picked = tactic.kind === 'inspire' ? targets.filter(other => other.uid === targetUid) : targets;
+  if (!picked.length) return input;
+  unit.momentum = 0;
+  state.stats.tactics = (state.stats.tactics || 0) + 1;
+  state.fx.push({ type: 'tactic', uid, tactic: id, targets: picked.map(other => other.uid) });
+  if (tactic.kind === 'sweep') {
+    for (const foe of picked) {
+      if (state.outcome || unit.out) break;
+      if (!foe.out) strike(state, unit, foe, { sweep: tactic.power });
+    }
+  } else if (tactic.kind === 'roar') {
+    for (const foe of picked) {
+      foe.buffs = foe.buffs.filter(buff => buff.type !== 'panic' && buff.type !== 'taunt')
+        .concat({ type: 'panic', turns: 2 }, { type: 'taunt', by: unit.uid, turns: 2 });
+    }
+    state.fx.push({ type: 'roar', uid, uids: picked.map(foe => foe.uid) });
+    giveExp(state, unit, 10 + 5 * picked.length);
+  } else if (tactic.kind === 'inspire') {
+    const ally = picked[0];
+    Object.assign(ally, { acted: false, moved: false, from: null, moveDist: 0 });
+    state.fx.push({ type: 'inspire', uid, target: ally.uid });
+    giveExp(state, unit, 15);
+  } else if (tactic.kind === 'ward') {
+    for (const ally of picked) ally.buffs = ally.buffs.filter(buff => buff.type !== 'shield').concat({ type: 'shield', amount: tactic.cut, turns: 1 });
+    state.fx.push({ type: 'ward', uid, uids: picked.map(ally => ally.uid) });
+    giveExp(state, unit, 8 + 4 * picked.length);
+  }
+  if (!state.outcome && !unit.out) finishAction(state, unit);
+  return state;
+}
+
+// `follow` is the share of a weapon's second blow (see WEAPONS.follow);
+// `sweep` is the share each foe takes from a sweeping tactic.
+function strike(state, attacker, defender, { counter = false, follow = 0, sweep = 0 } = {}) {
+  const flank = counter ? 0 : flankers(state, attacker, defender);
+  const { dmg, crit } = rollDamage(state, attacker, defender, { counter, scale: follow || sweep || 1 });
   if (CLASSES[attacker.cls].magic && !counter && attacker.charms > 0) attacker.charms -= 1;
   let dealt = Math.min(defender.hp, dmg);
   // Our soldiers pull their blows when a starving refugee swings at them.
@@ -324,7 +393,7 @@ function strike(state, attacker, defender, { counter = false, follow = 0 } = {})
   defender.hp -= dealt;
   state.fx.push({
     type: 'hit', uid: attacker.uid, target: defender.uid, dmg: spared || guarded ? dealt : dmg, crit, counter,
-    ...(follow ? { follow: true } : {}), ...(spared ? { spared: true } : {}),
+    ...(follow ? { follow: true } : {}), ...(sweep ? { sweep: true } : {}), ...(spared ? { spared: true } : {}), ...(flank ? { flank } : {}),
   });
   if (guarded) state.fx.push({ type: 'guard', uid: defender.uid });
   const killed = defender.hp <= 0;
@@ -334,6 +403,9 @@ function strike(state, attacker, defender, { counter = false, follow = 0 } = {})
   const exp = follow ? (killed ? expFor(attacker, defender, true) - expFor(attacker, defender, false) : 0)
     : expFor(attacker, defender, killed) * (counter ? 0.5 : 1);
   giveExp(state, attacker, exp);
+  if (!counter && !follow && !sweep) gainMomentum(state, attacker, MOMENTUM.strike);
+  if (killed && !counter) gainMomentum(state, attacker, MOMENTUM.kill);
+  if (!killed && dealt > 0) gainMomentum(state, defender, MOMENTUM.struck);
   if (killed) knockOut(state, defender, attacker);
   else runEvents(state, { damaged: true });
   return killed;
@@ -601,6 +673,7 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
   if (!canAct(state, unit) || !canCast(unit, spellId) || !target || !spellTargets(state, unit, spellId).some(other => other.uid === targetUid)) return input;
   unit.sp -= SPELLS[spellId].cost;
   if (word) state.words.push({ ...word, spell: spellId });
+  gainMomentum(state, unit, MOMENTUM.cast);
   const amount = spellAmount(state, unit, spellId, target, power);
   const learned = power >= 1 ? WORD_EXP : 1;
   if (spellId === 'fire') {
@@ -736,6 +809,7 @@ export function resolveDuel(input, heroUid, foeUid, won, words = []) {
     if (duel.win) state.fx.push({ type: 'say', lines: duel.win });
     state.fx.push({ type: 'hit', uid: heroUid, target: foeUid, dmg: foe.hp, crit: true, duel: true });
     giveExp(state, hero, expFor(hero, foe, true) + 20);
+    gainMomentum(state, hero, MOMENTUM.duel);
     knockOut(state, foe, hero);
     // Seeing their officer cut down in single combat shakes the rebels.
     if (!state.outcome) for (const unit of living(state).filter(other => other.side === foe.side)) {
@@ -970,6 +1044,7 @@ function startPlayerTurn(state) {
   }
   phaseHeals(state, 'player');
   tickBuffs(state, 'player');
+  for (const unit of living(state).filter(other => other.side === 'player')) gainMomentum(state, unit, MOMENTUM.turn);
   runEvents(state, { turn: state.turn, phase: 'player' });
   return state;
 }

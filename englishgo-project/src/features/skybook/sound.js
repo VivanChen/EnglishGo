@@ -94,6 +94,20 @@ const SOUNDS = {
     noise({ dur: 1.4, gain: 0.12, freq: 520, q: 0.6 });
     noise({ at: 0.35, dur: 1.2, gain: 0.08, freq: 900, q: 0.5 });
   },
+  // A full Momentum gauge: a bright rising chime over a single drum.
+  primed: () => { drum(0, 0.1); [659, 988, 1319].forEach((f, i) => tone(f, { at: 0.04 + i * 0.06, dur: 0.28, gain: 0.04, type: 'triangle' })); },
+  // A tactic unleashed: a war-drum roll swelling into a brass blare.
+  tactic: () => {
+    [0, 0.09, 0.18, 0.27].forEach((at, i) => drum(at, 0.1 + i * 0.03));
+    [196, 262, 392].forEach(f => tone(f, { at: 0.34, dur: 0.7, gain: 0.035, type: 'sawtooth' }));
+    noise({ at: 0.34, dur: 0.5, gain: 0.07, freq: 2600, q: 0.7 });
+  },
+  // Zhang Fei's roar: a low growl and a shock of air.
+  roar: () => {
+    tone(110, { dur: 0.8, gain: 0.09, type: 'sawtooth', to: 70 });
+    tone(165, { dur: 0.7, gain: 0.05, type: 'square', to: 95 });
+    noise({ dur: 0.9, gain: 0.16, freq: 380, q: 0.5 });
+  },
   thunder: () => { noise({ dur: 1.2, gain: 0.25, freq: 160, q: 0.4, type: 'lowpass' }); noise({ dur: 0.2, gain: 0.18, freq: 2200, q: 0.5 }); },
   win: () => { drum(0, 0.16); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, { at: 0.12 + i * 0.11, dur: 0.45, gain: 0.05, type: 'triangle' })); },
   lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, { at: i * 0.18, dur: 0.4, gain: 0.045 })),

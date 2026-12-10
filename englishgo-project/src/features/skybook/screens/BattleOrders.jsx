@@ -1,6 +1,8 @@
 import { CLASSES } from '../data/classes.js';
 import { career } from '../data/progression.js';
 import { SPELLS, learnedSpells } from '../data/spells.js';
+import { MOMENTUM_MAX } from '../data/tactics.js';
+import { tacticReady } from '../engine/battle.js';
 import { IMG, rangeText, spriteOf, unitName } from './common.jsx';
 
 export function TroopArt({ unit, profile }) {
@@ -16,7 +18,9 @@ export function TroopList({ units, allies = [], profile, onSelect, busy }) {
       className={unit.acted ? 'is-spent' : ''} onClick={() => onSelect(unit)}>
       <TroopArt unit={unit} profile={profile}/>
       <span><b>{unitName(unit, profile)}</b><small>{career(unit.cls, unit.lv, unit.heroStage, unit.id).name}</small></span>
-      {unit.acted && <em>已行動</em>}
+      {unit.acted ? <em>已行動</em> : tacticReady(unit) && <em className="is-tactic">戰法就緒</em>}
+      {unit.momentum != null && <i className={`sb-troop-momentum ${tacticReady(unit) ? 'is-full' : ''}`} aria-hidden="true">
+        <span style={{ width: `${(unit.momentum / MOMENTUM_MAX) * 100}%` }}/></i>}
     </button>)}</div>
     {allies.length > 0 && <>
       <header className="is-ally"><h3>友軍</h3><span>由電腦指揮</span></header>

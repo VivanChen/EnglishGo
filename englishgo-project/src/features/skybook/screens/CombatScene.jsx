@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CLASSES } from '../data/classes.js';
-import { weaponOf } from '../engine/combat.js';
+import { FLANK, weaponOf } from '../engine/combat.js';
 import { play } from '../sound.js';
 import { IMG, Portrait, portraitOf, spriteOf, unitName } from './common.jsx';
 
@@ -33,7 +33,7 @@ export default function CombatScene({ attacker, defender, fx, duration, onDone, 
   return <div className={`sb-exchange ${cutin ? 'has-cutin' : ''} ${fx.crit ? 'is-crit' : ''}`} role="dialog" aria-label={fx.counter ? '反擊特寫' : '攻擊特寫'} onClick={onDone} style={{
     '--duration': `${exchange}ms`, '--lead': `${lead}ms`, '--cutin': `${lead}ms`, '--scene': `url(${IMG}/scenes/${background}.webp)`,
   }}>
-    <header><div><small>{fx.counter ? '反擊' : fx.duel ? '單挑' : fx.follow ? '連斬' : '攻擊'}</small><strong className={weapon ? 'is-named' : ''}>{move}</strong></div>
+    <header><div><small>{fx.counter ? '反擊' : fx.duel ? '單挑' : fx.follow ? '連斬' : '攻擊'}{fx.flank > 0 && <em className="sb-exchange-flank">圍攻 +{Math.round(fx.flank * FLANK * 100)}%</em>}</small><strong className={weapon ? 'is-named' : ''}>{move}</strong></div>
       <button type="button" className="sb-chip" autoFocus onClick={event => { event.stopPropagation(); onDone(); }}>略過特寫</button></header>
     <div className={`sb-exchange-field k-${style} ${fromRight ? 'from-right' : ''}`} aria-hidden="true">
       <div className="sb-combatant strikes"><img src={`${IMG}/units/${spriteOf(attacker, profile)}.webp`} alt=""/></div>

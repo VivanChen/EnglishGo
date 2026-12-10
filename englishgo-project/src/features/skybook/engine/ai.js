@@ -16,6 +16,7 @@
 // must run around to reach; they single out nobody, unless the scenario gives
 // a unit `ai.prey`: it hunts that one target first (Zhang Jiao's riders after
 // Dong Zhuo). The enemy plays the same way on every difficulty.
+// A unit taunted by a roar (data/tactics.js) goes only for whoever roared.
 // Allies (our side, unit.ally) are planned by planAlly at the end of the file.
 import { rnd } from '../../doodle-brawl/engine/rng.js';
 import { CLASSES } from '../data/classes.js';
@@ -36,6 +37,13 @@ const isPrey = (unit, target) => Boolean(unit.ai?.prey && (target.id === unit.ai
 // Troops thrown into disarray (an ambush, the fire, a rout) have no heart for a fight.
 const shaken = unit => Boolean(unit.buffs?.some(buff => buff.type === 'panic'));
 const SHAKEN = 10;
+
+// Whoever this unit was goaded into fighting, while they still stand.
+export function tauntedBy(state, unit) {
+  const taunt = unit.buffs?.find(buff => buff.type === 'taunt');
+  const by = taunt && state.units.find(other => other.uid === taunt.by);
+  return by && !by.out ? by : null;
+}
 
 export function isAwake(state, unit) {
   const ai = unit.ai || { type: 'charge' };
@@ -59,7 +67,8 @@ export function enemyMoveRange(state, unit, awake = isAwake(state, unit)) {
 
 export function planTurn(state, unit) {
   const ai = unit.ai || (unit.ai = { type: 'charge', post: { x: unit.x, y: unit.y } });
-  const foes = living(state).filter(other => other.side !== unit.side);
+  const taunter = tauntedBy(state, unit);
+  const foes = taunter ? [taunter] : living(state).filter(other => other.side !== unit.side);
   if (!foes.length) return { to: null, act: null };
   const awake = isAwake(state, unit);
   if (awake) ai.awake = true;
@@ -71,18 +80,18 @@ export function planTurn(state, unit) {
   if (!tiles.length) tiles = [{ x: unit.x, y: unit.y, steps: 0 }];
   const danger = state.fire?.wind ? fireDanger(state) : null;
 
-  if (awake && ai.type === 'flee') {
+  if (awake && ai.type === 'flee' && !taunter) {
     const plan = fleePlan(state, unit, tiles, foes, danger);
     if (plan) return plan;
     // Cornered: nothing left but to fight.
     const fight = bestAttack(state, unit, tiles, foes, danger);
     return { ...(fight || { to: approach(state, unit, tiles, foes, danger), act: null }), mood: 'desperate' };
   }
-  if (CLASSES[unit.cls].trait === 'talisman' && unit.charms > 0) {
+  if (CLASSES[unit.cls].trait === 'talisman' && unit.charms > 0 && !taunter) {
     const heal = bestHeal(state, unit, awake ? tiles : tiles.slice(0, 1), foes, danger);
     if (heal) return heal;
   }
-  if (awake && ai.type === 'plunder') {
+  if (awake && ai.type === 'plunder' && !taunter) {
     const plan = plunderPlan(state, unit, tiles, foes);
     if (plan) return plan;
   }

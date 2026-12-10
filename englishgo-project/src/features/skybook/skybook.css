@@ -1311,3 +1311,55 @@ html[data-eg-calm=true] .sb-decor.d-altar { animation: none; }
   .sb-smelt-row { grid-template-columns: 1fr auto; }
   .sb-smelt-row select { grid-column: 1; }
 }
+
+/* ── Momentum and tactics ── */
+.sb-unit-buffs { position: absolute; top: 14%; right: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; pointer-events: none; }
+.sb-unit-buffs:empty { display: none; }
+.sb-unit-buffs .sb-unit-buff { position: static; }
+.sb-unit-buff.is-tactic, .sb-unit-buff.is-shield, .sb-unit-buff.is-taunt { padding: 0 2px; border-radius: 3px; font-family: var(--sb-kai); font-weight: 900; text-shadow: none; }
+.sb-unit-buff.is-tactic { background: linear-gradient(180deg, #ffe08a, #d1901d); color: #3b1d00; box-shadow: 0 0 6px rgba(255, 200, 80, .95); animation: sb-bob 1s ease-in-out infinite, sb-glow-soft .8s ease-in-out infinite alternate; }
+.sb-unit-buff.is-shield { background: #1f5a8a; color: #e1f1ff; box-shadow: 0 0 6px rgba(140, 200, 255, .9); }
+.sb-unit-buff.is-taunt { background: #8a1f14; color: #ffe2d6; }
+.sb-unit.is-primed .sb-unit-base { box-shadow: 0 0 0 2px #ffd56b, 0 0 16px 3px rgba(255, 196, 70, .85); animation: sb-primed 1.2s ease-in-out infinite; }
+.sb-unit.is-primed.is-selected .sb-unit-base { animation: sb-select .9s ease-in-out infinite; }
+@keyframes sb-primed { 50% { box-shadow: 0 0 0 2px #fff0b8, 0 0 24px 6px rgba(255, 196, 70, 1); } }
+html[data-eg-calm=true] .sb-unit.is-primed .sb-unit-base, html[data-eg-calm=true] .sb-unit-buff.is-tactic { animation: none; }
+
+.sb-burst.is-primed { box-shadow: 0 0 0 3px #ffe08a, 0 0 30px 8px rgba(255, 190, 60, .9); animation: sb-ring .8s ease-out forwards; }
+.sb-burst.is-ward { background: radial-gradient(circle, transparent 30%, rgba(255, 215, 120, .6) 46%, rgba(120, 190, 255, .4) 58%, transparent 70%); animation: sb-boom .9s ease-out forwards; mix-blend-mode: screen; }
+.sb-burst.is-roar {
+  left: calc(var(--x) * var(--t) - var(--t) * 2); top: calc(var(--y) * var(--t) - var(--t) * 2); width: calc(var(--t) * 5); height: calc(var(--t) * 5);
+  border: max(2px, calc(var(--t) * .08)) solid rgba(255, 130, 80, .85); box-shadow: 0 0 20px rgba(255, 90, 50, .8), inset 0 0 20px rgba(255, 90, 50, .6);
+  animation: sb-roar .9s ease-out forwards;
+}
+@keyframes sb-roar { from { transform: scale(.15); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+
+.sb-bar.is-momentum em { background: linear-gradient(90deg, #c46a12, #ffc84a); transition: width .3s; }
+.sb-bar.is-momentum.is-full em { background: linear-gradient(90deg, #ffb52e, #fff0a8, #ffb52e); background-size: 200% 100%; animation: sb-bar-sheen 1.4s linear infinite; }
+.sb-bar.is-momentum.is-full b { color: #ffd56b; }
+@keyframes sb-bar-sheen { to { background-position: -200% 0; } }
+.sb-card-line.is-tactic b { color: #ffd56b; }
+
+.sb-troop-momentum { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 2px; background: rgba(0, 0, 0, .5); overflow: hidden; }
+.sb-troop-momentum span { display: block; height: 100%; background: linear-gradient(90deg, #c46a12, #ffc84a); }
+.sb-troop-momentum.is-full span { background: #ffe08a; box-shadow: 0 0 6px #ffd56b; }
+.sb-troop-list em.is-tactic { color: #ffd56b; font-weight: 800; }
+
+.sb-action-grid button.is-tactic { grid-column: 1 / -1; display: grid; justify-items: center; gap: 1px; font: 900 17px var(--sb-kai); }
+.sb-action-grid button.is-tactic.is-hot { background: linear-gradient(180deg, #7a4a10, #4a2a08); color: #ffe6a0; border-color: #ffd56b; box-shadow: 0 0 12px rgba(255, 200, 80, .55); animation: sb-pulse 1.6s ease-in-out infinite; }
+.sb-action-grid button.is-tactic .sb-tactic-tag { font: 800 11px var(--sb-sans); letter-spacing: .3em; color: #f7d294; }
+.sb-tactic-panel h4 small { margin-left: 4px; font: 600 12px var(--sb-sans); color: #d8c29a; }
+.sb-target-list button.is-picked { border-color: #ffd56b; box-shadow: 0 0 0 2px rgba(255, 213, 107, .6); }
+.sb-side .sb-tactic-fire:not(:disabled) { background: linear-gradient(180deg, #c8891f, #8a5410); color: #fff6dc; border-color: #ffd56b; font-family: var(--sb-kai); font-size: 17px; }
+.sb-exchange-flank { margin-left: .8em; padding: 0 6px; border-radius: 3px; background: #7a2a10; color: #ffe0b0; font-style: normal; letter-spacing: .1em; }
+.sb-banner.is-tactic > div { background: linear-gradient(90deg, transparent, rgba(120, 76, 10, .94) 20%, rgba(120, 76, 10, .94) 80%, transparent); border-color: #ffd56b; }
+
+/* A tactic's band: the officer's portrait, the tactic's name and a red seal stamped on top. */
+.sb-tactic-show { position: absolute; inset: 0; z-index: 805; overflow: hidden; cursor: pointer; background: radial-gradient(ellipse at center, rgba(20, 12, 4, .2), rgba(10, 6, 2, .72)); animation: sb-tactic-dim var(--cutin) ease-out both; }
+.sb-tactic-show .sb-cutin { --band: linear-gradient(100deg, #2a1604f2, #8a5a12e6 55%, #2a1604f2); }
+.sb-tactic-show .sb-cutin-words strong { color: #ffe6a0; text-shadow: 0 0 18px rgba(255, 190, 70, .8), 0 3px 6px #000c; }
+.sb-tactic-show .sb-cutin-words i { margin-left: .5em; font: italic 700 .72em var(--sb-serif); letter-spacing: .04em; color: #f7e2b0; }
+.sb-tactic-show.is-roar { animation: sb-tactic-dim var(--cutin) ease-out both, sb-shake .5s .3s; }
+.sb-tactic-seal { position: absolute; z-index: 5; right: 7%; top: 10%; display: grid; place-items: center; width: clamp(54px, 11cqw, 110px); aspect-ratio: 1; border: 4px solid #c8301e; border-radius: 10px; color: #c8301e; font: 900 clamp(34px, 7.5cqw, 76px)/1 var(--sb-kai); background: rgba(255, 244, 220, .88); box-shadow: 0 4px 14px #0008; opacity: 0; animation: sb-seal var(--cutin) ease-out both; }
+@keyframes sb-tactic-dim { 0% { opacity: 0; } 12%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sb-seal { 0%, 30% { opacity: 0; transform: rotate(-10deg) scale(2.4); } 40% { opacity: 1; transform: rotate(-10deg) scale(.9); } 46%, 86% { opacity: 1; transform: rotate(-10deg) scale(1); } 100% { opacity: 0; transform: rotate(-10deg) scale(1); } }

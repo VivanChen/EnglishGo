@@ -19,6 +19,10 @@ const K = 28; // defence softening: damage × K / (K + defence)
 // this share of the harm done to him.
 export const WARD = 0.35;
 export const warded = (state, unit) => Boolean(unit?.ward && state.altars?.some(altar => !altar.broken));
+// Each other fighter of the attacker's side next to the target adds this much
+// to a blow (not to a counter), for at most FLANK_MAX of them: ganging up pays.
+export const FLANK = 0.1;
+export const FLANK_MAX = 2;
 
 // What each difficulty changes. The enemy plays the same way on all three:
 // only how strong it is, how many come and what we start with differ.
@@ -143,6 +147,16 @@ export function inRange(state, attacker, target, from = attacker) {
   return d >= range[0] && d <= range[1];
 }
 
+// How many of the attacker's comrades stand next to the target, ready to join in.
+export function flankers(state, attacker, defender) {
+  const count = living(state).filter(other => other.uid !== attacker.uid && other.uid !== defender.uid && other.side === attacker.side
+    && CLASSES[other.cls].kind !== 'civ' && CLASSES[other.cls].trait !== 'surrender' && manhattan(other, defender) === 1).length;
+  return Math.min(FLANK_MAX, count);
+}
+
+// The share of harm a Skybook Ward (data/tactics.js) takes off.
+export const shielded = unit => unit.buffs?.find(buff => buff.type === 'shield')?.amount || 0;
+
 // Whether `defender` strikes back at `attacker`. Charms are never spent on a
 // counter, so a Taoist answers only blows from the tile next to it.
 export function canCounter(state, defender, attacker) {
@@ -168,6 +182,8 @@ function rawDamage(state, attacker, defender, { counter = false, scale = 1 } = {
     damage = power * K / (K + d.def) * (1 - d.terrain.def);
   }
   if (counter) damage *= 0.7;
+  else damage *= 1 + FLANK * flankers(state, attacker, defender);
+  damage *= 1 - shielded(defender);
   if (warded(state, defender)) damage *= WARD;
   return Math.max(1, damage * scale);
 }
@@ -202,6 +218,7 @@ export function previewAttack(state, attacker, defender, from = attacker) {
   return {
     min, max, kill: max >= defender.hp && !guarded, sure: min >= defender.hp && !guarded, guarded,
     crit: critChance(placed, defender), adv: advantage(placed, defender), counter, follow: Boolean(follow),
+    flank: flankers(state, placed, defender), shield: shielded(defender),
   };
 }
 

@@ -3,12 +3,14 @@
 // keep the leaders safe, walk villagers and guests out, wait for the wind,
 // keep out of the fire's way, break any altar it can reach, chase down a
 // leader who runs for the gap (the leaders stand in it) and send whoever can
-// climb up to the gatehouse".
+// climb up to the gatehouse", plus a plain use of each officer's tactic once
+// its gauge is full.
 import { CLASSES } from '../data/classes.js';
 import { SPELL_POWER } from '../data/spells.js';
+import { TACTICS, tacticOf } from '../data/tactics.js';
 import {
   aiStep, attackUnit, canEvacuate, castSpell, commandable, createBattle, duelFor, endPlayerPhase, escorted, evacuateUnit, moveRange,
-  moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, useItem, waitUnit,
+  moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, tacticReady, tacticTargets, useItem, useTactic, waitUnit,
 } from './battle.js';
 import { threatMap } from './ai.js';
 import { canCast, inRange, previewAttack } from './combat.js';
@@ -100,6 +102,43 @@ function reachableAltar(state, unit) {
   }) || null;
 }
 
+// Fighters worth a second action, best first.
+const INSPIRE_ORDER = ['guanyu', 'zhangfei', 'hero'];
+
+// Uses the unit's tactic when its gauge is full and the moment is right:
+// a sweep or roar that catches two or more foes, a ward over two or more
+// friends in harm's way, or Liu Bei sending a spent fighter in again.
+function playTactic(state, unit) {
+  if (!tacticReady(unit)) return null;
+  const { kind } = TACTICS[tacticOf(unit)];
+  const threat = threatsNow(state);
+  const danger = scorching(state);
+  const leaders = living(state).filter(other => other.side === 'player' && careful(other));
+  const tiles = [...moveRange(state, unit).values()].filter(node => !node.blocked && !danger.has(key(node.x, node.y)));
+  let best = null;
+  for (const tile of tiles) {
+    const moved = moveTo(state, unit, tile);
+    const placed = byUid(moved, unit.uid);
+    const targets = tacticTargets(moved, placed).filter(other => CLASSES[other.cls].trait !== 'surrender');
+    const risk = threat.get(key(tile.x, tile.y)) || 0;
+    let score = -Infinity, target = null;
+    if (kind === 'sweep' && targets.length >= 2 && (risk <= 3 || unit.hp > unit.stats.maxHp * 0.6)) score = targets.length * 10 - risk;
+    if (kind === 'roar' && targets.length >= 2 && unit.hp > unit.stats.maxHp * 0.5) {
+      score = targets.length * 10 + (leaders.some(leader => targets.some(foe => manhattan(foe, leader) <= 4)) ? 15 : 0);
+    }
+    if (kind === 'ward' && risk <= 1) {
+      const exposed = targets.filter(ally => (threat.get(key(ally.x, ally.y)) || 0) > 0).length;
+      if (exposed >= 2) score = exposed * 10 - risk * 5;
+    }
+    if (kind === 'inspire' && !risk && unit.hp > unit.stats.maxHp * 0.6) {
+      target = targets.filter(ally => INSPIRE_ORDER.includes(ally.id)).sort((a, b) => INSPIRE_ORDER.indexOf(a.id) - INSPIRE_ORDER.indexOf(b.id))[0];
+      if (target && living(moved).some(foe => foe.side === 'enemy' && manhattan(foe, target) <= 6)) score = 40 - INSPIRE_ORDER.indexOf(target.id) * 5 - risk * 5;
+    }
+    if (score > (best?.score ?? -Infinity)) best = { score, moved, target };
+  }
+  return best ? useTactic(best.moved, unit.uid, best.target?.uid) : null;
+}
+
 function act(state, unit, seed) {
   const cls = CLASSES[unit.cls];
   const scenario = scenarioOf(state);
@@ -171,6 +210,10 @@ function act(state, unit, seed) {
   const altar = reachableAltar(state, unit);
   if (altar) return waitUnit(moveTo(state, unit, altar), unit.uid);
 
+  // Altars and duels come first; then a tactic if the moment is right.
+  const tactic = playTactic(state, unit);
+  if (tactic) return tactic;
+
   const strike = bestStrike(state, unit);
   if (strike) return attackUnit(moveTo(state, unit, strike.tile), unit.uid, strike.foe.uid);
 
@@ -214,7 +257,9 @@ export function autoPlay(scenario, { difficulty = 'normal', seed = 1, maxSteps =
     if (state.phase !== 'player') { state = aiStep(state); continue; }
     // Clear the way first, then walk the guests out.
     const ready = living(state).filter(other => commandable(other) && !other.acted);
-    const unit = ready.find(other => !escorted(state, other)) || ready[0];
+    // Liu Bei holds a ready Inspire until the others have spent their actions.
+    const holds = other => tacticReady(other) && TACTICS[tacticOf(other)].kind === 'inspire';
+    const unit = ready.find(other => !escorted(state, other) && !holds(other)) || ready.find(other => !escorted(state, other)) || ready[0];
     if (!unit) { state = endPlayerPhase(state); continue; }
     const next = act(state, unit, seed);
     state = next === state ? waitUnit(state, unit.uid) : next;
