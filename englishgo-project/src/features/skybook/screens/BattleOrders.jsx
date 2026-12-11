@@ -108,7 +108,9 @@ export function MapLegend({ move, inspect, attack, target, friendly, enemy, hasT
   }
   if (threat) labels.push(['danger', '敵軍威脅']);
   if (smoke) labels.push(['smoke', '即將起火']);
-  if (!labels.length) return null;
+  // The strip keeps its place with nothing selected, so picking a unit never
+  // resizes the map under the player's finger.
+  if (!labels.length) return <div className="sb-map-legend is-hint">點我軍選擇部隊・點其他部隊可隨時改選</div>;
   return <div className="sb-map-legend" aria-label="地圖圖例">{labels.map(([kind, text]) =>
     <span key={kind}><i className={`is-${kind}`} aria-hidden="true"/>{text}</span>)}</div>;
 }

@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DAXING, GUANGZONG } from '../data/scenarios.js';
-import { attackUnit, createBattle, findUnit } from '../engine/battle.js';
+import { attackUnit, createBattle, findUnit, moveRange } from '../engine/battle.js';
+import { key } from '../engine/grid.js';
 import Battle from './Battle.jsx';
 import { defeatTip } from './Result.jsx';
 import { DEFAULT_PROFILE } from './common.jsx';
@@ -261,4 +262,38 @@ it('marks allies apart, only describes them when tapped, and gives them a phase 
   fireEvent.click(within(screen.getByText('結束回合？').parentElement).getByRole('button', { name: '結束回合' }));
   expect(await screen.findByText('友軍行動')).toBeTruthy();
   expect(screen.getByRole('button', { name: /快轉/ })).toBeTruthy();
+});
+
+it('puts a moved troop back when another one is tapped on the map, keeping the legend strip in place', async () => {
+  const { state, save } = openBattle(() => {});
+  const zhangfei = findUnit(state, 'zhangfei'), liubei = findUnit(state, 'liubei');
+  expect(moveRange(state, zhangfei).has(key(6, 7))).toBe(true);
+  // The legend's strip is there before anything is picked, so picking never refits the map.
+  expect(document.querySelector('.sb-map-legend.is-hint')).toBeTruthy();
+  fireEvent.click(button(/張飛/));
+  expect(document.querySelector('.sb-map-legend:not(.is-hint)')).toBeTruthy();
+  tap(6, 7);
+  await screen.findByRole('button', { name: '重選位置' });
+  expect(spotOf('張飛')).toEqual([6, 7]);
+  // Second thoughts: Liu Bei first. No backing out through the menus.
+  tap(liubei.x, liubei.y);
+  expect(spotOf('張飛')).toEqual([zhangfei.x, zhangfei.y]);
+  expect(document.querySelector('.sb-card').textContent).toContain('劉備');
+  expect(button('原地行動')).toBeTruthy();
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('sends a moved troop to another tile it could have reached, and takes the move back on a tap out of reach', async () => {
+  const { state, save } = openBattle(() => {});
+  const zhangfei = findUnit(state, 'zhangfei');
+  fireEvent.click(button(/張飛/));
+  tap(6, 7);
+  await screen.findByRole('button', { name: '重選位置' });
+  tap(7, 8);
+  await waitFor(() => expect(spotOf('張飛')).toEqual([7, 8]));
+  expect(await screen.findByRole('button', { name: '重選位置' })).toBeTruthy();
+  tap(13, 0);
+  expect(spotOf('張飛')).toEqual([zhangfei.x, zhangfei.y]);
+  expect(button('原地行動')).toBeTruthy();
+  expect(save).not.toHaveBeenCalled();
 });

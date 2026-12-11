@@ -715,6 +715,53 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     play('cancel');
   };
 
+  // Put a unit caught mid-move back where it started, as if it never walked.
+  const settle = () => {
+    if (!beforeMove.current || !selected) return stateRef.current;
+    const next = cancelMove(stateRef.current, selected.uid);
+    stateRef.current = next;
+    setState(next);
+    beforeMove.current = null;
+    return next;
+  };
+
+  // Picking another unit while one is still taking orders: the first one
+  // steps back to where it started and the new one is picked up, so the
+  // player never has to back out of the menus first.
+  const switchTo = unit => {
+    settle();
+    setSpellId(null);
+    select(unit);
+  };
+
+  // After a move, tapping somewhere else the unit could have gone from its
+  // starting tile sends it there instead; tapping a foe it could have reached
+  // walks it over to strike that one.
+  const redirect = (x, y, unit) => {
+    if (!selected || !beforeMove.current) return false;
+    const base = cancelMove(stateRef.current, selected.uid);
+    const self = byUid(base, selected.uid);
+    if (unit && unit.uid !== self.uid) {
+      if (unit.side !== 'enemy' || CLASSES[unit.cls].trait === 'surrender') return false;
+      const spot = strikeSpot(base, self, byUid(base, unit.uid));
+      if (!spot) return false;
+      settle(); setSub(null); setAim(null);
+      strikeFrom(self, spot, unit);
+      return true;
+    }
+    const node = moveRange(base, self).get(key(x, y));
+    if (!node || (node.blocked && !(x === self.x && y === self.y))) return false;
+    settle(); setSub(null); setAim(null);
+    doMove(self, x, y);
+    return true;
+  };
+
+  // The troop list and the dock bar pick a unit the same way the map does.
+  const pickTroop = unit => {
+    if (busy || modal || (unit.uid === selected?.uid && !planning)) return;
+    switchTo(unit);
+  };
+
   const back = () => {
     if (busy || modal) return;
     if (mode === 'attack' || mode === 'spell' || mode === 'item' || mode === 'recruit' || mode === 'tactic') {
@@ -799,18 +846,28 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const onTile = (x, y, pointer) => {
     if (busy || modal || state.phase !== 'player' || state.outcome) return;
     const unit = unitAt(state, x, y);
+    // Another of our troops that can still act: switch to it at any point.
+    const other = unit && selected && unit.uid !== selected.uid && unit.side === 'player' && canAct(state, unit);
     if (mode === 'menu') {
-      if (menuAttack && unit && targets.some(target => target.uid === unit.uid)) chooseTarget('attack', null, unit);
+      if (menuAttack && unit && targets.some(target => target.uid === unit.uid)) { chooseTarget('attack', null, unit); return; }
+      if (unit && unit.uid === selected?.uid) return;
+      if (other) { switchTo(unit); return; }
+      if (redirect(x, y, unit)) return;
+      if (unit) { switchTo(unit); return; }
+      // Anywhere else: take the move back and show the move range again.
+      undoMove();
       return;
     }
     if (mode === 'select' && rangeView !== 'move') {
       if (unit && targets.some(target => target.uid === unit.uid) && (!rangeSpell || canCast(selected, rangeSpell))) {
         chooseTarget(rangeAction, rangeSpell, unit);
-      }
+      } else if (unit && unit.uid !== selected?.uid) switchTo(unit);
+      else if (!unit) setRangeView('move');
       return;
     }
     if (mode === 'attack' || mode === 'spell' || mode === 'item' || mode === 'recruit' || mode === 'tactic') {
       if (unit && actOn(unit, pointer)) return;
+      if (other) { switchTo(unit); return; }
       setAim(null);
       return;
     }
@@ -1062,7 +1119,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         {docked && <DockBar units={ours} allies={allies} selected={selected} hint={dockHint}
           terrain={!selected && terrainSpot ? terrainAt(state.map, terrainSpot.x, terrainSpot.y) : null}
           phase={state.phase} busy={busy || modal || state.phase !== 'player'} open={sheetShown} profile={profile}
-          toggleLabel={ordering ? '指令' : selected || terrainSpot ? '詳情' : '展開'} onSelect={select} onToggle={toggleSheet}
+          toggleLabel={ordering ? '指令' : selected || terrainSpot ? '詳情' : '展開'} onSelect={pickTroop} onToggle={toggleSheet}
           onClose={selected ? (planning && !busy ? clear : null) : terrainSpot ? () => setTerrainSpot(null) : null}/>}
         <div className="sb-side-body" id="sb-side-body" ref={sidebar} hidden={!sheetShown}>
         {selected ? <UnitCard key={selected.uid} unit={selected} state={state} profile={profile} onBack={planning && !busy ? clear : null}>
@@ -1086,7 +1143,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
               </button>)}</div></section>)}
         </UnitCard> : <>
           {terrainSpot && <TerrainCard state={state} spot={terrainSpot} threat={threat} onClose={() => setTerrainSpot(null)}/>}
-          <TroopList units={ours} allies={allies} profile={profile} onSelect={select}
+          <TroopList units={ours} allies={allies} profile={profile} onSelect={pickTroop}
             busy={busy || modal || state.phase !== 'player'}/>
           {!terrainSpot && hover && <TerrainCard state={state} spot={hover} threat={threat}/>}
         </>}
@@ -1162,6 +1219,7 @@ function ActionMenu({ unit, state, menu, sub, onPick, onSpell, onItem, onCancel 
   return <section className="sb-orders">
     <header><h4>{sub === 'book' ? '天書策略' : sub === 'item' ? '隨軍道具' : '行動指令'}</h4>
       <button type="button" onClick={onCancel} className="sb-order-back">{sub ? '返回指令' : '重選位置'}</button></header>
+    {!sub && <p className="sb-order-hint">點地圖可改走別格，點其他部隊可直接改選。</p>}
     {!sub && <div className="sb-action-grid">{menu.map(entry => <button type="button" key={entry.id} disabled={entry.disabled}
       onClick={() => onPick(entry.id)} className={[entry.hot ? 'is-hot' : '', entry.tactic ? 'is-tactic' : ''].filter(Boolean).join(' ')}>
       {entry.tactic && <small className="sb-tactic-tag">戰法</small>}
