@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ANXI, DAXING, GUANGZONG, HULAO, JIEQIAO, OPENSIDE, PANHE, QINGZHOU, QUYANG, SISHUI, WANCHENG, YINGCHUAN, YUYANG, ZHUO } from '../data/scenarios.js';
+import {
+  ANXI, BEIHAI, DAXING, GUANGZONG, HULAO, JIEQIAO, OPENSIDE, PANHE, QINGZHOU, QUYANG, SISHUI, WANCHENG, XUZHOU, YINGCHUAN, YUYANG, ZHUO,
+} from '../data/scenarios.js';
 import { MOMENTUM_MAX } from '../data/tactics.js';
 import { CAMPAIGN, SEALS, sealsLitAt, sealsLitBy } from '../data/story.js';
 import { CLASSES, TERRAIN } from '../data/classes.js';
@@ -583,14 +585,15 @@ describe('qingzhou', () => {
       'story:coalition', 'briefing:sishui', 'battle:sishui', 'story:warmwine',
       'briefing:hulao', 'battle:hulao', 'story:luoyang',
       'story:panhe', 'briefing:panhe', 'battle:panhe', 'story:zilong',
-      'briefing:jieqiao', 'battle:jieqiao', 'story:farewell', 'end:chapter6',
+      'briefing:jieqiao', 'battle:jieqiao', 'story:farewell', 'story:beihai', 'briefing:beihai', 'battle:beihai',
+      'story:kongrong', 'briefing:xuzhou', 'battle:xuzhou', 'story:xiaopei', 'end:chapter7',
     ]);
     expect(weaponsForBattle('qingzhou')).toHaveLength(3);
     expect(heroStageAt(ids.indexOf('battle:qingzhou'))).toBe(2);
   });
 
   it('keeps every scenario’s units and marked tiles valid', () => {
-    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO]) {
+    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU]) {
       const map = parseMap(scenario.map);
       const spawns = scenario.events.flatMap(event => event.do.flatMap(step => step.spawn || []));
       for (const entry of [...scenario.deploy, ...scenario.enemies, ...(scenario.reserve || []), ...spawns]) expect(UNITS[entry.id], entry.id).toBeTruthy();
@@ -1153,8 +1156,9 @@ describe('balance', () => {
     anxi: { easy: 4, normal: 2, hard: 0 }, yuyang: { easy: 5, normal: 4, hard: 2 },
     sishui: { easy: 5, normal: 5, hard: 2 }, hulao: { easy: 5, normal: 2, hard: 0 },
     panhe: { easy: 5, normal: 4, hard: 0 }, jieqiao: { easy: 5, normal: 3, hard: 0 },
+    beihai: { easy: 5, normal: 4, hard: 0 }, xuzhou: { easy: 5, normal: 2, hard: 0 },
   };
-  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO]) {
+  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU]) {
     for (const difficulty of ['easy', 'normal', 'hard']) {
       it(`${scenario.id} on ${difficulty} ends cleanly`, () => {
         const runs = [100, 107, 114, 121, 128, 135].map(seed => autoPlay(scenario, { difficulty, seed }));

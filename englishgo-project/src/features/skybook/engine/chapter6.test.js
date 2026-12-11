@@ -123,11 +123,11 @@ describe('the higher Skybook strategies', () => {
 });
 
 describe('chapter 6', () => {
-  it('runs from the fall of Luoyang through the Pan River and Jie Bridge to the end of Chapter 6', () => {
+  it('runs from the fall of Luoyang through the Pan River and Jie Bridge to the farewell', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
-    expect(ids.slice(ids.indexOf('story:luoyang'))).toEqual([
+    expect(ids.slice(ids.indexOf('story:luoyang'), ids.indexOf('story:farewell') + 1)).toEqual([
       'story:luoyang', 'story:panhe', 'briefing:panhe', 'battle:panhe', 'story:zilong',
-      'briefing:jieqiao', 'battle:jieqiao', 'story:farewell', 'end:chapter6',
+      'briefing:jieqiao', 'battle:jieqiao', 'story:farewell',
     ]);
   });
 

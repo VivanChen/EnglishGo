@@ -103,6 +103,14 @@ export const EQUIPS = {
     name: '先登大櫓', en: 'Great Shield', text: '麴義的「先登死士」用來擋箭的大盾，又厚又重，上面插滿了斷箭。防禦 +3，受到弓弩的傷害 −30%。',
     source: '在界橋西邊的淺灘旁結束行動', def: 3, arrowWard: 0.3,
   },
+  analects: {
+    name: '孔門竹簡', en: 'Bamboo Analects', text: '孔融家傳的《論語》竹簡——他是孔子的第二十代孫。讀著讀著，心就靜了下來。策略力 +2、防禦 +2。',
+    source: '在北海城裡的老梨樹下結束行動', int: 2, def: 2,
+  },
+  mengdeBook: {
+    name: '孟德新書', en: "Cao Cao's War Book", text: '曹操親手寫的兵法，字裡行間全是奇謀。攻擊 +2、策略力 +2。',
+    source: '在徐州北邊曹營的帥帳旁結束行動', atk: 2, int: 2,
+  },
 };
 
 export const learnedSpells = lv => Object.entries(SPELLS).filter(([, spell]) => spell.learn <= lv).map(([id]) => id);

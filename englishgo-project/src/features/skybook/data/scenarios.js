@@ -2396,8 +2396,454 @@ export const JIEQIAO = {
   },
 };
 
+// ─── 第七章 · 北海之戰 ──────────────────────────────────────────────────────
+// Guan Hai has Beihai ringed in. Kong Rong holds the gate himself (he is the
+// only way in, and if he falls the city falls): brutes hammer at him from the
+// one tile before it while archers and Taoists shoot over. Liu Bei comes up
+// from the south with Taishi Ci, a guest whose arrows reach three tiles and
+// ignore cover (trait 'deadeye'). Beat Guan Hai and the siege breaks; Guan Yu
+// owes him a blow from Qingzhou.
+const GUANHAI_DUEL = 0.6;
+const BH_HOLD = { type: 'still' };
+export const BEIHAI = {
+  id: 'beihai',
+  chapter: '第七章',
+  title: '北海之戰',
+  en: 'The Relief of Beihai',
+  bg: 'beihai',
+  map: [
+    'hT.v.v.=.v.v.~~',
+    '..v...v=v...v.~',
+    'WWWWWWWGWWWWWW~',
+    '.c.....=.....c~',
+    '.cc.f..=..f.cc~',
+    '..c.ff.=.ff.c..',
+    'f...f..=..f...f',
+    '.h.c...=...c.h.',
+    'hhf...g=g...fhh',
+    'm.f...g=g...f.m',
+    'm......=......m',
+    'mm.....=.....mm',
+  ],
+  // The old pear tree in the Kong family's courtyard, inside the walls.
+  treasure: { x: 1, y: 0, item: 'analects' },
+  // Riders who come round behind us on turn 4.
+  ambush: [{ x: 1, y: 10 }, { x: 13, y: 10 }, { x: 2, y: 11 }],
+  guests: ['taishici'],
+  deploy: [
+    { id: 'liubei', x: 7, y: 10, lv: 19, minLv: 19 },
+    { id: 'hero', x: 7, y: 11, lv: 19, minLv: 19 },
+    { id: 'guanyu', x: 8, y: 9, lv: 20, minLv: 20 },
+    { id: 'zhangfei', x: 6, y: 9, lv: 20, minLv: 20 },
+    { id: 'jianyong', x: 5, y: 10, lv: 17, minLv: 17 },
+    { id: 'taishici', x: 9, y: 10, lv: 20 },
+    // Kong Rong in the gateway, and the last of his archers on the streets behind.
+    { id: 'kongrong', x: 7, y: 2, lv: 18 },
+    { id: 'han_archer', x: 6, y: 1, lv: 17 },
+    { id: 'han_archer', x: 8, y: 1, lv: 17 },
+  ],
+  allies: { kongrong: BH_HOLD, han_archer: { type: 'guard', leash: 1, radius: 9 } },
+  enemies: [
+    // Guan Hai himself at the gate, hacking at Kong Rong; his brutes guard his back.
+    { id: 'guanhai_bh', x: 7, y: 3, lv: 22, ai: { type: 'guard', leash: 1, radius: 2, prey: 'kongrong' } },
+    { id: 'yt_brute', x: 6, y: 4, lv: 20, ai: { type: 'guard', leash: 2, radius: 2 } },
+    { id: 'yt_brute', x: 8, y: 4, lv: 20, notEasy: true, ai: { type: 'guard', leash: 2, radius: 2 } },
+    { id: 'yt_archer', x: 5, y: 3, lv: 19, ai: { type: 'guard', leash: 1, radius: 4, prey: 'kongrong' } },
+    { id: 'yt_archer', x: 9, y: 4, lv: 19, hardOnly: true, ai: { type: 'guard', leash: 1, radius: 3 } },
+    { id: 'yt_archer', x: 11, y: 5, lv: 19, notEasy: true, ai: { type: 'guard', leash: 1, radius: 4 } },
+    { id: 'yt_brute', x: 7, y: 5, lv: 20, hardOnly: true, ai: { type: 'guard', leash: 2, radius: 2 } },
+    // The siege ring facing south, and riders in the camps.
+    { id: 'yt_soldier', x: 5, y: 7, lv: 19, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'yt_soldier', x: 9, y: 7, lv: 19, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'yt_soldier', x: 7, y: 7, lv: 19, ai: { type: 'guard', leash: 2, radius: 3 } },
+    // Sorcerers behind the ring, patching up whoever we wound.
+    { id: 'yt_taoist', x: 6, y: 6, lv: 19, ai: { type: 'guard', leash: 1, radius: 3 } },
+    { id: 'yt_taoist', x: 8, y: 6, lv: 19, notEasy: true, ai: { type: 'guard', leash: 1, radius: 3 } },
+    { id: 'yt_rider', x: 3, y: 7, lv: 19, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'yt_rider', x: 11, y: 7, lv: 19, ai: { type: 'charge', wakeTurn: 2 } },
+    // Hungry men driven along with the army.
+    { id: 'refugee', x: 1, y: 5, lv: 12, ai: { type: 'guard', leash: 1, radius: 1 } },
+    { id: 'refugee', x: 13, y: 5, lv: 12, ai: { type: 'guard', leash: 1, radius: 1 } },
+    { id: 'refugee', x: 0, y: 7, lv: 12, ai: { type: 'guard', leash: 1, radius: 1 } },
+    { id: 'refugee', x: 14, y: 7, lv: 12, ai: { type: 'guard', leash: 1, radius: 1 } },
+  ],
+  win: { defeat: 'guanhai_bh', text: '擊退管亥，解北海之圍' },
+  lose: ['liubei', 'hero', 'kongrong'],
+  turnLimit: 14,
+  par: 8,
+  objectives: {
+    win: '擊退黃巾渠帥管亥',
+    lose: '劉備、軍師或孔融撤退／超過 14 回合',
+  },
+  bonus: [
+    { id: 'duel', text: '關雲長了結青州舊帳：關羽在單挑中擊敗管亥', check: state => Boolean(state.flags.duel_guanhai_bh) },
+    { id: 'gate', text: '孔融的兵力始終沒有低於一半', check: state => !state.flags.gate_shaken },
+    { id: 'recruit', text: '收容 2 名以上流民', check: state => state.stats.recruited >= 2 },
+    { id: 'treasure', text: '找到北海城裡老梨樹下的孔門竹簡', check: state => Boolean(state.treasure?.found) },
+    { id: 'swift', text: '8 回合內獲勝', check: state => state.turn <= 8 },
+  ],
+  flags: state => ({
+    guanhai_duel: Boolean(state.flags.duel_guanhai_bh),
+    gate_held: !state.flags.gate_shaken,
+  }),
+  duels: [
+    {
+      hero: 'guanyu', foe: 'guanhai_bh',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * GUANHAI_DUEL,
+      locked: `管亥：「紅臉的，青州那一刀，老子記了好幾年！先砍得動我再說！」（讓管亥兵力低於 ${Math.round(GUANHAI_DUEL * 100)}% 後，關羽攻擊他就能單挑）`,
+      intro: [
+        T('guanhai', '紅臉的！青州那筆帳，今天跟你一起算！'),
+        T('guanyu', '管亥，青州放你一條生路，你卻仍不知悔改。'),
+        T('guanhai', '少廢話！看我這口新打的大刀！'),
+      ],
+      win: [
+        { who: 'narrator', text: '兩馬相交，只戰了數合——青龍偃月刀寒光一閃，管亥的大刀連同刀柄，一起飛上了半空！' },
+        T('guanyu', '（撫鬚）兩次了。'),
+        T('taishici', '……好刀法！'),
+      ],
+      lose: [T('guanhai', '哈哈哈！紅臉的，你老了！'), T('guanyu', '……再來。')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('箭……從哪裡飛來的……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    guanhai_bh: [T('guanhai', '又是你們……又是你們！撤！'), T('rebel', '渠帥又跑了！快逃啊！')],
+    kongrong: [T('kongrong', '城門……守不住了……'), T('liubei', '文舉公！')],
+    taishici: [T('taishici', '箭用完了……子義先退一步！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……黃巾賊怎麼越打越多！大哥，俺先退一步！')],
+    jianyong: JIANYONG_OUT,
+    han_archer: [T('han_soldier', '箭……射完了……')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '北海城外，黃巾軍把城圍得水洩不通。城門前，孔融親自提劍守著門洞。' },
+          T('guanhai', '孔融！開城借一萬石糧來，就饒你一城的百姓！'),
+          T('kongrong', '城裡的糧，是百姓過冬的口糧。我孔融寧可戰死，也不交給賊人！'),
+          T('taishici', '孔北海！太史慈請來救兵了——平原劉玄德到了！'),
+          T('guanhai', '劉備？……又是你們這幫人！'),
+          think('管亥。青州那一仗被他跑掉了……這一次，跑不掉了。'),
+        ] },
+        { tip: '孔融守在城門口——他若撤退，北海就失守了。管亥親自在城門前猛砍，弓手也朝孔融放箭；城門會替孔融恢復一點兵力，但撐不了太久。突破黃巾的包圍圈，去城門前擊退管亥！' },
+        { tip: '太史慈以「客將」身分加入，這一戰由你指揮。特性「神射」：射程 2～3 格，射出的箭不受地形防禦影響，躲在樹林、營寨裡的敵人也照樣射得中。他是騎射手，被貼身時無法反擊，別讓步兵靠近他。' },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 4, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'yt_rider', side: 'enemy', x: 1, y: 10, lv: 19, tag: 'ambush' },
+          { id: 'yt_rider', side: 'enemy', x: 13, y: 10, lv: 19, tag: 'ambush' },
+          { id: 'yt_soldier', side: 'enemy', x: 2, y: 11, lv: 19, tag: 'ambush', notEasy: true },
+          { id: 'yt_rider', side: 'enemy', x: 12, y: 11, lv: 20, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [{ who: 'narrator', text: '我軍背後殺聲四起——黃巾騎兵從東西兩邊的山腳下繞了過來！' }, think('後面！保護好憲和！')] },
+      ],
+    },
+    {
+      id: 'sally', when: { enter: { rect: [5, 3, 9, 4] } }, do: [
+        { say: [
+          T('kongrong', '是玄德公的旗號！將士們，再撐一會兒，援軍到了！'),
+          T('liubei', '文舉公，備來遲了！'),
+        ] },
+      ],
+    },
+    {
+      id: 'meet-kongrong', when: { adjacent: ['liubei', 'kongrong'] }, do: [
+        { flag: 'met_kongrong' },
+        { say: [
+          T('kongrong', '玄德公！素不相識，竟肯為孔融千里來援……'),
+          T('liubei', '文舉公以仁義待百姓，天下皆知。備豈能坐視？'),
+        ] },
+      ],
+    },
+    {
+      id: 'old-foes', when: { adjacent: ['guanyu', 'guanhai_bh'] }, do: [
+        { say: [T('guanhai', '紅臉的！你還記得我嗎？'), T('guanyu', '青州城下，斷刀之人。')] },
+      ],
+    },
+    { id: 'guanhai-taunt', when: { turn: 2, phase: 'enemy' }, do: [{ say: [T('guanhai', '孔融！你的城門還能撐幾刀？哈哈哈！')] }] },
+    { id: 'guanhai-hurt', when: { hpBelow: ['guanhai_bh', 0.75] }, do: [{ say: [T('guanhai', '好小子……幾年不見，更難纏了！')] }] },
+    {
+      id: 'gate-shaken', when: { hpBelow: ['kongrong', 0.5] }, do: [
+        { flag: 'gate_shaken' },
+        { say: [T('kongrong', '咳……城門，快頂不住了！'), T('liubei', '文舉公撐住！')] },
+        { tip: '孔融的兵力不到一半了！把城門前的力士打倒，或讓孔融身邊的敵人少一點。' },
+      ],
+    },
+    {
+      id: 'guanhai-down', when: { defeated: 'guanhai_bh' }, do: [
+        { surrender: true },
+        { say: [{ who: 'narrator', text: '管亥一倒，圍城的黃巾軍頓時亂成一團，丟下刀槍四散奔逃。' }] },
+      ],
+    },
+    { id: 'first-recruit', when: { recruited: true }, do: [{ say: [T('rebel', '我們只是想討口飯吃……'), T('liubei', '跟我回平原吧。地，有你們種的。')] }] },
+  ],
+  report: {
+    title: 'Scout Report · Beihai',
+    lines: [
+      { en: 'Guan Hai and his Yellow Turbans are all around the city of Beihai.', zh: '管亥和他的黃巾軍，把北海城團團圍住了。' },
+      { en: 'Kong Rong is holding the city gate. If he falls, the city falls.', zh: '孔融正守著城門。他倒下，城就失守了。' },
+      { en: 'Taishi Ci can hit a man from far away, even behind a tree.', zh: '太史慈能射中很遠的人，就算躲在樹後也一樣。' },
+      { en: 'On turn four, riders will come up behind us from the west and the east.', zh: '第四回合，騎兵會從西邊和東邊繞到我們背後。' },
+      { en: 'An old book is hidden under a pear tree inside the city.', zh: '一本古書藏在城裡的一棵梨樹下。' },
+    ],
+    glossary: {
+      and: '和', his: '他的', are: '是；正在', all: '全部', around: '在……周圍', the: '這個；那個', city: '城市', of: '……的',
+      is: '是；正在', holding: '守住', gate: '城門', if: '如果', he: '他', falls: '倒下；失守（fall 的第三人稱）',
+      can: '能夠', hit: '射中；打中', a: '一個', man: '人', from: '從', far: '遠的', away: '離開；在遠處', even: '甚至；就算',
+      behind: '在……後面', tree: '樹', on: '在……時', turn: '回合', four: '四', riders: '騎兵', will: '將會', come: '來',
+      up: '向上；靠近', us: '我們', west: '西方', east: '東方', an: '一個', old: '古老的', book: '書', hidden: '藏起來的',
+      under: '在……下面', pear: '梨子', inside: '在……裡面',
+    },
+    questions: [
+      {
+        q: '根據軍情，古書藏在哪裡？', options: ['城外的營寨裡', '城裡的梨樹下', '東邊的海邊', '管亥的帳篷裡'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了古書的位置！',
+      },
+      {
+        q: '第四回合，騎兵會從哪裡出現？', options: ['城門裡面', '北邊的海上', '我們背後的西邊和東邊', '管亥的身邊'], answer: 2,
+        reward: 'ambush', rewardText: '騎兵的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第七章 · 徐州之戰 ──────────────────────────────────────────────────────
+// Cao Cao has come to avenge his father, and the people of Xuzhou run for the
+// three gates of Tancheng across the river; his riders hunt them. We cannot
+// beat his whole army: hold out until turn XUZHOU_HOLD, when Lü Bu's raid on
+// Yanzhou calls him home, or rout both his vanguard generals (Xiahou Dun, Yu
+// Jin) and he withdraws at once. Cao Cao himself waits in his camp with his
+// war book beside him.
+const XUZHOU_HOLD = 10;
+const YUJIN_DUEL = 0.6;
+export const XUZHOU = {
+  id: 'xuzhou',
+  chapter: '第七章',
+  title: '徐州之戰',
+  en: 'The Defence of Xuzhou',
+  bg: 'xuzhou',
+  map: [
+    'mm.ccc.=.ccc.mm',
+    'm..c...=...c..m',
+    'h......=......h',
+    '..v..f.=.f..v..',
+    '.v..h..=..h..v.',
+    '.......=.......',
+    '~~_~~~~b~~~~_~~',
+    '.......=.......',
+    '..f..h.=.h..f..',
+    '...f...=...f...',
+    'WWWGWWWGWWWGWWW',
+    '.v.v...=...v.v.',
+  ],
+  // The three gates of Tancheng.
+  exits: [{ x: 3, y: 10 }, { x: 7, y: 10 }, { x: 11, y: 10 }],
+  // Cao Cao's war book, in the tent beside his.
+  treasure: { x: 4, y: 0, item: 'mengdeBook' },
+  // Riders who sweep in on both flanks on turn 3.
+  ambush: [{ x: 0, y: 3 }, { x: 14, y: 3 }, { x: 0, y: 5 }],
+  guests: ['zhaoyun'],
+  deploy: [
+    // We came in over the bridge; the river and its two fords are our line.
+    { id: 'liubei', x: 7, y: 8, lv: 20, minLv: 20 },
+    { id: 'hero', x: 7, y: 9, lv: 20, minLv: 20 },
+    { id: 'guanyu', x: 3, y: 7, lv: 21, minLv: 21 },
+    { id: 'zhangfei', x: 8, y: 7, lv: 21, minLv: 21 },
+    { id: 'jianyong', x: 6, y: 8, lv: 18, minLv: 18 },
+    { id: 'zhaoyun', x: 11, y: 7, lv: 21 },
+    // The villagers on the far bank, running for the city by themselves.
+    { id: 'xzmin', x: 2, y: 5, lv: 14 },
+    { id: 'xzmin', x: 5, y: 5, lv: 14 },
+    { id: 'xzmin', x: 9, y: 5, lv: 14 },
+    { id: 'xzmin', x: 12, y: 5, lv: 14 },
+  ],
+  allies: { xzmin: {} },
+  enemies: [
+    // Cao Cao in his camp, his guard at his side.
+    { id: 'caocao_yz', x: 7, y: 0, lv: 23, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'cc_soldier', x: 6, y: 1, lv: 19, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'cc_soldier', x: 8, y: 1, lv: 19, ai: { type: 'guard', leash: 1, radius: 2 } },
+    // The vanguard: Xiahou Dun's riders hunt the villagers; Yu Jin's foot follows in good order.
+    { id: 'xiahoudun', x: 4, y: 1, lv: 20, tag: 'vanguard', ai: { type: 'charge', wakeTurn: 3 } },
+    { id: 'yujin', x: 10, y: 1, lv: 21, tag: 'vanguard', ai: { type: 'guard', leash: 6, radius: 3, wakeTurn: 4 } },
+    { id: 'cc_rider', x: 3, y: 2, lv: 19, ai: { type: 'charge', wakeTurn: 2, prey: 'xzmin' } },
+    { id: 'cc_rider', x: 11, y: 2, lv: 19, ai: { type: 'charge', wakeTurn: 2, prey: 'xzmin' } },
+    { id: 'cc_soldier', x: 5, y: 2, lv: 19, ai: { type: 'charge', wakeTurn: 3 } },
+    { id: 'cc_soldier', x: 9, y: 2, lv: 19, ai: { type: 'charge', wakeTurn: 3 } },
+    { id: 'cc_archer', x: 3, y: 1, lv: 18, ai: { type: 'guard', leash: 5, radius: 4, wakeTurn: 3 } },
+    { id: 'cc_archer', x: 11, y: 1, lv: 18, notEasy: true, ai: { type: 'guard', leash: 5, radius: 4, wakeTurn: 3 } },
+    { id: 'cc_rider', x: 12, y: 1, lv: 19, notEasy: true, ai: { type: 'charge', wakeTurn: 3, prey: 'xzmin' } },
+    { id: 'cc_rider', x: 13, y: 2, lv: 20, hardOnly: true, ai: { type: 'charge', wakeTurn: 2, prey: 'xzmin' } },
+    { id: 'cc_archer', x: 2, y: 2, lv: 20, hardOnly: true, ai: { type: 'guard', leash: 5, radius: 4, wakeTurn: 3 } },
+  ],
+  win: { defeat: 'vanguard', text: '擊退曹軍先鋒，逼曹操退兵' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 12,
+  par: XUZHOU_HOLD,
+  objectives: {
+    win: `撐到第 ${XUZHOU_HOLD} 回合（曹操就會退兵），或擊退夏侯惇與于禁`,
+    lose: '劉備或軍師撤退',
+  },
+  bonus: [
+    { id: 'people', text: '徐州百姓無一傷亡', check: state => state.stats.civiliansDown === 0 },
+    { id: 'yujin', text: '張飛在單挑中擊敗于禁', check: state => Boolean(state.flags.duel_yujin) },
+    { id: 'zilong', text: '趙雲沒有撤退', check: state => !state.units.some(unit => unit.id === 'zhaoyun' && unit.out) },
+    { id: 'treasure', text: '找到曹營帥帳旁的孟德新書', check: state => Boolean(state.treasure?.found) },
+    { id: 'vanguard', text: '擊退夏侯惇與于禁', check: state => state.units.filter(unit => unit.tag === 'vanguard').every(unit => unit.out) },
+  ],
+  flags: state => ({
+    people_safe: state.stats.civiliansDown === 0,
+    yujin_duel: Boolean(state.flags.duel_yujin),
+    beat_caocao: state.units.some(unit => unit.id === 'caocao_yz' && unit.out),
+    vanguard_routed: state.units.filter(unit => unit.tag === 'vanguard').every(unit => unit.out),
+  }),
+  duels: [
+    {
+      hero: 'zhangfei', foe: 'yujin',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * YUJIN_DUEL,
+      locked: `于禁：「軍令如山，陣不可亂！」（讓于禁兵力低於 ${Math.round(YUJIN_DUEL * 100)}% 後，張飛攻擊他就能單挑）`,
+      intro: [
+        T('zhangfei', '燕人張翼德在此！那個板著臉的，出來跟俺打一場！'),
+        T('yujin', '曹軍于禁。張飛，你的名號，我在虎牢關前聽過。'),
+        T('zhangfei', '聽過就好！看矛！'),
+      ],
+      win: [
+        { who: 'narrator', text: '蛇矛像一陣狂風，一矛快過一矛——于禁守得滴水不漏，最後還是被一矛挑飛了頭盔，只好收兵後退。' },
+        T('zhangfei', '哈哈！板著臉也沒用！'),
+        T('yujin', '……撤！陣形不許亂！'),
+      ],
+      lose: [T('yujin', '有勇無謀，不過如此。'), T('zhangfei', '你說什麼？！再來！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('曹軍……太多了……'), T('liubei', '{zi}！快，扶{zi}退進城裡！')],
+    caocao_yz: [T('caocao', '……劉玄德，你給我記住了。撤！'), { who: 'narrator', text: '曹操在親兵的簇擁下，退回了後方的大營。' }],
+    xiahoudun: [T('xiahoudun', '可惡……夏侯惇今日認栽！'), { who: 'narrator', text: '夏侯惇撥轉馬頭，退回了曹營。' }],
+    yujin: [T('yujin', '傳令，全軍有序後撤，不許亂！')],
+    zhaoyun: [T('zhaoyun', '子龍……先退一步，稍後再戰！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……曹軍怎麼殺都殺不完！大哥，俺先退一步！')],
+    jianyong: JIANYONG_OUT,
+    xzmin: [T('villager', '救命啊——'), T('liubei', '可惡……！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '郯城外，曹軍的營帳連綿幾十里。全軍披著白袍，旗上寫著四個大字——「報讎雪恨」。' },
+          T('caocao', '陶謙老賊，還我父親命來！傳令下去：徐州的城，一座也不許留！'),
+          T('villager', '曹軍來了！快逃進城裡去！'),
+          T('liubei', '百姓還在城外——雲長、翼德、子龍，護住他們！'),
+          think('天書說：撐住，他的家裡很快就會起火。只要撐到那一天……'),
+        ] },
+        { tip: `百姓會自己過河、往郯城的三座城門逃；曹軍騎兵專挑百姓下手。河上只有一座橋和東西兩處淺灘，守住這三個渡口吧！撐到第 ${XUZHOU_HOLD} 回合就能獲勝；如果擊退夏侯惇和于禁，曹操也會提早退兵。曹操本人坐鎮北邊大營，不會輕易出來。` },
+        { tip: '軍師已經升到 Lv20：天書上的「落雷」能劈中 2～4 格內的一名敵軍，緊貼在他身旁的敵人也會被波及——曹軍擠在一起的時候，就是落雷的好時機。' },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 3, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'cc_rider', side: 'enemy', x: 0, y: 3, lv: 19, tag: 'ambush', ai: { type: 'charge', prey: 'xzmin' } },
+          { id: 'cc_rider', side: 'enemy', x: 14, y: 3, lv: 19, tag: 'ambush', ai: { type: 'charge', prey: 'xzmin' } },
+          { id: 'cc_soldier', side: 'enemy', x: 0, y: 5, lv: 19, tag: 'ambush', notEasy: true },
+          { id: 'cc_rider', side: 'enemy', x: 14, y: 5, lv: 20, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [{ who: 'narrator', text: '東西兩翼塵土大起——曹軍的騎兵包抄過來了！' }, think('兩邊都有！得讓百姓快點過河！')] },
+      ],
+    },
+    {
+      id: 'letter', when: { turn: 5, phase: 'player' }, do: [
+        { say: [
+          { who: 'narrator', text: '劉備寫了一封信，派人冒死送進曹營，勸曹操以國家為重，暫且罷兵。' },
+          T('caocao', '劉備是什麼人？也敢寫信來教訓我！來人，把送信的給我轟出去！'),
+          T('liubei', '……看來，只能再撐一撐了。'),
+        ] },
+      ],
+    },
+    {
+      id: 'second-wave', when: { turn: 6, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'cc_soldier', side: 'enemy', x: 3, y: 0, lv: 19 },
+          { id: 'cc_soldier', side: 'enemy', x: 11, y: 0, lv: 19, notEasy: true },
+          { id: 'cc_rider', side: 'enemy', x: 5, y: 0, lv: 20, hardOnly: true },
+        ] },
+        { say: [T('caocao', '後隊壓上！今天之內，給我拿下郯城！'), think('還有援軍？！撐住……再撐幾個回合就好！')] },
+      ],
+    },
+    {
+      id: 'warm-wine', when: { enter: { rect: [3, 0, 11, 2], who: 'guanyu' } }, do: [
+        { say: [
+          T('caocao', '紅臉長鬚……是你。汜水關前，那杯酒還沒涼，你就提著華雄的頭回來了。'),
+          T('guanyu', '曹將軍。今日關某是來護百姓的。'),
+          T('caocao', '可惜啊可惜……這樣的人，為什麼不在我帳下？'),
+        ] },
+      ],
+    },
+    {
+      id: 'old-friends', when: { adjacent: ['liubei', 'caocao_yz'] }, do: [
+        { say: [
+          T('caocao', '玄德。虎牢關前一起討董卓的時候，可沒想到會有今天。'),
+          T('liubei', '孟德兄，殺你父親的是張闓，不是徐州的百姓。'),
+          T('caocao', '……哼。'),
+        ] },
+      ],
+    },
+    { id: 'first-safe', when: { evacuated: true }, do: [{ say: [T('villager', '謝謝劉使君！謝謝各位將軍！'), T('liubei', '快進城，別回頭！')] }] },
+    { id: 'xiahoudun-hurt', when: { hpBelow: ['xiahoudun', 0.5] }, do: [{ say: [T('xiahoudun', '哈！有意思！再來！')] }] },
+    { id: 'xiahoudun-down', when: { defeated: 'xiahoudun' }, do: [{ say: [T('caocao', '元讓也退下來了？……劉備身邊，竟有這等人物。')] }] },
+    { id: 'yujin-down', when: { defeated: 'yujin' }, do: [{ say: [T('caocao', '連文則的陣都被衝破了？')] }] },
+    {
+      id: 'caocao-down', when: { defeated: 'caocao_yz' }, do: [
+        { say: [{ who: 'narrator', text: '曹軍見主公退走，軍心大亂，紛紛退回了大營。' }] },
+        { win: '逼退曹操' },
+      ],
+    },
+    {
+      id: 'withdraw', when: { turn: XUZHOU_HOLD, phase: 'player' }, do: [
+        { say: [
+          T('ccscout', '報——！主公，大事不好！呂布偷襲兗州，已經佔了濮陽！'),
+          T('caocao', '什麼？！兗州一失，我們就沒有家可回了！'),
+          T('caocao', '……也罷。劉備寫信勸和，我就賣他一個人情。傳令，退兵！'),
+          think('來了——天書說的那把火。呂布燒到曹操的家門口了。'),
+        ] },
+        { win: '曹操退兵' },
+      ],
+    },
+  ],
+  report: {
+    title: 'Scout Report · Xuzhou',
+    lines: [
+      { en: 'Cao Cao has come to Xuzhou to take revenge for his father.', zh: '曹操來到徐州，要為他的父親報仇。' },
+      { en: 'The people are running to the three gates of the city. Keep the riders away from them.', zh: '百姓正往城的三座城門跑。別讓騎兵靠近他們。' },
+      { en: 'Hold on until turn ten. Then Cao Cao will have to go home.', zh: '撐到第十回合，曹操就不得不回家了。' },
+      { en: 'On turn three, riders will come from the west and the east.', zh: '第三回合，騎兵會從西邊和東邊殺過來。' },
+      { en: 'Cao Cao keeps his book of war in the tent next to his own.', zh: '曹操把他的兵書放在自己旁邊的那頂帳篷裡。' },
+    ],
+    glossary: {
+      has: '已經', come: '來', to: '到；去', take: '拿；採取', revenge: '報仇', for: '為了', his: '他的', father: '父親',
+      the: '這個；那個', people: '人們；百姓', are: '正在', running: '跑', three: '三', gates: '城門（複數）', of: '……的',
+      city: '城市', keep: '保持；使……遠離', riders: '騎兵', away: '離開', from: '從', them: '他們', hold: '撐住',
+      on: '繼續；在……時', until: '直到', turn: '回合', ten: '十', then: '然後；到那時', will: '將會', have: '必須',
+      go: '去', home: '家', west: '西方', and: '和', east: '東方', keeps: '保存；放著', book: '書',
+      war: '戰爭', in: '在……裡面', tent: '帳篷', next: '旁邊的', own: '自己的',
+    },
+    questions: [
+      {
+        q: '根據軍情，曹操的兵書放在哪裡？', options: ['郯城的城門裡', '他旁邊的那頂帳篷裡', '河邊的村子裡', '夏侯惇的馬上'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了兵書的位置！',
+      },
+      {
+        q: '要撐到第幾回合，曹操才會回家？', options: ['第三回合', '第五回合', '第十回合', '第十二回合'], answer: 2,
+        reward: 'ambush', rewardText: '天書標出了第三回合騎兵包抄的位置，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
 export const SCENARIOS = {
   zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU, yingchuan: YINGCHUAN, guangzong: GUANGZONG, quyang: QUYANG,
   openside: OPENSIDE, wancheng: WANCHENG, anxi: ANXI, yuyang: YUYANG, sishui: SISHUI, hulao: HULAO,
-  panhe: PANHE, jieqiao: JIEQIAO,
+  panhe: PANHE, jieqiao: JIEQIAO, beihai: BEIHAI, xuzhou: XUZHOU,
 };

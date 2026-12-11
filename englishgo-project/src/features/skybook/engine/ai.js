@@ -293,6 +293,9 @@ export function planAlly(state, unit, { escort = false, exits = [], signals = []
   if (!tiles.length) tiles = [{ x: unit.x, y: unit.y, steps: 0 }];
   const danger = state.fire?.wind ? fireDanger(state) : null;
   if (escort) return escortPlan(state, unit, tiles, foes, exits, danger);
+  // A post held to the last (Kong Rong in his gateway): it never moves and
+  // never strikes first, only answers the blows that come.
+  if (ai.type === 'still') return stay;
   if (signals.length) return signalPlan(state, unit, tiles, foes, signals, danger);
   if (!foes.length) return stay;
   const harm = harmMap(state, unit);

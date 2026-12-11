@@ -167,6 +167,26 @@ HEBEI = ('A soldier of Yuan Shao\'s Hebei army in deep indigo cloth under iron l
 TIANFENG = ('Tian Feng, an upright stern scholar-advisor in his fifties with a long grey beard and worried earnest '
             'eyes, a black scholar\'s cap, a plain dark indigo official robe')
 
+# Chapter 7: Taishi Ci and Kong Rong at Beihai, and Cao Cao's revenge on Xuzhou.
+# Cao Cao's army mourns his father: white ribbons and sashes over black armour.
+TAISHICI = ('Taishi Ci, a tall lean heroic archer-warrior of about twenty-eight from the eastern coast, sharp keen '
+            'hawk-like eyes, a short neat black beard, black hair in a topknot under a dark teal headband, light dark '
+            'teal leather and scale armor, a quiver of long arrows on his back')
+KONGRONG = ('Kong Rong, a dignified upright Confucian official in his early forties, a long thin black beard, kind but '
+            'stubborn eyes, a tall black official hat, a deep blue scholar-official robe with a sword belt')
+MIZHU = ('Mi Zhu, a wealthy gentle merchant-official of about thirty-five, a round friendly face with a neat short '
+         'moustache, a fine pale gold silk robe with brocade trim, a black scholar cap')
+TAOQIAN = ('Tao Qian, the frail kindly elderly governor of Xu province in his sixties, a long white beard and white '
+           'hair, a tired gentle face, a tall black official hat, a dark green official robe')
+XIAHOUDUN = ('Xiahou Dun, a fierce tough loyal general of about thirty-five with both eyes bright and bold, a square '
+             'rugged face with a thick short black beard, a black iron helmet tied with a white mourning ribbon, black '
+             'lacquered lamellar armor under a white mourning cloak')
+YUJIN = ('Yu Jin, a strict stern disciplined general of about forty, a long severe face with a neat goatee and cold '
+         'narrow eyes, a black iron helmet tied with a white mourning ribbon, neat black lacquered lamellar armor with a '
+         'white mourning sash')
+CCSOLDIER = ('A soldier of Cao Cao\'s army in black lacquered leather armor with a white mourning headscarf and a white '
+             'mourning sash, a grim determined face')
+
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
     ('portraits', 'guanyu', GUANYU + '.'),
@@ -225,6 +245,13 @@ PORTRAITS = [
     ('portraits', 'quyi', QUYI + '.'),
     ('portraits', 'ys_soldier', HEBEI + '.'),
     ('portraits', 'tianfeng', TIANFENG + '.'),
+    ('portraits', 'taishici', TAISHICI + '.'),
+    ('portraits', 'kongrong', KONGRONG + '.'),
+    ('portraits', 'mizhu', MIZHU + '.'),
+    ('portraits', 'taoqian', TAOQIAN + '.'),
+    ('portraits', 'xiahoudun', XIAHOUDUN + '.'),
+    ('portraits', 'yujin', YUJIN + '.'),
+    ('portraits', 'cc_soldier', CCSOLDIER + '.'),
 ]
 
 SPRITES = [
@@ -304,6 +331,13 @@ SPRITES = [
     ('units', 'ys_archer', HEBEI + ', drawing a longbow.'),
     ('units', 'xiandeng', HEBEI + ', a vanguard crossbowman crouching behind a huge tall rectangular wooden pavise '
                                   'shield studded with stuck arrows, aiming a heavy crossbow over its top.'),
+    ('units', 'taishici', TAISHICI + ', riding a chestnut warhorse and drawing a big longbow.'),
+    ('units', 'kongrong', KONGRONG + ', on foot, holding a straight sword.'),
+    ('units', 'xiahoudun', XIAHOUDUN + ', riding a black warhorse and holding a long spear.'),
+    ('units', 'yujin', YUJIN + ', on foot, holding a broad sword and a black round shield.'),
+    ('units', 'cc_soldier', CCSOLDIER + ', holding a long spear and a black round shield.'),
+    ('units', 'cc_rider', CCSOLDIER + ', riding a dark brown warhorse and holding a long lance.'),
+    ('units', 'cc_archer', CCSOLDIER + ', drawing a longbow.'),
 ]
 
 DECOR = [
@@ -407,6 +441,14 @@ SCENES = [
                           'in tall golden grass, broken white banners and spent arrows on the ground, on the far bank a '
                           'large command camp with deep indigo banners and a low earthen wall, drifting smoke, no '
                           'close-up people.'),
+    ('scenes', 'beihai', 'A walled coastal city in ancient China under siege at dusk: grey stone city walls with a big '
+                         'battered wooden gate, the sea glimmering beyond the walls on the right, Yellow Turban siege camps '
+                         'with yellow banners and drifting smoke in the foreground, heavy battering logs piled before the '
+                         'gate, a few tiny defenders with red banners on the walls, no close-up people.'),
+    ('scenes', 'xuzhou', 'A wide plain before a walled city in ancient China on a grey overcast day: a broad river with a '
+                         'wooden bridge, the city of Tancheng with three gates in the distance, on the near bank an endless '
+                         'sea of army tents with white mourning banners, long lines of tiny fleeing common people crossing '
+                         'the bridge toward the city, no close-up people.'),
 ]
 
 

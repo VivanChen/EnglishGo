@@ -72,6 +72,10 @@ export const GEAR = {
   guding: { name: '古錠刀', en: 'Guding Blade', kind: 'blade', owner: 'sunjian', move: '古錠刀斬', atk: 5, text: '孫堅家傳的寶刀，用古法鍛造。' },
   redScarf: { name: '赤幘', en: 'Red Headscarf', kind: 'robe', owner: 'sunjian', def: 3, text: '孫堅頭上的紅頭巾，戰場上一眼就認得出來。' },
   xiliang: { name: '西涼鐵甲', en: 'Xiliang Armour', kind: 'mail', owner: 'dongzhuo', def: 4, text: '董卓從西涼帶來的厚重鐵甲。' },
+  donglaiBow: {
+    name: '東萊寶弓', en: 'Donglai Bow', kind: 'bow', owner: 'taishici', move: '百步穿楊', atk: 5, crit: 0.1,
+    text: '太史慈的硬弓，拉滿了能射穿百步外的楊柳葉。暴擊率 +10%。',
+  },
   yajiao: { name: '涯角槍', en: 'Horizon Spear', kind: 'spear', owner: 'zhaoyun', move: '七探盤蛇', atk: 5, crit: 0.05, text: '趙雲的銀槍，號稱「海角天涯無對」。暴擊率 +5%。' },
 
   // ── Seized from rebel officers, or given after a victory ──
@@ -148,6 +152,23 @@ export const GEAR = {
   yuanSword: {
     name: '四世三公劍', en: 'Yuan Family Sword', kind: 'sword', atk: 3, crit: 0.05, from: 'yuanshao',
     text: '袁家四代人都當過三公，這把劍的劍柄上，鑲著袁氏的家徽。暴擊率 +5%。',
+  },
+  // Chapter 7: Guan Hai at Beihai, and Cao Cao's officers at Xuzhou.
+  kaishanBlade: {
+    name: '開山大刀', en: 'Mountain-splitter', kind: 'blade', atk: 4, crit: 0.05, from: 'guanhai_bh',
+    text: '管亥在青州丟了刀以後，重新打的一口大刀，比原來那口還重。暴擊率 +5%。',
+  },
+  pozhenSpear: {
+    name: '破陣槍', en: 'Line-breaker Spear', kind: 'spear', atk: 4, crit: 0.1, from: 'xiahoudun',
+    text: '夏侯惇衝鋒陷陣用的長槍，專挑敵陣最硬的地方刺。暴擊率 +10%。',
+  },
+  heiguangMail: {
+    name: '黑光鎧', en: 'Black Lacquer Mail', kind: 'mail', def: 7, from: 'yujin',
+    text: '塗了黑漆的鐵鎧，擦得能照出人影。于禁治軍最嚴，連鎧甲都一絲不苟。',
+  },
+  qixingBlade: {
+    name: '七星寶刀', en: 'Seven-Star Blade', kind: 'sword', atk: 3, crit: 0.15, from: 'caocao_yz',
+    text: '刀鞘上嵌著七顆寶石。曹操當年說要獻給董卓，其實是想用它行刺。暴擊率 +15%。',
   },
 };
 

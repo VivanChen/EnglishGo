@@ -20,6 +20,9 @@ export const DAUNTLESS_MAX = 3;
 // Qu Yi's crossbowmen behind their great shields (trait 'pavise'): arrows do
 // this much less to them, and their bolts this much more to horsemen.
 export const PAVISE = { arrows: 0.5, horse: 0.2 };
+// Taishi Ci's archery (trait 'deadeye'): this much more reach, and his
+// arrows find their mark whatever cover the foe stands in.
+export const DEADEYE_REACH = 1;
 export const MAX_LEVEL = 50;
 // Defence softening: damage × K / (K + defence). Defence grows with level
 // while K would not, so past level SOFTEN_FROM K grows with the average level
@@ -159,6 +162,7 @@ export function effective(state, unit) {
   if (cls.magic && !(unit.charms > 0)) range[1] = 1;
   if (weapon?.reach) range[1] = Math.max(range[1], weapon.reach);
   if (cls.trait === 'highground' && terrain.high) range[1] += 1;
+  if (unit.trait === 'deadeye') range[1] += DEADEYE_REACH;
   // A Bind (data/spells.js) roots the foe or takes BIND_SLOW from its move.
   const bind = unit.buffs?.find(buff => buff.type === 'bind');
   const mov = bind?.hold === 'root' ? 0 : Math.max(0, cls.mov + (equip?.mov || 0) - (bind ? BIND_SLOW : 0));
@@ -213,7 +217,8 @@ function rawDamage(state, attacker, defender, { counter = false, scale = 1 } = {
     if (cls.trait === 'charge' && !counter && (attacker.moveDist || 0) >= 4) power *= 1.2;
     if (attacker.trait === 'pavise' && CLASSES[defender.cls].kind === 'horse') power *= 1 + PAVISE.horse;
     const k = softening(attacker.lv, defender.lv);
-    damage = power * k / (k + d.def) * (1 - d.terrain.def);
+    const cover = attacker.trait === 'deadeye' && !counter ? 0 : d.terrain.def;
+    damage = power * k / (k + d.def) * (1 - cover);
   }
   if (cls.kind === 'bow' || attacker.cls === 'horsebow') damage *= (1 - arrowWard(defender)) * (defender.trait === 'pavise' ? 1 - PAVISE.arrows : 1);
   if (counter) damage *= 0.7;

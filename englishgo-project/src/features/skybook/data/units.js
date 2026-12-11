@@ -342,6 +342,60 @@ export const UNITS = {
     abilities: { strength: 58, leadership: 54, intelligence: 34 },
     sprite: 'xiandeng', portrait: 'ys_soldier',
   },
+  // Chapter 7: the relief of Beihai and Cao Cao's revenge on Xuzhou.
+  // Taishi Ci rides with us as a guest at Beihai (trait 'deadeye', combat.js).
+  taishici: {
+    name: '太史慈', zi: '子義', title: '東萊義士', cls: 'horsebow', trait: 'deadeye', lv: 19, hpBonus: 10,
+    abilities: { strength: 92, leadership: 80, intelligence: 70 },
+    sprite: 'taishici', portrait: 'taishici',
+  },
+  kongrong: {
+    name: '孔融', zi: '文舉', title: '北海相', cls: 'lord', lv: 18, hpBonus: 14,
+    abilities: { strength: 32, leadership: 66, intelligence: 88 },
+    sprite: 'kongrong', portrait: 'kongrong',
+  },
+  // Guan Hai again, years after Qingzhou, with a bigger army and a bigger blade.
+  guanhai_bh: {
+    name: '管亥', title: '黃巾渠帥', cls: 'brute', lv: 21, general: true, boss: true, hpBonus: 40,
+    abilities: { strength: 92, leadership: 66, intelligence: 33 },
+    sprite: 'guanhai', portrait: 'guanhai',
+  },
+  // Cao Cao's army, in mourning white over black armour for his murdered father.
+  caocao_yz: {
+    name: '曹操', zi: '孟德', title: '兗州牧', cls: 'lord', lv: 22, general: true, boss: true, hpBonus: 80,
+    abilities: { strength: 72, leadership: 96, intelligence: 91 },
+    sprite: 'caocao', portrait: 'caocao',
+  },
+  xiahoudun: {
+    name: '夏侯惇', zi: '元讓', title: '曹軍先鋒', cls: 'cavalry', lv: 21, general: true, hpBonus: 30,
+    abilities: { strength: 90, leadership: 84, intelligence: 58 },
+    sprite: 'xiahoudun', portrait: 'xiahoudun',
+  },
+  yujin: {
+    name: '于禁', zi: '文則', title: '曹軍大將', cls: 'infantry', lv: 21, general: true, hpBonus: 30,
+    abilities: { strength: 80, leadership: 88, intelligence: 66 },
+    sprite: 'yujin', portrait: 'yujin',
+  },
+  cc_soldier: {
+    name: '兗州步兵', title: '步兵', generic: true, cls: 'infantry', hpBonus: -2,
+    abilities: { strength: 58, leadership: 50, intelligence: 34 },
+    sprite: 'cc_soldier', portrait: 'cc_soldier',
+  },
+  cc_rider: {
+    name: '兗州騎兵', title: '騎兵', generic: true, cls: 'cavalry', hpBonus: -4,
+    abilities: { strength: 62, leadership: 48, intelligence: 32 },
+    sprite: 'cc_rider', portrait: 'cc_soldier',
+  },
+  cc_archer: {
+    name: '兗州弓手', title: '弓兵', generic: true, cls: 'archer', hpBonus: -4,
+    abilities: { strength: 56, leadership: 46, intelligence: 36 },
+    sprite: 'cc_archer', portrait: 'cc_soldier',
+  },
+  xzmin: {
+    name: '徐州百姓', title: '百姓', generic: true, cls: 'civilian', lv: 8,
+    abilities: { strength: 20, leadership: 40, intelligence: 50 },
+    sprite: 'villager', portrait: 'villager',
+  },
   // Conjured at Zhang Bao's altars; they fall back into paper when their altar breaks.
   paper_soldier: {
     name: '紙人兵', title: '妖術', cls: 'infantry', trait: 'paper', hpBonus: -34,
@@ -371,4 +425,7 @@ export const SPEAKERS = {
   tianfeng: { name: '田豐', portrait: 'tianfeng' },
   yangang: { name: '嚴綱', portrait: 'baima' },
   envoy: { name: '朝廷使者', portrait: 'han_soldier' },
+  mizhu: { name: '糜竺', portrait: 'mizhu' },
+  taoqian: { name: '陶謙', portrait: 'taoqian' },
+  ccscout: { name: '曹軍探馬', portrait: 'cc_soldier' },
 };
