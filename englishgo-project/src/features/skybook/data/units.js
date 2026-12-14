@@ -396,6 +396,110 @@ export const UNITS = {
     abilities: { strength: 20, leadership: 40, intelligence: 50 },
     sprite: 'villager', portrait: 'villager',
   },
+  // Chapter 8: Yuan Shu's army under Ji Ling at Xuyi, and Lü Bu's night raid on
+  // Xuzhou. Yuan Shu's Huainan army wears plum purple and gold.
+  jiling: {
+    name: '紀靈', title: '袁術上將', cls: 'cavalry', lv: 23, general: true, boss: true, hpBonus: 44,
+    abilities: { strength: 88, leadership: 76, intelligence: 50 },
+    sprite: 'jiling', portrait: 'jiling',
+  },
+  xunzheng: {
+    name: '荀正', title: '紀靈副將', cls: 'cavalry', lv: 21, general: true, hpBonus: 14,
+    abilities: { strength: 74, leadership: 58, intelligence: 40 },
+    sprite: 'xunzheng', portrait: 'xunzheng',
+  },
+  hn_soldier: {
+    name: '淮南步兵', title: '步兵', generic: true, cls: 'infantry', hpBonus: -2,
+    abilities: { strength: 56, leadership: 48, intelligence: 34 },
+    sprite: 'hn_soldier', portrait: 'hn_soldier',
+  },
+  // They set their halberds against horsemen (trait 'brace', combat.js).
+  hn_halberd: {
+    name: '淮南長戟兵', title: '長戟', generic: true, cls: 'infantry', trait: 'brace',
+    abilities: { strength: 58, leadership: 54, intelligence: 32 },
+    sprite: 'hn_halberd', portrait: 'hn_soldier',
+  },
+  hn_archer: {
+    name: '淮南弓手', title: '弓兵', generic: true, cls: 'archer', hpBonus: -4,
+    abilities: { strength: 54, leadership: 44, intelligence: 36 },
+    sprite: 'hn_archer', portrait: 'hn_soldier',
+  },
+  hn_rider: {
+    name: '淮南騎兵', title: '騎兵', generic: true, cls: 'cavalry', hpBonus: -4,
+    abilities: { strength: 60, leadership: 46, intelligence: 32 },
+    sprite: 'hn_rider', portrait: 'hn_soldier',
+  },
+  // Xuzhou's own garrison, in the Han army's red.
+  xz_soldier: {
+    name: '徐州兵', title: '步兵', generic: true, cls: 'infantry', lv: 18,
+    abilities: { strength: 54, leadership: 58, intelligence: 40 },
+    sprite: 'han_soldier', portrait: 'han_soldier',
+  },
+  xz_archer: {
+    name: '徐州弩手', title: '弓兵', generic: true, cls: 'archer', lv: 18,
+    abilities: { strength: 54, leadership: 52, intelligence: 44 },
+    sprite: 'han_archer', portrait: 'han_soldier',
+  },
+  // Chen Deng of Xiapi, left behind to keep Zhang Fei off the wine. A guest:
+  // he takes our orders at Xuzhou but serves under his own banner.
+  chendeng: {
+    name: '陳登', zi: '元龍', title: '典農校尉', cls: 'archer', lv: 21, hpBonus: 8,
+    abilities: { strength: 66, leadership: 82, intelligence: 90 },
+    sprite: 'chendeng', portrait: 'chendeng',
+  },
+  // Liu Bei's wives, who stay behind their door in the governor's residence.
+  ganfuren: {
+    name: '甘夫人', title: '劉備夫人', cls: 'civilian', lv: 16, hpBonus: 14,
+    abilities: { strength: 18, leadership: 52, intelligence: 72 },
+    sprite: 'ganfuren', portrait: 'ganfuren',
+  },
+  mifuren: {
+    name: '糜夫人', title: '劉備夫人', cls: 'civilian', lv: 16, hpBonus: 14,
+    abilities: { strength: 16, leadership: 48, intelligence: 70 },
+    sprite: 'mifuren', portrait: 'mifuren',
+  },
+  // Lü Bu again, still Peerless, with Gao Shun's breakers and Zhang Liao's
+  // riders behind him; Cao Bao and his Danyang men open the gate.
+  lubu_xz: {
+    name: '呂布', zi: '奉先', title: '溫侯', cls: 'cavalry', trait: 'peerless', lv: 25, general: true, boss: true, hpBonus: 140,
+    abilities: { strength: 100, leadership: 82, intelligence: 30 },
+    sprite: 'lubu', portrait: 'lubu',
+  },
+  gaoshun: {
+    name: '高順', title: '陷陣營統領', cls: 'infantry', trait: 'breaker', lv: 23, general: true, hpBonus: 30,
+    abilities: { strength: 84, leadership: 92, intelligence: 62 },
+    sprite: 'gaoshun', portrait: 'gaoshun',
+  },
+  zhangliao: {
+    name: '張遼', zi: '文遠', title: '呂布部將', cls: 'cavalry', lv: 23, general: true, hpBonus: 30,
+    abilities: { strength: 92, leadership: 90, intelligence: 78 },
+    sprite: 'zhangliao', portrait: 'zhangliao',
+  },
+  caobao: {
+    name: '曹豹', title: '徐州部將', cls: 'infantry', lv: 21, general: true, hpBonus: 16,
+    abilities: { strength: 66, leadership: 54, intelligence: 40 },
+    sprite: 'caobao', portrait: 'caobao',
+  },
+  xianzhen: {
+    name: '陷陣營', title: '陷陣', generic: true, cls: 'infantry', trait: 'breaker', hpBonus: 2,
+    abilities: { strength: 64, leadership: 66, intelligence: 36 },
+    sprite: 'xianzhen', portrait: 'bz_soldier',
+  },
+  bz_rider: {
+    name: '并州狼騎', title: '騎兵', generic: true, cls: 'cavalry', hpBonus: -2,
+    abilities: { strength: 64, leadership: 48, intelligence: 32 },
+    sprite: 'bz_rider', portrait: 'bz_soldier',
+  },
+  dy_soldier: {
+    name: '丹陽兵', title: '步兵', generic: true, cls: 'infantry', hpBonus: -2,
+    abilities: { strength: 58, leadership: 44, intelligence: 32 },
+    sprite: 'dy_soldier', portrait: 'dy_soldier',
+  },
+  dy_archer: {
+    name: '丹陽弩手', title: '弓兵', generic: true, cls: 'archer', hpBonus: -4,
+    abilities: { strength: 54, leadership: 42, intelligence: 34 },
+    sprite: 'dy_archer', portrait: 'dy_soldier',
+  },
   // Conjured at Zhang Bao's altars; they fall back into paper when their altar breaks.
   paper_soldier: {
     name: '紙人兵', title: '妖術', cls: 'infantry', trait: 'paper', hpBonus: -34,
@@ -428,4 +532,7 @@ export const SPEAKERS = {
   mizhu: { name: '糜竺', portrait: 'mizhu' },
   taoqian: { name: '陶謙', portrait: 'taoqian' },
   ccscout: { name: '曹軍探馬', portrait: 'cc_soldier' },
+  chengong: { name: '陳宮', portrait: 'chengong' },
+  hnscout: { name: '淮南探馬', portrait: 'hn_soldier' },
+  danyang: { name: '丹陽兵', portrait: 'dy_soldier' },
 };

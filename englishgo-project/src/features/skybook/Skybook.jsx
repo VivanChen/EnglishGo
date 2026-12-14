@@ -157,7 +157,7 @@ export function battleFor(save, id, { resume = true } = {}) {
   const marks = id === 'zhuo' ? { ambush: true, ...scout } : { ...scout, ...(brief.marks || {}) };
   const state = createBattle(SCENARIOS[id], {
     roster: save.roster, difficulty: save.difficulty, items: save.items, treasures: ownedTreasures(save),
-    seed: makeSeed(), marks, heroStage: stage, weapons, armory: save.armory,
+    seed: makeSeed(), marks, heroStage: stage, weapons, armory: save.armory, campaign: save.flags || {},
   });
   if (brief.undo && Number.isFinite(state.undo)) state.undo += brief.undo;
   return state;

@@ -3,14 +3,14 @@
 // keep the leaders safe, walk villagers and guests out, wait for the wind,
 // keep out of the fire's way, break any altar it can reach, chase down a
 // leader who runs for the gap (the leaders stand in it) and send whoever can
-// climb up to the gatehouse", plus a plain use of each officer's tactic once
-// its gauge is full.
+// climb up to the gatehouse, bar a gate held open, sober up a drunk friend",
+// plus a plain use of each officer's tactic once its gauge is full.
 import { CLASSES } from '../data/classes.js';
 import { SPELL_POWER } from '../data/spells.js';
 import { TACTICS, tacticOf } from '../data/tactics.js';
 import {
   aiStep, attackUnit, canEvacuate, castSpell, commandable, createBattle, duelFor, endPlayerPhase, escorted, evacuateUnit, moveRange,
-  moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, tacticReady, tacticTargets, useItem, useTactic, waitUnit,
+  moveUnit, openWinches, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, tacticReady, tacticTargets, useItem, useTactic, waitUnit,
 } from './battle.js';
 import { threatMap } from './ai.js';
 import { canCast, inRange, previewAttack } from './combat.js';
@@ -102,6 +102,19 @@ function reachableAltar(state, unit) {
   }) || null;
 }
 
+// A winch beside a gate held open that this unit can reach and stand on this
+// turn, while the gateway is empty, without walking into too many enemies.
+function reachableWinch(state, unit) {
+  const winches = openWinches(state);
+  if (!winches.length) return null;
+  const { gate } = scenarioOf(state).bar;
+  if (living(state).some(other => other.x === gate.x && other.y === gate.y)) return null;
+  const limit = careful(unit) ? 1 : unit.hp > unit.stats.maxHp * 0.5 ? 4 : 2;
+  const threat = threatsNow(state);
+  return [...moveRange(state, unit).values()].find(node => !node.blocked && winches.some(spot => spot.x === node.x && spot.y === node.y)
+    && (threat.get(key(node.x, node.y)) || 0) <= limit) || null;
+}
+
 // Fighters worth a second action, best first.
 const INSPIRE_ORDER = ['guanyu', 'zhangfei', 'hero'];
 
@@ -170,6 +183,13 @@ function act(state, unit, seed) {
     if (unit.hp < unit.stats.maxHp * 0.6 && canCast(unit, 'heal')) {
       return castSpell(stepToward(state, unit, [unit], true), unit.uid, 'heal', unit.uid, SPELL_POWER.normal, { w: 'heal', ok: true });
     }
+    // A drunk friend first: 回春 sobers him up.
+    const drunk = living(state).find(other => other.side === 'player' && other.buffs?.some(buff => buff.type === 'drunk'));
+    if (drunk && canCast(unit, 'heal')) {
+      const moved = stepToward(state, unit, [drunk], true);
+      const target = spellTargets(moved, byUid(moved, unit.uid), 'heal').find(other => other.uid === drunk.uid);
+      if (target) return castSpell(moved, unit.uid, 'heal', target.uid, SPELL_POWER.normal, { w: 'heal', ok: true });
+    }
     const wounded = living(state).filter(other => other.side === 'player' && other.hp < other.stats.maxHp * 0.55)
       .sort((a, b) => a.hp / a.stats.maxHp - b.hp / b.stats.maxHp)[0];
     if (wounded && canCast(unit, 'heal')) {
@@ -209,6 +229,9 @@ function act(state, unit, seed) {
   // Splash blood on an altar whenever one is in reach.
   const altar = reachableAltar(state, unit);
   if (altar) return waitUnit(moveTo(state, unit, altar), unit.uid);
+  // Bar the gate whenever a winch is in reach and the gateway is clear.
+  const winch = reachableWinch(state, unit);
+  if (winch) return waitUnit(moveTo(state, unit, winch), unit.uid);
 
   // Altars and duels come first; then a tactic if the moment is right.
   const tactic = playTactic(state, unit);
@@ -238,7 +261,9 @@ function act(state, unit, seed) {
   const foes = living(state).filter(other => other.side === 'enemy' && CLASSES[other.cls].trait !== 'surrender');
   // While altars stand, they are the goal; a leader on the run comes first.
   const fleeing = runner(state);
-  const goals = fleeing ? [fleeing] : standingAltars(state).length ? standingAltars(state) : foes.length ? foes : living(state).filter(other => other.side === 'enemy');
+  // A gate held open draws them to its winches as much as the nearest foe.
+  const goals = fleeing ? [fleeing] : standingAltars(state).length ? standingAltars(state)
+    : foes.length ? [...openWinches(state), ...foes] : living(state).filter(other => other.side === 'enemy');
   return waitUnit(stepToward(state, unit, goals, !fleeing && unit.hp < unit.stats.maxHp * 0.8), unit.uid);
 }
 

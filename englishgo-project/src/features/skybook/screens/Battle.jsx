@@ -9,9 +9,9 @@ import { enemyMoveRange, isAwake, tauntedBy, threatMap } from '../engine/ai.js';
 import {
   aiStep, attackUnit, canAct, canEvacuate, cancelMove, castSpell, commandable, duelEntry, duelFor, endPlayerPhase, escorted, evacuateUnit,
   itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, strikeSpot,
-  tacticReady, tacticTargets, useItem, useTactic, waitUnit,
+  openWinches, tacticReady, tacticTargets, useItem, useTactic, waitUnit,
 } from '../engine/battle.js';
-import { DESPERATE, FLANK, LEVEL_EXP, PANIC, PEERLESS, WARD, canCast, effective, inRange, previewAttack, spellAmount, thunderSplash, warded } from '../engine/combat.js';
+import { DESPERATE, DRUNK, FLANK, LEVEL_EXP, PANIC, PEERLESS, WARD, canCast, effective, inRange, previewAttack, spellAmount, thunderSplash, warded } from '../engine/combat.js';
 import { key, living, terrainAt, terrainKey, tilesWithin, unitAt } from '../engine/grid.js';
 import { HEADING, WIND_ARROWS, WIND_NAMES, burnable, fireDanger, firesArrows } from '../engine/fire.js';
 import { play } from '../sound.js';
@@ -432,6 +432,26 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           setBanner({ title: '城門大開', sub: '大軍可以從城門殺進去了', side: 'player' });
           await wait(1300);
           setBanner(null);
+          break;
+        // One of ours turned the winch: the gate swings shut again.
+        case 'close':
+          focus(fx.tiles[0]);
+          paint(fx.tiles, 'shut');
+          for (const spot of fx.tiles) burst(spot.x, spot.y, 'smoke');
+          if (unit) float(unit, '關門', 'buff');
+          play('gong');
+          setBanner({ title: '城門關上了', sub: '城外的敵軍再也進不來了', side: 'player' });
+          await wait(1300);
+          setBanner(null);
+          break;
+        case 'sober':
+          if (!unit) break;
+          focus(unit);
+          unit.buffs = (unit.buffs || []).filter(buff => buff.type !== 'drunk');
+          push();
+          burst(unit.x, unit.y, 'heal');
+          float(unit, '酒醒了！', 'buff');
+          await wait(650);
           break;
         case 'plunder':
           burst(fx.x, fx.y, 'burn');
@@ -993,6 +1013,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const showTreasure = state.marks?.treasure && state.treasure && !state.treasure.found;
   // Tiles a unit must reach to set off a plan, such as the gong at Qingzhou.
   const signals = (scenario.signals || []).filter(signal => !signal.until?.some(id => state.fired.includes(id)));
+  // The winches beside a gate held open, read from the drawn tiles like the altars.
+  const winches = scenario.bar && tiles[scenario.bar.gate.y]?.[scenario.bar.gate.x] === 'gate' ? scenario.bar.winches : [];
   const rangeLabel = rangeSpell ? SPELLS[rangeSpell].name + '範圍' : mode === 'item' ? '道具範圍' : mode === 'recruit' ? '招降範圍'
     : tactic ? `${tactic.name}範圍` : '原地攻擊範圍';
   const goals = scenario.bonus || [];
@@ -1059,6 +1081,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           {ambushPending && scenario.ambush.map(spot => <div key={`a${spot.x},${spot.y}`} className="sb-mark is-ambush" style={tileStyle(spot.x, spot.y)}><span>伏</span></div>)}
           {showTreasure && <div className="sb-mark is-treasure" style={tileStyle(state.treasure.x, state.treasure.y)}><span>寶</span></div>}
           {signals.map(signal => <div key={`s${signal.x},${signal.y}`} className="sb-mark is-signal" style={tileStyle(signal.x, signal.y)}><span>{signal.label}</span></div>)}
+          {winches.map(spot => <div key={`w${spot.x},${spot.y}`} className="sb-mark is-signal" style={tileStyle(spot.x, spot.y)}><span>關門</span></div>)}
           {smoke.map(spot => { const [x, y] = spot.split(',').map(Number); return <div key={`f${spot}`} className="sb-ov is-smoke" style={tileStyle(x, y)}/>; })}
 
           {threat && [...threat.entries()].map(([spot, count]) => { const [x, y] = spot.split(',').map(Number); return <div key={`h${spot}`} className="sb-ov is-threat" style={tileStyle(x, y, { '--n': Math.min(count, 4) })}/>; })}
@@ -1097,6 +1120,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
                 {unit.buffs?.some(buff => buff.type === 'panic') && <span className="sb-unit-buff is-down" title="混亂">亂</span>}
                 {unit.buffs?.some(buff => buff.type === 'desperate') && <span className="sb-unit-buff is-desperate" title="死戰">死</span>}
                 {unit.buffs?.some(buff => buff.type === 'taunt') && <span className="sb-unit-buff is-taunt" title="被挑釁">怒</span>}
+                {unit.buffs?.some(buff => buff.type === 'drunk') && <span className="sb-unit-buff is-drunk" title="醉酒：防禦、移動下降">醉</span>}
                 {unit.buffs?.some(buff => buff.type === 'bind') && (unit.buffs.find(buff => buff.type === 'bind').hold === 'root'
                   ? <span className="sb-unit-buff is-bind" title="定身：不能移動">鎖</span>
                   : <span className="sb-unit-buff is-bind" title={`被拖住：移動 −${BIND_SLOW}`}>緩</span>)}
@@ -1282,6 +1306,7 @@ function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDue
       {spellId === 'fire' && warded(state, target) && <WardNote/>}
       {splash.length > 0 && <p className="sb-fc-fire is-thunder">落雷會波及身旁的 {splash.map(foe => unitName(foe, profile)).join('、')}（六成威力）</p>}
       {spellId === 'bind' && target.general && <p className="sb-fc-fire is-thunder">敵方主將比較難定住，效果低一級。</p>}
+      {spellId === 'heal' && target.buffs?.some(buff => buff.type === 'drunk') && <p className="sb-fc-fire is-thunder">天書的清光會讓{unitName(target, profile)}立刻醒酒！</p>}
       <div className="sb-row"><button type="button" className="sb-btn is-small" onClick={onCancel}>換目標</button><button type="button" className="sb-btn is-small is-primary" onClick={onCast} disabled={!enoughSp}>{enoughSp ? '翻開天書' : '天書值不足'}</button></div>
     </section>;
   }
@@ -1325,6 +1350,7 @@ const WardNote = () => <p className="sb-fc-fire is-ward">妖術護體：法壇�
 function buffText(buff, state, profile) {
   if (buff.type === 'rally') return `鼓舞・攻擊 +${Math.round(buff.amount * 100)}%`;
   if (buff.type === 'panic') return `混亂・攻擊、防禦 −${Math.round(PANIC * 100)}%`;
+  if (buff.type === 'drunk') return `醉酒・攻擊 +${Math.round(DRUNK.atk * 100)}%，防禦 −${Math.round(DRUNK.def * 100)}%，移動 −${DRUNK.mov}（還有 ${buff.turns} 回合，「回春」可以醒酒）`;
   if (buff.type === 'desperate') return `死戰・退路被堵死，攻擊 +${Math.round(DESPERATE * 100)}%`;
   if (buff.type === 'shield') return `天書護陣・受到的傷害 −${Math.round(buff.amount * 100)}%，到下個我方回合`;
   if (buff.type === 'bind') return buff.hold === 'root' ? '定身・被天書鎖鏈纏住，不能移動' : `定身・被天書鎖鏈拖住，移動 −${BIND_SLOW}`;
@@ -1442,7 +1468,8 @@ function TerrainCard({ state, spot, threat, onClose }) {
     {state.fire?.wind && fireDanger(state).has(key(spot.x, spot.y)) && <p className="is-warn">冒煙中：下次延燒就會起火！</p>}
     {terrainKey(state.map, spot.x, spot.y) === 'altar' && <p className="is-warn">張寶的法壇：每回合變出紙人兵。我軍在這裡結束行動，就能潑血破壇！</p>}
     {terrainKey(state.map, spot.x, spot.y) === 'brokenaltar' && <p>被狗血潑過的法壇，妖術已經失效了</p>}
-    {terrainKey(state.map, spot.x, spot.y) === 'shut' && <p className="is-warn">城門緊閉，誰都過不去。要有人從城頭上把它打開。</p>}
+    {terrainKey(state.map, spot.x, spot.y) === 'shut' && <p className="is-warn">{scenarioOf(state)?.bar ? '城門關上了，城外的敵軍進不來。' : '城門緊閉，誰都過不去。要有人從城頭上把它打開。'}</p>}
+    {openWinches(state).some(spot2 => spot2.x === spot.x && spot2.y === spot.y) && <p className="is-warn">城門絞盤：我軍在這裡結束行動（門洞裡沒有人），就能把城門關上！</p>}
     {terrainKey(state.map, spot.x, spot.y) === 'wall' && t.cost.climb != null && <p>只有具備「先登」的部隊能攀上城牆，站在城頭上弓兵射程 +1</p>}
     {state.escape?.some(exit => exit.x === spot.x && exit.y === spot.y) && <p className="is-warn">退路：逃跑的敵軍走到這裡，就會離開戰場</p>}
     {threat && <p>可威脅此格的敵軍 · {threat.get(key(spot.x, spot.y)) || 0} 隊</p>}

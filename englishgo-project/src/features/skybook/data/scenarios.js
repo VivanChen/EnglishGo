@@ -2842,8 +2842,587 @@ export const XUZHOU = {
   },
 };
 
+// ─── 第八章 · 盱眙之戰 ──────────────────────────────────────────────────────
+// The edict from Xu sends Liu Bei against Yuan Shu, and Ji Ling has come over
+// the Huai to meet him. Xun Zheng's vanguard is already on our bank; Ji Ling's
+// halberdiers (trait 'brace') hold the pontoon bridge and both fords, and Ji
+// Ling waits in his camp beyond. Zhang Fei is alone in Xuzhou, so win fast: a
+// victory by turn XUYI_SWIFT brings Liu Bei and Guan Yu home two turns sooner.
+export const XUYI_SWIFT = 8;
+const JILING_RETREAT = 0.35;
+const JILING_DUEL = 0.6;
+export const XUYI = {
+  id: 'xuyi',
+  chapter: '第八章',
+  title: '盱眙之戰',
+  en: 'The Stand at Xuyi',
+  bg: 'xuyi',
+  map: [
+    'mh.cc.ccc.cc.hm',
+    'h..c...=...c..h',
+    '.g..f..=..f..g.',
+    '..g....=....g..',
+    '~~_~~~~b~~~~_~~',
+    '.......=......T',
+    '.f..g..=..g..f.',
+    'f....h.=.h....f',
+    '..v....=....v..',
+    '.h..f..=..f..h.',
+    'v.....c=c.....v',
+    'vv....c=c....vv',
+  ],
+  // The old willow on the east bank, where young Han Xin used to fish.
+  treasure: { x: 14, y: 5, item: 'beishui' },
+  // Riders who come over both fords on turn 4.
+  ambush: [{ x: 0, y: 3 }, { x: 14, y: 3 }, { x: 1, y: 2 }],
+  deploy: [
+    { id: 'liubei', x: 7, y: 10, lv: 21, minLv: 21 },
+    { id: 'hero', x: 7, y: 11, lv: 21, minLv: 21 },
+    { id: 'guanyu', x: 8, y: 9, lv: 22, minLv: 22 },
+    { id: 'jianyong', x: 6, y: 9, lv: 19, minLv: 19 },
+    // Xuzhou's own garrison, marching with their new governor.
+    { id: 'xz_soldier', x: 5, y: 10, lv: 19 },
+    { id: 'xz_soldier', x: 9, y: 10, lv: 19 },
+    { id: 'xz_archer', x: 6, y: 11, lv: 19 },
+  ],
+  allies: { xz_soldier: {}, xz_archer: {} },
+  enemies: [
+    // Xun Zheng's vanguard, over the river already and spoiling for a fight.
+    { id: 'xunzheng', x: 7, y: 6, lv: 22, ai: { type: 'charge' } },
+    { id: 'hn_rider', x: 5, y: 5, lv: 20, ai: { type: 'charge', wakeTurn: 3 } },
+    { id: 'hn_rider', x: 9, y: 5, lv: 20, hardOnly: true, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'hn_soldier', x: 4, y: 6, lv: 20, ai: { type: 'hold', radius: 2, wakeTurn: 3 } },
+    { id: 'hn_soldier', x: 10, y: 6, lv: 20, notEasy: true, ai: { type: 'hold', radius: 2, wakeTurn: 3 } },
+    { id: 'hn_archer', x: 8, y: 5, lv: 20, ai: { type: 'hold', radius: 4 } },
+    { id: 'hn_soldier', x: 6, y: 5, lv: 21, hardOnly: true, ai: { type: 'hold', radius: 3, wakeTurn: 2 } },
+    // The halberd wall at the bridgehead and the fords, archers behind it.
+    { id: 'hn_halberd', x: 7, y: 3, lv: 21, ai: { type: 'guard', leash: 1, radius: 3 } },
+    { id: 'hn_halberd', x: 6, y: 3, lv: 21, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'hn_halberd', x: 8, y: 3, lv: 21, notEasy: true, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'hn_halberd', x: 2, y: 3, lv: 20, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'hn_halberd', x: 12, y: 3, lv: 20, hardOnly: true, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'hn_archer', x: 5, y: 2, lv: 20, ai: { type: 'guard', leash: 2, radius: 4 } },
+    { id: 'hn_archer', x: 9, y: 2, lv: 20, notEasy: true, ai: { type: 'guard', leash: 2, radius: 4 } },
+    // Ji Ling in his camp, his own halberdiers at his side.
+    { id: 'jiling', x: 7, y: 1, lv: 24, ai: { type: 'guard', leash: 3, radius: 3, wakeTurn: 6 } },
+    { id: 'hn_halberd', x: 6, y: 1, lv: 21, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'hn_halberd', x: 8, y: 1, lv: 21, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'hn_soldier', x: 3, y: 1, lv: 20, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'hn_soldier', x: 11, y: 1, lv: 20, notEasy: true, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'hn_archer', x: 7, y: 0, lv: 21, hardOnly: true, ai: { type: 'guard', leash: 2, radius: 4 } },
+  ],
+  win: { defeat: 'jiling', text: '擊退紀靈' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 16,
+  par: 9,
+  objectives: {
+    win: `擊退紀靈（兵力打到 ${Math.round(JILING_RETREAT * 100)}% 以下，或讓關羽在單挑中擊敗他）`,
+    lose: '劉備或軍師撤退／超過 16 回合',
+  },
+  bonus: [
+    { id: 'swift', text: `${XUYI_SWIFT} 回合內獲勝（星夜回師：下一戰劉備、關羽提早兩回合趕回徐州）`, check: state => state.turn <= XUYI_SWIFT },
+    { id: 'duel', text: '關羽在單挑中擊敗紀靈', check: state => Boolean(state.flags.duel_jiling) },
+    { id: 'vanguard', text: '第 3 回合結束前擊退先鋒荀正', check: state => Boolean(state.flags.vanguard_broken) },
+    { id: 'garrison', text: '徐州兵都沒有撤退', check: state => !state.units.some(unit => ['xz_soldier', 'xz_archer'].includes(unit.id) && unit.out) },
+    { id: 'treasure', text: '找到淮河東岸老柳樹下的背水陣圖', check: state => Boolean(state.treasure?.found) },
+  ],
+  flags: state => ({
+    xuyi_swift: state.turn <= XUYI_SWIFT,
+    jiling_duel: Boolean(state.flags.duel_jiling),
+  }),
+  duels: [
+    {
+      hero: 'guanyu', foe: 'xunzheng',
+      intro: [
+        T('xunzheng', '紅臉的！聽說你在汜水關斬了華雄？我荀正可不是華雄！'),
+        T('guanyu', '……報上名來，關某刀下，不斬無名之將。'),
+        T('xunzheng', '我剛剛報過了！'),
+      ],
+      win: [
+        { who: 'narrator', text: '兩馬一錯，青龍刀寒光一閃——荀正連人帶槍，摔下馬來。' },
+        T('guanyu', '（撫鬚）原來已經報過了。'),
+        T('jiling', '荀正！……一合？！'),
+      ],
+      lose: [T('xunzheng', '哈哈！什麼汜水關，不過如此！'), T('guanyu', '……方才是關某大意了。')],
+    },
+    {
+      hero: 'guanyu', foe: 'jiling',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * JILING_DUEL,
+      locked: `紀靈：「我這口三尖兩刃刀，先砍翻你的兵，再來砍你！」（讓紀靈兵力低於 ${Math.round(JILING_DUEL * 100)}% 後，關羽攻擊他就能單挑）`,
+      intro: [
+        T('jiling', '關雲長！我家主公說，劉備是個賣草鞋的，也配當徐州牧？'),
+        T('guanyu', '賣草鞋又如何？天子親封的徐州牧，豈容你們袁家說三道四。'),
+        T('jiling', '好！今天就讓你見識見識，淮南第一大將的刀！'),
+      ],
+      win: [
+        { who: 'narrator', text: '兩人大戰了三十回合。青龍偃月刀一記橫掃，把三尖兩刃刀震得脫手飛出，插在淮河的爛泥裡。' },
+        T('jiling', '……好大的力氣！撤！撤回淮南！'),
+        T('guanyu', '大哥，紀靈退了。'),
+      ],
+      lose: [T('jiling', '哈哈！汜水關的關雲長，也不過如此！'), T('guanyu', '……再來。')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('箭……從河對岸射過來的……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    jiling: [T('jiling', '可惡……劉備這幫人，怎麼比傳聞還難纏！'), { who: 'narrator', text: '紀靈撥轉馬頭，退回了淮河南岸的大營。' }],
+    xunzheng: [T('xunzheng', '紀將軍……救我……')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    jianyong: JIANYONG_OUT,
+    xz_soldier: [T('xz_soldier', '頂不住了……')],
+    xz_archer: [T('xz_soldier', '箭……射完了……')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '盱眙，淮河邊。袁術的上將紀靈，帶著十萬淮南大軍，搭起浮橋渡河而來。' },
+          T('jiling', '劉備！你一個賣草鞋的，也敢跟我家主公爭徐州？'),
+          T('xunzheng', '紀將軍，殺雞焉用牛刀！我荀正打頭陣，先拿下那個紅臉的！'),
+          T('liubei', '雲長，敵將來了。'),
+          T('guanyu', '大哥放心。'),
+          think('演義裡，這一仗打成了僵局，兩軍隔著淮河對峙了一個多月……可是徐州等不了一個多月。'),
+          think('翼德只答應我「少喝一點」。WINE……速戰速決！'),
+        ] },
+        { tip: `紀靈的「長戟兵」守著浮橋和兩處淺灘：特性「長戟拒馬」，騎兵打他們傷害 −35%，他們反擊騎兵傷害 +35%——讓劉備、簡雍和軍師去對付，關羽專打其他敵軍。荀正一開始就會衝過來，關羽攻擊他就能單挑！` },
+        { tip: `把紀靈的兵力打到 ${Math.round(JILING_RETREAT * 100)}% 以下，他就會退兵。如果 ${XUYI_SWIFT} 回合內獲勝，下一戰劉備和關羽就能星夜趕回徐州，比原本早兩回合到！` },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 4, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'hn_rider', side: 'enemy', x: 0, y: 3, lv: 20, tag: 'ambush' },
+          { id: 'hn_rider', side: 'enemy', x: 14, y: 3, lv: 20, tag: 'ambush' },
+          { id: 'hn_rider', side: 'enemy', x: 1, y: 2, lv: 21, tag: 'ambush', notEasy: true },
+          { id: 'hn_rider', side: 'enemy', x: 13, y: 2, lv: 21, tag: 'ambush', hardOnly: true },
+        ] },
+        { say: [{ who: 'narrator', text: '淮南騎兵從上游和下游的淺灘涉水而來，想從兩翼包抄！' }, think('兩邊的淺灘！別讓他們繞到玄德公背後！')] },
+      ],
+    },
+    {
+      id: 'xunzheng-early', when: { defeated: 'xunzheng' }, if: state => state.turn <= 3, do: [{ flag: 'vanguard_broken' }],
+    },
+    {
+      id: 'xunzheng-down', when: { defeated: 'xunzheng' }, do: [
+        { say: [T('jiling', '荀正？！……好個關雲長。傳令，長戟兵守住浮橋，一個也別放過來！'), think('先鋒破了。接下來，是浮橋上的長戟陣。')] },
+      ],
+    },
+    {
+      id: 'jiling-out', when: { turn: 6, phase: 'player' }, do: [
+        { say: [T('jiling', '一群廢物！都讓開，看我親自出馬！'), think('紀靈出營了——就是現在，一口氣打過去！')] },
+      ],
+    },
+    {
+      id: 'restless', when: { turn: 7, phase: 'player' }, do: [
+        { say: [think('已經第七回合了……天快黑了。徐州那邊，翼德現在……在喝酒嗎？')] },
+      ],
+    },
+    { id: 'jiling-hurt', when: { hpBelow: ['jiling', 0.75] }, do: [{ say: [T('jiling', '有兩下子……不過我淮南兵多的是！')] }] },
+    {
+      id: 'jiling-retreat', when: { hpBelow: ['jiling', JILING_RETREAT] }, do: [
+        { say: [
+          T('jiling', '不行……再打下去，十萬大軍都要折在這裡了！撤回南岸！'),
+          { who: 'narrator', text: '紀靈拆了浮橋，退回淮河南岸的大營，再也不敢渡河。' },
+        ] },
+        { win: '紀靈退回南岸' },
+      ],
+    },
+  ],
+  report: {
+    title: 'Scout Report · Xuyi',
+    lines: [
+      { en: 'Ji Ling has come across the Huai River with a big army from the south.', zh: '紀靈帶著一支大軍，從南方渡過淮河而來。' },
+      { en: 'His halberd men hold the bridge. Horses should not run into them.', zh: '他的長戟兵守著橋。騎兵不該衝進他們的陣裡。' },
+      { en: 'On turn four, riders will cross the river at the two shallow places.', zh: '第四回合，騎兵會從兩處淺灘渡河。' },
+      { en: 'Long ago, young Han Xin fished under an old willow on the east bank.', zh: '很久以前，年輕的韓信在東岸的一棵老柳樹下釣魚。' },
+      { en: 'Win fast. Zhang Fei is alone in Xuzhou.', zh: '速戰速決。張飛一個人留在徐州。' },
+    ],
+    glossary: {
+      has: '已經', come: '來（過去分詞同形）', across: '越過', the: '這個；那個', river: '河', with: '帶著', a: '一個',
+      big: '大的', army: '軍隊', from: '從', south: '南方', his: '他的', halberd: '戟', men: '人們（man 的複數）',
+      hold: '守住', bridge: '橋', horses: '馬（複數）', should: '應該', not: '不', run: '跑', into: '進入',
+      them: '他們', on: '在……時', turn: '回合', four: '四', riders: '騎兵', will: '將會', cross: '渡過', at: '在',
+      two: '兩個', shallow: '淺的', places: '地方（複數）', long: '長久地', ago: '以前', young: '年輕的',
+      fished: '釣魚（fish 的過去式）', under: '在……下面', an: '一個', old: '老的', willow: '柳樹', east: '東方的',
+      bank: '河岸', win: '獲勝', fast: '快', is: '是', alone: '獨自', in: '在……裡',
+    },
+    questions: [
+      {
+        q: '根據軍情，韓信從前在哪裡釣魚？', options: ['浮橋的下面', '東岸的老柳樹下', '紀靈的大營裡', '西邊的淺灘'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了老柳樹的位置！',
+      },
+      {
+        q: '第四回合，騎兵會從哪裡渡河？', options: ['浮橋', '兩處淺灘', '我軍的營寨', '盱眙城門'], answer: 1,
+        reward: 'ambush', rewardText: '渡河騎兵的位置標出來了，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第八章 · 徐州夜戰 ──────────────────────────────────────────────────────
+// The wine came after all. Zhang Fei got drunk and whipped Cao Bao, and Cao
+// Bao has opened the north gate to his son-in-law Lü Bu at the fourth watch:
+// Lü Bu is already inside with his bodyguard. Zhang Fei starts drunk (buff
+// 'drunk'): 回春 sobers him. While the gate stands open, Lü Bu's men keep
+// coming; one of ours ending a move on a winch beside it bars it again
+// (scenario.bar), if the gateway is empty, and Lü Bu is shut in with us. Liu Bei's
+// wives wait behind the east door of the residence: if either falls, Xuzhou is
+// lost. Liu Bei and Guan Yu ride in on turn XIAPI_RELIEF, or XIAPI_SWIFT_RELIEF
+// after a swift win at Xuyi. Drive Lü Bu off, or hold until dawn.
+const XIAPI_RELIEF = 6;
+const XIAPI_SWIFT_RELIEF = 4;
+const XIAPI_DAWN = 10;
+const LUBU_XZ_RETREAT = 0.4;
+const swiftHome = state => Boolean(state.campaign?.xuyi_swift);
+// Lü Bu gives up the city only once Liu Bei is back; until then he fights on.
+const liubeiBack = state => state.units.some(unit => unit.id === 'liubei' && !unit.out);
+const lubuInside = state => state.units.some(unit => unit.id === 'lubu_xz' && !unit.out && unit.y > 2);
+const gateStillOpen = state => state.map.tiles[2][7] === 'gate';
+const RELIEF = [
+  { spawn: [{ id: 'liubei', side: 'player', x: 7, y: 11 }, { id: 'guanyu', side: 'player', x: 8, y: 11 }] },
+  { say: [
+    T('liubei', '翼德！{zi}！備回來了！'),
+    T('guanyu', '三姓家奴，又是你。'),
+    T('lubu', '劉備？！你不是在盱眙嗎？！'),
+    think('玄德公和雲長到了！只要讓三兄弟一起圍住呂布……'),
+  ] },
+  { tip: '劉備和關羽趕到了！呂布有「無雙」：只要關羽、張飛都貼在呂布身邊，劉備攻擊他就能發動「三英戰呂布」。' },
+];
+const PEERLESS_TIP = '呂布有特性「無雙」：一個人打他只有一半傷害，要多人包夾。';
+export const XIAPI = {
+  id: 'xiapi',
+  chapter: '第八章',
+  title: '徐州夜戰',
+  en: 'The Night Raid on Xuzhou',
+  bg: 'xiapi',
+  night: true,
+  map: [
+    'f..c...=...c..f',
+    '.......=.......',
+    'WWWWWWWGWWWWWWW',
+    '.cc.v..=..v.cc.',
+    '.c..v..=..v..c.',
+    '....vv.=.vv....',
+    '.......=.......',
+    '.f..v..=.......',
+    '....v..=..WWWWW',
+    '.v.....=..Gvvvv',
+    '.v..f..=..Wvvvv',
+    '.......=..Wvvvv',
+  ],
+  // The north gate Cao Bao threw open, and the winches on either side of it.
+  bar: { gate: { x: 7, y: 2 }, winches: [{ x: 6, y: 3 }, { x: 8, y: 3 }] },
+  // Cao Bao's house by the north gate, where he hid Lü Bu's gift.
+  treasure: { x: 10, y: 3, item: 'nightPearl' },
+  // Where more of Lü Bu's men ride up outside the gate.
+  ambush: [{ x: 7, y: 0 }, { x: 5, y: 0 }, { x: 9, y: 0 }],
+  guests: ['chendeng'],
+  deploy: [
+    // The strategist and Jian Yong, in at the south gate after riding all night
+    // and halfway up the main street.
+    { id: 'hero', x: 7, y: 8, lv: 22, minLv: 22 },
+    { id: 'jianyong', x: 8, y: 9, lv: 20, minLv: 20 },
+    // Zhang Fei in his banquet hall, drunk, and Chen Deng beside him.
+    { id: 'zhangfei', x: 5, y: 5, lv: 23, minLv: 23, buffs: [{ type: 'drunk', turns: 3 }] },
+    { id: 'chendeng', x: 4, y: 5, lv: 22 },
+    // The guard on the residence door, and Liu Bei's wives in the back rooms,
+    // out of bowshot from the street.
+    { id: 'xz_soldier', x: 10, y: 9, lv: 20 },
+    { id: 'xz_archer', x: 12, y: 10, lv: 20 },
+    { id: 'ganfuren', x: 13, y: 11 },
+    { id: 'mifuren', x: 14, y: 11 },
+  ],
+  reserve: [{ id: 'liubei', lv: 22, minLv: 22 }, { id: 'guanyu', lv: 23, minLv: 23 }],
+  allies: {
+    xz_soldier: { type: 'guard', leash: 0, radius: 2 }, xz_archer: { type: 'guard', leash: 1, radius: 4 },
+    ganfuren: { type: 'still' }, mifuren: { type: 'still' },
+  },
+  enemies: [
+    // Cao Bao and his Danyang men hold the winches, so the gate stays open.
+    { id: 'caobao', x: 6, y: 3, lv: 22, ai: { type: 'guard', leash: 0, radius: 2 } },
+    { id: 'dy_soldier', x: 8, y: 3, lv: 20, ai: { type: 'guard', leash: 0, radius: 2 } },
+    // The rest of the Danyang barracks turn out against us.
+    { id: 'dy_soldier', x: 1, y: 3, lv: 20, ai: { type: 'charge', prey: 'zhangfei', wakeTurn: 2 } },
+    { id: 'dy_soldier', x: 2, y: 3, lv: 20, hardOnly: true, ai: { type: 'charge', prey: 'zhangfei', wakeTurn: 2 } },
+    { id: 'dy_archer', x: 1, y: 4, lv: 20, ai: { type: 'hold', radius: 4, wakeTurn: 2 } },
+    { id: 'dy_soldier', x: 12, y: 3, lv: 20, ai: { type: 'charge', prey: 'ganfuren', wakeTurn: 2 } },
+    { id: 'dy_archer', x: 13, y: 4, lv: 20, ai: { type: 'hold', radius: 4, wakeTurn: 2 } },
+    { id: 'dy_soldier', x: 13, y: 3, lv: 21, hardOnly: true, ai: { type: 'charge', prey: 'ganfuren', wakeTurn: 2 } },
+    // Lü Bu just inside the gate, looking for Zhang Fei; Gao Shun's foot and
+    // the wolf riders still outside, forming up to follow him in.
+    { id: 'lubu_xz', x: 7, y: 3, lv: 25, ai: { type: 'charge', prey: 'zhangfei', wakeTurn: 2 } },
+    { id: 'gaoshun', x: 6, y: 1, lv: 24, ai: { type: 'charge', prey: 'ganfuren', wakeTurn: 2 } },
+    { id: 'xianzhen', x: 8, y: 1, lv: 22, ai: { type: 'charge', prey: 'ganfuren', wakeTurn: 2 } },
+    { id: 'xianzhen', x: 8, y: 0, lv: 22, hardOnly: true, ai: { type: 'charge', prey: 'ganfuren', wakeTurn: 3 } },
+    { id: 'bz_rider', x: 3, y: 1, lv: 21, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'bz_rider', x: 11, y: 1, lv: 21, hardOnly: true, ai: { type: 'charge', wakeTurn: 3 } },
+    { id: 'bz_rider', x: 12, y: 1, lv: 22, hardOnly: true, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'xianzhen', x: 5, y: 1, lv: 23, hardOnly: true, ai: { type: 'charge', prey: 'ganfuren', wakeTurn: 2 } },
+  ],
+  win: { defeat: 'lubu_xz', text: '擊退呂布，保住徐州' },
+  lose: ['hero', 'liubei', 'ganfuren', 'mifuren'],
+  turnLimit: 12,
+  par: XIAPI_DAWN,
+  objectives: {
+    win: `擊退呂布（劉備回城後，把呂布兵力打到 ${Math.round(LUBU_XZ_RETREAT * 100)}% 以下，或「三英再戰呂布」獲勝），或撐到第 ${XIAPI_DAWN} 回合天亮`,
+    lose: '軍師、劉備、甘夫人或糜夫人撤退',
+  },
+  bonus: [
+    { id: 'gate', text: '關上北門，斷了呂布的後援', check: state => Boolean(state.stats.barred) },
+    { id: 'sober', text: '用天書「回春」替張飛醒酒', check: state => Boolean(state.flags.sobered) },
+    { id: 'trio', text: '三英再戰呂布：劉關張合力，在單挑中擊退呂布', check: state => Boolean(state.flags.duel_lubu_xz) },
+    { id: 'zhangfei', text: '張飛沒有撤退', check: state => !state.units.some(unit => unit.id === 'zhangfei' && unit.out) },
+    { id: 'treasure', text: '找到曹豹宅邸裡的夜明珠', check: state => Boolean(state.treasure?.found) },
+  ],
+  flags: state => ({
+    gate_barred: Boolean(state.stats.barred),
+    trapped_lubu: Boolean(state.flags.trapped_lubu),
+    trio_xz: Boolean(state.flags.duel_lubu_xz),
+    zhangfei_held: !state.units.some(unit => unit.id === 'zhangfei' && unit.out),
+    sobered: Boolean(state.flags.sobered),
+  }),
+  duels: [
+    {
+      hero: 'liubei', foe: 'lubu_xz', title: '三英再戰呂布', foeLives: 5, party: ['guanyu', 'zhangfei'],
+      requires: (state, foe) => besideLubu(state, foe, 'guanyu') && besideLubu(state, foe, 'zhangfei'),
+      locked: '呂布：「虎牢關那一次，是我讓著你們！」（讓關羽、張飛都貼在呂布身邊，劉備才能發動「三英戰呂布」）',
+      intro: [
+        T('zhangfei', '三姓家奴！趁俺喝醉了來偷城，算什麼英雄！'),
+        T('guanyu', '翼德，酒醒了就好。今夜，替你把面子討回來。'),
+        T('liubei', '奉先，備收留你，你卻半夜來奪我的城——二位賢弟，上！'),
+        T('lubu', '哈哈哈！又是你們三個！來啊——虎牢關的帳，今晚一起算！'),
+      ],
+      win: [
+        { who: 'narrator', text: '火光裡，三匹馬又一次把赤兔馬圍在中間。蛇矛、青龍刀、雙股劍輪番殺到，呂布的方天畫戟越擋越慢——' },
+        T('lubu', '……可惡！撤！'),
+        { who: 'narrator', text: '呂布虛晃一戟，撥轉赤兔馬，殺開一條血路逃出了徐州。' },
+      ],
+      lose: [T('lubu', '哼！三個打一個，也還是差一點！'), T('liubei', '穩住……再來！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('天……天書……'), T('jianyong', '{zi}！撐住，我背你走！')],
+    lubu_xz: [T('lubu', '……哼，今夜就到這裡！'), { who: 'narrator', text: '呂布撥轉赤兔馬，殺開一條血路逃出了徐州。' }],
+    gaoshun: [T('gaoshun', '陷陣營……後撤。陣形不許亂。')],
+    zhangliao: [T('zhangliao', '好身手……文遠先退一步。')],
+    caobao: [T('caobao', '張飛……你這醉鬼……'), { who: 'narrator', text: '曹豹倒在城門邊，再也爬不起來。' }],
+    zhangfei: [T('zhangfei', '可惡……酒……都是酒害的……'), T('chendeng', '翼德將軍！快退到後面去！')],
+    chendeng: [T('chendeng', '元龍先退一步……翼德將軍，別再喝了！')],
+    jianyong: JIANYONG_OUT,
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    liubei: [T('liubei', '備……先退一步……'), T('zhangfei', '大哥！')],
+    ganfuren: [T('ganfuren', '啊——！'), T('lubu', '劉備的家眷，我呂布收下了！')],
+    mifuren: [T('mifuren', '放開我！'), T('lubu', '劉備的家眷，我呂布收下了！')],
+    xz_soldier: [T('xz_soldier', '夫人……小的盡力了……')],
+    xz_archer: [T('xz_soldier', '箭……射完了……')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '四更天，徐州城。北門大開，呂布已經帶著親兵衝進了城。' },
+          T('caobao', '賢婿！張飛那醉鬼還在府裡睡覺！高順的兵馬上就進城了！'),
+          T('lubu', '哈哈哈！劉備，你的徐州，我呂布收下了！'),
+          T('chendeng', '翼德將軍！醒醒！呂布打進來了！'),
+          T('zhangfei', '嗝……誰？誰敢在俺老張的地盤撒野……嗝……'),
+          T('jianyong', '{zi}，你看——我們還是晚了一步！'),
+          think('不……還沒晚！門開著，可是城還沒丟。只要把門關回去——'),
+        ] },
+        { tip: '張飛喝醉了（頭上有「醉」字）：攻擊 +10%，但防禦 −30%、移動 −1，三回合後才會醒。軍師對他施展「回春」，就能立刻替他醒酒！呂布第 2 回合衝進城，會先找張飛。' },
+        { tip: '北門開著，高順和呂布的援兵會一波一波從門外湧進來。北門兩旁發光的「關門」處，有曹豹和丹陽兵守著——打倒他們，讓我軍在「關門」處結束行動（門洞裡不能有人），就能把北門關上，呂布也就被關在城裡了！' },
+        { tip: '甘夫人、糜夫人躲在東邊府邸裡，只有一道門進得去。她們只要有一人倒下，徐州就失守了——守住那道門！' },
+      ],
+    },
+    {
+      id: 'intro-swift', when: { start: true }, if: swiftHome, do: [
+        { tip: `盱眙速戰速決，劉備和關羽星夜回師：第 ${XIAPI_SWIFT_RELIEF} 回合就會從南門趕到！撐到天亮（第 ${XIAPI_DAWN} 回合），或擊退呂布，就能獲勝。` },
+      ],
+    },
+    {
+      id: 'intro-late', when: { start: true }, if: state => !swiftHome(state), do: [
+        { tip: `劉備和關羽第 ${XIAPI_RELIEF} 回合會從南門趕到。撐到天亮（第 ${XIAPI_DAWN} 回合），或擊退呂布，就能獲勝。` },
+      ],
+    },
+    {
+      id: 'lubu-charge', when: { turn: 2, phase: 'enemy' }, do: [
+        { say: [T('lubu', '張飛！虎牢關的帳，今晚跟你一個人算！'), think(`呂布動了！${PEERLESS_TIP}`)] },
+      ],
+    },
+    {
+      id: 'gaoshun-in', when: { turn: 2, phase: 'enemy' }, if: gateStillOpen, do: [{ say: [T('gaoshun', '陷陣營，進城。')] }],
+    },
+    {
+      id: 'sober', when: { sobered: 'zhangfei' }, do: [
+        { flag: 'sobered' },
+        { say: [
+          { who: 'narrator', text: '天書金光一閃，張飛像被兜頭澆了一桶冰水。' },
+          T('zhangfei', '噗——！好冷！……軍師？呂布？！俺……俺怎麼睡著了？！'),
+          T('hero', '翼德，醒了就好。呂布進城了——這一次，我們一起把他趕出去！'),
+          T('zhangfei', '三姓家奴！敢趁俺喝酒來偷城！看俺不戳他十八個窟窿！'),
+        ] },
+      ],
+    },
+    {
+      id: 'awake', when: { turn: 4, phase: 'player' }, if: state => !state.flags.sobered && state.units.some(unit => unit.id === 'zhangfei' && !unit.out), do: [
+        { say: [T('zhangfei', '嗝……頭好痛……呂布？！可惡，俺醒了！'), T('chendeng', '翼德將軍，總算醒了！')] },
+      ],
+    },
+    {
+      id: 'barred-trap', when: { barred: true }, if: lubuInside, do: [
+        { flag: 'trapped_lubu' },
+        { say: [
+          { who: 'narrator', text: '絞盤嘎嘎轉動，沉重的北門轟然關上——呂布和他的人馬，被關在了城裡。' },
+          T('lubu', '什麼？！門……誰把門關上了？！'),
+          T('chengong', '（城外）主公！城門關了，後隊進不去！'),
+          T('jianyong', '這叫什麼來著？{zi}，你們家鄉的說法？'),
+          T('hero', '關門打狗。'),
+        ] },
+      ],
+    },
+    {
+      id: 'barred', when: { barred: true }, if: state => !lubuInside(state), do: [
+        { say: [
+          { who: 'narrator', text: '絞盤嘎嘎轉動，沉重的北門轟然關上。' },
+          T('chengong', '（城外）城門關了？……主公，看來城裡有高人。'),
+          think('門關上了！城外的援兵進不來了！'),
+        ] },
+      ],
+    },
+    {
+      id: 'zhangliao', when: { turn: 3, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'zhangliao', side: 'enemy', x: 7, y: 0, lv: 24, ai: { type: 'charge' } },
+          { id: 'bz_rider', side: 'enemy', x: 5, y: 0, lv: 21, ai: { type: 'charge' } },
+          { id: 'bz_rider', side: 'enemy', x: 9, y: 0, lv: 21, notEasy: true, ai: { type: 'charge' } },
+        ] },
+      ],
+    },
+    {
+      id: 'zhangliao-open', when: { turn: 3, phase: 'enemy' }, if: gateStillOpen, do: [
+        { say: [T('zhangliao', '文遠的狼騎到了！主公，我們從門洞殺進去！'), think('張遼……演義裡的五子良將。援兵越來越多了！')] },
+      ],
+    },
+    {
+      id: 'zhangliao-shut', when: { turn: 3, phase: 'enemy' }, if: state => !gateStillOpen(state), do: [
+        { say: [T('zhangliao', '城門……關了？……陳宮先生，看來今夜進不去了。'), T('chengong', '（城外）文遠，在門外等著，見機行事。')] },
+      ],
+    },
+    {
+      id: 'wave-5', when: { turn: 5, phase: 'enemy' }, if: gateStillOpen, do: [
+        { spawn: [
+          { id: 'xianzhen', side: 'enemy', x: 7, y: 0, lv: 22, ai: { type: 'charge', prey: 'ganfuren' } },
+          { id: 'bz_rider', side: 'enemy', x: 6, y: 0, lv: 21, ai: { type: 'charge' } },
+          { id: 'bz_rider', side: 'enemy', x: 8, y: 0, lv: 22, hardOnly: true, ai: { type: 'charge' } },
+        ] },
+        { say: [T('chengong', '（城外）後隊跟上！趁天還沒亮，拿下徐州！'), think('又一批……一定要把門關上！')] },
+      ],
+    },
+    {
+      id: 'wave-7', when: { turn: 7, phase: 'enemy' }, if: gateStillOpen, do: [
+        { spawn: [
+          { id: 'bz_rider', side: 'enemy', x: 7, y: 0, lv: 22, ai: { type: 'charge' } },
+          { id: 'bz_rider', side: 'enemy', x: 5, y: 0, lv: 22, notEasy: true, ai: { type: 'charge' } },
+        ] },
+        { say: [{ who: 'narrator', text: '城外又湧來一隊并州狼騎。' }] },
+      ],
+    },
+    {
+      id: 'relief-early', when: { turn: XIAPI_SWIFT_RELIEF, phase: 'player' }, if: swiftHome, do: [
+        { say: [{ who: 'narrator', text: '南門外馬蹄聲急——盱眙一戰速勝的劉備和關羽，星夜趕回來了！' }] },
+        ...RELIEF,
+      ],
+    },
+    {
+      id: 'relief', when: { turn: XIAPI_RELIEF, phase: 'player' }, if: state => !state.fired.includes('relief-early'), do: [
+        { say: [{ who: 'narrator', text: '南門外馬蹄聲急——劉備和關羽從盱眙趕回來了！' }] },
+        ...RELIEF,
+      ],
+    },
+    {
+      id: 'wenyuan', when: { adjacent: ['guanyu', 'zhangliao'] }, do: [
+        { say: [
+          T('zhangliao', '你就是關雲長？汜水關前溫酒斬華雄的那一位。'),
+          T('guanyu', '正是關某。閣下槍法沉穩，不像是趁夜偷城的人。'),
+          T('zhangliao', '……各為其主罷了。雲長，請。'),
+        ] },
+      ],
+    },
+    {
+      id: 'caobao-down', when: { defeated: 'caobao' }, do: [
+        { say: [T('danyang', '曹將軍倒了！'), T('zhangfei', '哼！就是你這傢伙開的門？俺打你那幾鞭，打得還太輕了！')] },
+      ],
+    },
+    {
+      id: 'family-hurt', when: { hpBelow: ['ganfuren', 0.6] }, do: [
+        { say: [T('ganfuren', '玄德……'), think('甘夫人有危險！府邸的門一定要守住！')] },
+      ],
+    },
+    {
+      id: 'family-hurt-mi', when: { hpBelow: ['mifuren', 0.6] }, do: [
+        { say: [T('mifuren', '哥哥（糜竺）說過，玄德公一定會回來的……'), think('糜夫人有危險！')] },
+      ],
+    },
+    { id: 'lubu-hurt', when: { hpBelow: ['lubu_xz', 0.75] }, do: [{ say: [T('lubu', '有意思……張飛醒了，倒有幾分虎牢關的樣子！')] }] },
+    {
+      id: 'lubu-stubborn', when: { hpBelow: ['lubu_xz', LUBU_XZ_RETREAT] }, if: state => !liubeiBack(state), do: [
+        { say: [
+          T('lubu', '哈哈哈！痛快！劉備不在，誰能把我呂布趕出這座城？'),
+          T('chendeng', '只憑我們幾個，趕不走他……一定要撐到主公回來！'),
+        ] },
+      ],
+    },
+    {
+      id: 'lubu-retreat', when: { hpBelow: ['lubu_xz', LUBU_XZ_RETREAT] }, if: liubeiBack, do: [
+        { say: [
+          T('lubu', '……可惡！陳宮，你不是說今夜十拿九穩嗎！'),
+          { who: 'narrator', text: '呂布撥轉赤兔馬，帶著殘兵殺開一條血路，逃出了徐州。' },
+        ] },
+        { win: '呂布逃出徐州' },
+      ],
+    },
+    {
+      id: 'dawn', when: { turn: XIAPI_DAWN, phase: 'player' }, do: [
+        { say: [
+          { who: 'narrator', text: '東方發白。徐州城的百姓全醒了，家家戶戶點起火把，提著棍棒湧上街頭。' },
+          T('chengong', '（城外）天亮了，城沒拿下……主公，再拖下去，劉備的大軍就全回來了。撤吧！'),
+          T('lubu', '……哼！撤！'),
+        ] },
+        { win: '天亮了，呂布退兵' },
+      ],
+    },
+  ],
+  report: {
+    title: 'Scout Report · Xuzhou by Night',
+    lines: [
+      { en: 'Cao Bao has opened the north gate, and Lu Bu is riding in.', zh: '曹豹打開了北門，呂布正騎馬衝進來。' },
+      { en: 'Zhang Fei drank too much wine. A Heal from the Skybook can wake him up.', zh: '張飛喝了太多酒。天書的「回春」能讓他清醒過來。' },
+      { en: 'Close the gate, and no more of Lu Bu\'s men can come in.', zh: '把城門關上，呂布就再也沒有人馬能進來。' },
+      { en: 'Liu Bei\'s two wives are in the house behind the east door. Keep that door.', zh: '劉備的兩位夫人在東邊那道門後面的宅子裡。守住那道門。' },
+      { en: 'Cao Bao hid a shining pearl in his house near the gate.', zh: '曹豹把一顆會發光的珍珠，藏在城門附近他的宅子裡。' },
+    ],
+    glossary: {
+      has: '已經', opened: '打開（open 的過去分詞）', the: '這個；那個', north: '北方的', gate: '城門', and: '而且；和',
+      is: '是；正在', riding: '騎馬', in: '進來；在……裡', drank: '喝（drink 的過去式）', too: '太', much: '多的',
+      wine: '酒', a: '一個', heal: '回春（治療）', from: '從', skybook: '天書', can: '能夠', wake: '叫醒', him: '他',
+      up: '（完全）起來', close: '關上', no: '沒有', more: '更多的', of: '……的', men: '人們（man 的複數）', come: '來',
+      two: '兩個', wives: '妻子（wife 的複數）', are: '是；在', house: '房子', behind: '在……後面', east: '東邊的',
+      door: '門', keep: '守住', that: '那個', hid: '藏（hide 的過去式）', shining: '發光的', pearl: '珍珠', his: '他的',
+      near: '在……附近',
+    },
+    questions: [
+      {
+        q: '根據軍情，夜明珠藏在哪裡？', options: ['南門的城樓上', '曹豹在城門附近的宅子裡', '張飛的酒罈裡', '劉備夫人的房裡'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了曹豹宅邸的位置！',
+      },
+      {
+        q: '怎樣才能讓呂布的人馬不再進城？', options: ['把張飛灌醉', '打開南門', '把北門關上', '躲進府邸'], answer: 2,
+        reward: 'ambush', rewardText: '天書標出了城外援兵湧來的位置，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
 export const SCENARIOS = {
   zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU, yingchuan: YINGCHUAN, guangzong: GUANGZONG, quyang: QUYANG,
   openside: OPENSIDE, wancheng: WANCHENG, anxi: ANXI, yuyang: YUYANG, sishui: SISHUI, hulao: HULAO,
-  panhe: PANHE, jieqiao: JIEQIAO, beihai: BEIHAI, xuzhou: XUZHOU,
+  panhe: PANHE, jieqiao: JIEQIAO, beihai: BEIHAI, xuzhou: XUZHOU, xuyi: XUYI, xiapi: XIAPI,
 };

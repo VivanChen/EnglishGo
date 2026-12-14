@@ -187,6 +187,39 @@ YUJIN = ('Yu Jin, a strict stern disciplined general of about forty, a long seve
 CCSOLDIER = ('A soldier of Cao Cao\'s army in black lacquered leather armor with a white mourning headscarf and a white '
              'mourning sash, a grim determined face')
 
+# Chapter 8: Xuzhou thrice offered, Ji Ling at Xuyi and Lü Bu's night raid on
+# Xiapi. Yuan Shu's Huainan army wears plum purple with bronze (never yellow);
+# Lü Bu's Bingzhou men dark grey iron with crimson cords; Cao Bao's Danyang
+# men dark grey quilted cloth with rust-brown headscarves.
+JILING = ('Ji Ling, the top general of the Huainan army, a big powerful man of about forty with a broad fierce face, '
+          'a thick black beard, heavy eyebrows, a bronze helmet with a plum-purple plume, plum-purple and bronze '
+          'lamellar armor, a plum-purple cloak')
+XUNZHENG = ('Xun Zheng, a cocky boastful young vanguard officer of the Huainan army with a pointed chin, a thin '
+            'moustache and a smug grin, plum-purple and bronze lamellar armor, a plume on his bronze helmet')
+HNSOLDIER = ('A soldier of the Huainan army in plum-purple cloth under bronze-trimmed lamellar armor with a '
+             'plum-purple headscarf, a plain stolid face')
+GAOSHUN = ('Gao Shun, a stern silent incorruptible commander of the Trap-Breaking Camp in his late thirties, a hard '
+           'square face with short stubble and grave steady eyes, heavy dark grey iron plate armor laced with crimson '
+           'cords, a heavy iron helmet')
+ZHANGLIAO = ('Zhang Liao, a calm capable young cavalry general of about twenty-seven with keen steady eyes, a strong '
+             'jaw and a neat short black beard, dark grey iron lamellar armor with crimson trim, a crimson cloak, an '
+             'iron helmet with a crimson tassel')
+CHENGONG = ('Chen Gong, a sharp shrewd scholar-strategist in his forties with a thin intense face, a long narrow black '
+            'beard and clever restless eyes, a black scholar\'s cap, a dark grey robe with crimson trim')
+CAOBAO = ('Cao Bao, a sulky resentful middle-aged Danyang officer with a puffy red face, a scraggly beard and a '
+          'bitter scowl, red whip welts on one cheek, dark grey quilted cloth armor with rust-brown trim, a '
+          'rust-brown headscarf')
+DYSOLDIER = ('A tough Danyang soldier from the southern hills in dark grey quilted cloth armor with a rust-brown '
+             'headscarf, a lean weathered face')
+BZSOLDIER = ('A fierce Bingzhou soldier from the northern frontier in dark grey iron lamellar armor laced with crimson '
+             'cords, a grey wolf-fur collar, a dark iron helmet, a hard scarred face')
+CHENDENG = ('Chen Deng, a bold clever local gentleman-official of Xuzhou in his early thirties with bright lively eyes '
+            'and a neat moustache, a black scholar-official hat, a teal-green robe over light leather armor')
+GANFUREN = ('Lady Gan, a gentle graceful young woman of about twenty-two with fair skin and calm kind eyes, black hair '
+            'in an elegant bun with a jade hairpin, a pale rose Han-dynasty robe with wide sleeves')
+MIFUREN = ('Lady Mi, a bright spirited young woman of about twenty with a round friendly face and lively eyes, black '
+           'hair in a high bun with small gold ornaments, a pale gold silk Han-dynasty robe with wide sleeves')
+
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
     ('portraits', 'guanyu', GUANYU + '.'),
@@ -252,6 +285,18 @@ PORTRAITS = [
     ('portraits', 'xiahoudun', XIAHOUDUN + '.'),
     ('portraits', 'yujin', YUJIN + '.'),
     ('portraits', 'cc_soldier', CCSOLDIER + '.'),
+    ('portraits', 'jiling', JILING + '.'),
+    ('portraits', 'xunzheng', XUNZHENG + '.'),
+    ('portraits', 'hn_soldier', HNSOLDIER + '.'),
+    ('portraits', 'gaoshun', GAOSHUN + '.'),
+    ('portraits', 'zhangliao', ZHANGLIAO + '.'),
+    ('portraits', 'chengong', CHENGONG + '.'),
+    ('portraits', 'caobao', CAOBAO + '.'),
+    ('portraits', 'dy_soldier', DYSOLDIER + '.'),
+    ('portraits', 'bz_soldier', BZSOLDIER + '.'),
+    ('portraits', 'chendeng', CHENDENG + '.'),
+    ('portraits', 'ganfuren', GANFUREN + '.'),
+    ('portraits', 'mifuren', MIFUREN + '.'),
 ]
 
 SPRITES = [
@@ -338,6 +383,23 @@ SPRITES = [
     ('units', 'cc_soldier', CCSOLDIER + ', holding a long spear and a black round shield.'),
     ('units', 'cc_rider', CCSOLDIER + ', riding a dark brown warhorse and holding a long lance.'),
     ('units', 'cc_archer', CCSOLDIER + ', drawing a longbow.'),
+    ('units', 'jiling', JILING + ', riding a big dark bay warhorse and holding a long three-pointed double-edged glaive.'),
+    ('units', 'xunzheng', XUNZHENG + ', riding a brown warhorse and holding a long spear.'),
+    ('units', 'hn_soldier', HNSOLDIER + ', holding a long spear and a round plum-purple shield.'),
+    ('units', 'hn_halberd', HNSOLDIER + ', bracing a very long halberd low and forward like a wall against cavalry.'),
+    ('units', 'hn_archer', HNSOLDIER + ', drawing a longbow.'),
+    ('units', 'hn_rider', HNSOLDIER + ', riding a brown warhorse and holding a long lance.'),
+    ('units', 'gaoshun', GAOSHUN + ', on foot, holding a straight broad blade and a big round iron-rimmed shield.'),
+    ('units', 'xianzhen', BZSOLDIER + ', an elite Trap-Breaking Camp foot soldier with a full iron face guard, holding a '
+                                      'straight broad blade and a big round iron-rimmed shield.'),
+    ('units', 'zhangliao', ZHANGLIAO + ', riding a grey warhorse and holding a long hooked halberd.'),
+    ('units', 'caobao', CAOBAO + ', on foot, holding a heavy saber.'),
+    ('units', 'dy_soldier', DYSOLDIER + ', holding a long spear and a round dark grey shield.'),
+    ('units', 'dy_archer', DYSOLDIER + ', aiming a heavy wooden crossbow.'),
+    ('units', 'bz_rider', BZSOLDIER + ', a wolf rider on a shaggy grey northern horse holding a long lance.'),
+    ('units', 'chendeng', CHENDENG + ', on foot, drawing a longbow.'),
+    ('units', 'ganfuren', GANFUREN + ', standing with her hands folded in her sleeves.'),
+    ('units', 'mifuren', MIFUREN + ', standing and holding a small lantern.'),
 ]
 
 DECOR = [
@@ -449,6 +511,16 @@ SCENES = [
                          'wooden bridge, the city of Tancheng with three gates in the distance, on the near bank an endless '
                          'sea of army tents with white mourning banners, long lines of tiny fleeing common people crossing '
                          'the bridge toward the city, no close-up people.'),
+    ('scenes', 'xuyi', 'A broad slow river plain in ancient China on a hazy morning: the wide Huai River crossing the '
+                       'middle with reeds and muddy shallows, a long wooden pontoon bridge of boats lashed together, on '
+                       'the far bank a huge army camp with plum-purple banners and rows of tents, on the near bank a '
+                       'smaller camp with green banners and an old willow tree leaning over the water, no close-up '
+                       'people.'),
+    ('scenes', 'xiapi', 'A walled Han-dynasty city at night seen from inside the walls: a broad stone main street '
+                        'lined with tiled-roof houses and red lanterns leading to a tall north gatehouse with its big '
+                        'wooden gate standing open, fires and orange glow beyond the gate, sparks and smoke drifting '
+                        'across a dark blue starry sky, a grand residence with a walled courtyard on the right, no '
+                        'close-up people.'),
 ]
 
 

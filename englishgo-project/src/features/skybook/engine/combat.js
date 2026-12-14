@@ -23,6 +23,12 @@ export const PAVISE = { arrows: 0.5, horse: 0.2 };
 // Taishi Ci's archery (trait 'deadeye'): this much more reach, and his
 // arrows find their mark whatever cover the foe stands in.
 export const DEADEYE_REACH = 1;
+// Ji Ling's halberdiers (trait 'brace') set their long halberds against
+// horsemen: a rider's blow on them loses this share, theirs on a rider gains it.
+export const BRACE = 0.35;
+// Zhang Fei in his cups (buff 'drunk'): he swings harder but guards worse and
+// staggers. 回春 sobers him (engine/battle.js).
+export const DRUNK = { atk: 0.1, def: 0.3, mov: 1 };
 export const MAX_LEVEL = 50;
 // Defence softening: damage × K / (K + defence). Defence grows with level
 // while K would not, so past level SOFTEN_FROM K grows with the average level
@@ -140,7 +146,10 @@ export function effective(state, unit) {
     if (buff.type === 'shaken') atkScale -= 0.1;
     if (buff.type === 'panic') { atkScale -= buff.amount || PANIC; defScale -= buff.amount || PANIC; }
     if (buff.type === 'desperate') atkScale += DESPERATE;
+    if (buff.type === 'drunk') { atkScale += DRUNK.atk; defScale -= DRUNK.def; }
   }
+  // Han Xin's river formation (a treasure): fights hardest with its back to the wall.
+  if (equip?.lastStand && unit.hp < unit.stats.maxHp / 2) { atkScale += equip.lastStand; defScale += equip.lastStand; }
   if (unit.trait === 'roar' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.25;
   if (unit.trait === 'tyrant' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.15;
   // Zhao Yun's courage: the more foes around him, the harder he fights.
@@ -165,7 +174,8 @@ export function effective(state, unit) {
   if (unit.trait === 'deadeye') range[1] += DEADEYE_REACH;
   // A Bind (data/spells.js) roots the foe or takes BIND_SLOW from its move.
   const bind = unit.buffs?.find(buff => buff.type === 'bind');
-  const mov = bind?.hold === 'root' ? 0 : Math.max(0, cls.mov + (equip?.mov || 0) - (bind ? BIND_SLOW : 0));
+  const reeling = unit.buffs?.some(buff => buff.type === 'drunk') ? DRUNK.mov : 0;
+  const mov = bind?.hold === 'root' ? 0 : Math.max(0, cls.mov + (equip?.mov || 0) - (bind ? BIND_SLOW : 0) - reeling);
   return { atk, def, int, mov, range, terrain };
 }
 
@@ -216,8 +226,11 @@ function rawDamage(state, attacker, defender, { counter = false, scale = 1 } = {
     if (attacker.trait === 'slayer' && defender.general) power *= 1.3;
     if (cls.trait === 'charge' && !counter && (attacker.moveDist || 0) >= 4) power *= 1.2;
     if (attacker.trait === 'pavise' && CLASSES[defender.cls].kind === 'horse') power *= 1 + PAVISE.horse;
+    if (defender.trait === 'brace' && CLASSES[attacker.cls].kind === 'horse') power *= 1 - BRACE;
+    if (attacker.trait === 'brace' && CLASSES[defender.cls].kind === 'horse') power *= 1 + BRACE;
     const k = softening(attacker.lv, defender.lv);
-    const cover = attacker.trait === 'deadeye' && !counter ? 0 : d.terrain.def;
+    // Taishi Ci's arrows and Gao Shun's breakers find their mark whatever the cover.
+    const cover = (attacker.trait === 'deadeye' || attacker.trait === 'breaker') && !counter ? 0 : d.terrain.def;
     damage = power * k / (k + d.def) * (1 - cover);
   }
   if (cls.kind === 'bow' || attacker.cls === 'horsebow') damage *= (1 - arrowWard(defender)) * (defender.trait === 'pavise' ? 1 - PAVISE.arrows : 1);

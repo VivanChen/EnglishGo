@@ -30,9 +30,11 @@ export const commandable = unit => Boolean(unit && unit.side === 'player' && !un
 
 // `weapons` lists the named weapons forged so far (data/weapons.js);
 // `armory` is the army's gear (engine/gear.js), which the roster hands out.
+// `campaign` is how the earlier battles went (save.flags): a scenario's events
+// may read it as `state.campaign` (a swift win at Xuyi brings help sooner).
 export function createBattle(scenario, {
   roster = {}, difficulty = 'normal', items = {}, treasures = [], seed = 1, marks = {},
-  heroStage = heroStageForBattle(scenario.id), weapons = weaponsForBattle(scenario.id), armory = {},
+  heroStage = heroStageForBattle(scenario.id), weapons = weaponsForBattle(scenario.id), armory = {}, campaign = {},
 } = {}) {
   if (!SCENARIOS[scenario.id]) registerScenario(scenario);
   const state = {
@@ -53,6 +55,7 @@ export function createBattle(scenario, {
     altars: scenario.sorcery ? scenario.sorcery.altars.map(spot => ({ x: spot.x, y: spot.y, broken: false })) : null,
     // The gap left open for fleeing rebels (ai type 'flee'): they leave the field there.
     escape: scenario.escape ? scenario.escape.map(spot => ({ x: spot.x, y: spot.y })) : null,
+    campaign: { ...campaign },
     nextUid: 1,
   };
   // Our own troops carry the gear the roster gives them; guests their own.
@@ -123,7 +126,8 @@ function addUnit(state, entry) {
     ...(ally ? { ally: true } : {}),
     // A guest (scenario.guests) takes our orders for this battle only.
     ...(entry.side === 'player' && !ally && scenarioOf(state)?.guests?.includes(entry.id) ? { guest: true } : {}),
-    buffs: [], equip: entry.equip || null, weapon: gear('weapon'), armor: gear('armor'), general: Boolean(template.general), boss: Boolean(template.boss), out: false,
+    // A scenario can start a unit with buffs (Zhang Fei, drunk at Xuzhou).
+    buffs: (entry.buffs || []).map(buff => ({ ...buff })), equip: entry.equip || null, weapon: gear('weapon'), armor: gear('armor'), general: Boolean(template.general), boss: Boolean(template.boss), out: false,
     ...(cls.magic ? { charms: charmsFor(state.difficulty), maxCharms: charmsFor(state.difficulty) } : {}),
     // A scenario can start an officer's gauge fuller (Zhang Fei, roused at Anxi).
     ...(entry.side === 'player' && !ally && tacticOf(entry) ? { momentum: Math.min(MOMENTUM_MAX, entry.momentum ?? MOMENTUM.start) } : {}),
@@ -164,6 +168,8 @@ function matches(state, when, trigger) {
   if (when.flag) return trigger.flag === when.flag;
   if (when.ignited) return Boolean(trigger.ignited);
   if (when.broken != null) return trigger.broken === when.broken;
+  if (when.barred) return Boolean(trigger.barred);
+  if (when.sobered) return trigger.sobered === when.sobered;
   return false;
 }
 
@@ -584,6 +590,29 @@ function conjure(state) {
   if (uids.length) state.fx.push({ type: 'spawn', uids, conjured: true });
 }
 
+// ─── Barring a gate ────────────────────────────────────────────────────────
+// A gate the enemy has thrown open (scenario.bar = { gate, winches }): one of
+// ours ending a move on a winch beside it swings it shut again, unless someone
+// stands in the gateway. Whoever is still outside stays outside.
+export const gateOpen = state => {
+  const bar = scenarioOf(state)?.bar;
+  return Boolean(bar && state.map.tiles[bar.gate.y]?.[bar.gate.x] === 'gate');
+};
+
+// The winches that would bar the gate now, while it stands open.
+export const openWinches = state => (gateOpen(state) ? scenarioOf(state).bar.winches : []);
+
+function barGate(state, unit) {
+  const bar = scenarioOf(state).bar;
+  if (!openWinches(state).some(spot => spot.x === unit.x && spot.y === unit.y)) return;
+  if (unitAt(state, bar.gate.x, bar.gate.y)) return;
+  state.map.tiles[bar.gate.y][bar.gate.x] = 'shut';
+  state.stats.barred = state.turn;
+  state.fx.push({ type: 'close', uid: unit.uid, tiles: [{ x: bar.gate.x, y: bar.gate.y }] });
+  giveExp(state, unit, 20);
+  runEvents(state, { barred: true });
+}
+
 function finishAction(state, unit) {
   unit.acted = true;
   unit.moved = true;
@@ -601,6 +630,7 @@ function finishAction(state, unit) {
     state.fx.push({ type: 'treasure', uid: unit.uid, item, equipped });
   }
   if (unit.side === 'player') breakAltar(state, unit);
+  if (unit.side === 'player' && !unit.out && CLASSES[unit.cls].kind !== 'civ') barGate(state, unit);
   if (unit.side === 'player') runEvents(state, { acted: true });
   checkOutcome(state);
 }
@@ -734,7 +764,14 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
     target.hp += healed;
     state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount: healed, power });
     useGear(state, unit, 'weapon', 1);
-    giveExp(state, unit, (8 + Math.round(healed / 6)) * learned);
+    // 回春 clears a drunk head too (Zhang Fei at Xuzhou).
+    const sober = target.buffs.some(buff => buff.type === 'drunk');
+    if (sober) {
+      target.buffs = target.buffs.filter(buff => buff.type !== 'drunk');
+      state.fx.push({ type: 'sober', uid: targetUid });
+    }
+    giveExp(state, unit, (8 + Math.round(healed / 6) + (sober ? 10 : 0)) * learned);
+    if (sober) runEvents(state, { sobered: target.id });
   } else if (spellId === 'rally') {
     target.buffs = target.buffs.filter(buff => buff.type !== 'rally').concat({ type: 'rally', amount, turns: 2 });
     state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount, power });

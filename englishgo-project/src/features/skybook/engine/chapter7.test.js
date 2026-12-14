@@ -22,9 +22,9 @@ const finishEnemyPhase = state => {
 describe('chapter 7', () => {
   it('runs from the farewell at Jie Bridge through Beihai and Xuzhou to the end of Chapter 7', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
-    expect(ids.slice(ids.indexOf('story:farewell'))).toEqual([
+    expect(ids.slice(ids.indexOf('story:farewell'), ids.indexOf('story:xiaopei') + 1)).toEqual([
       'story:farewell', 'story:beihai', 'briefing:beihai', 'battle:beihai', 'story:kongrong',
-      'briefing:xuzhou', 'battle:xuzhou', 'story:xiaopei', 'end:chapter7',
+      'briefing:xuzhou', 'battle:xuzhou', 'story:xiaopei',
     ]);
   });
 

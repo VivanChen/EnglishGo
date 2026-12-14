@@ -170,6 +170,31 @@ export const GEAR = {
     name: '七星寶刀', en: 'Seven-Star Blade', kind: 'sword', atk: 3, crit: 0.15, from: 'caocao_yz',
     text: '刀鞘上嵌著七顆寶石。曹操當年說要獻給董卓，其實是想用它行刺。暴擊率 +15%。',
   },
+  // Chapter 8: Ji Ling at Xuyi, and Lü Bu's officers at Xuzhou.
+  sanjianBlade: {
+    name: '三尖兩刃刀', en: 'Three-point Blade', kind: 'blade', atk: 4, crit: 0.1, from: 'jiling',
+    text: '紀靈的兵器，刀頭分出三個尖、兩邊都開了刃，足足有五十斤重。暴擊率 +10%。',
+  },
+  baihuaRobe: {
+    name: '百花戰袍', en: 'Hundred-Flower Robe', kind: 'robe', def: 5, int: 2, from: 'lubu_xz',
+    text: '呂布披在鎧甲外的西川紅錦戰袍，上面繡滿了一百朵花。策略力 +2。',
+  },
+  xianzhenMail: {
+    name: '陷陣鎧', en: 'Breaker Mail', kind: 'mail', def: 7, from: 'gaoshun',
+    text: '高順的「陷陣營」只有七百人，人人披著這樣的重鎧，鎧甲每天都擦得發亮。',
+  },
+  zizhanSpear: {
+    name: '紫纓槍', en: 'Plum-tassel Spear', kind: 'spear', atk: 3, crit: 0.05, from: 'xunzheng',
+    text: '淮南先鋒荀正的長槍，槍纓染成了袁家的紫色。暴擊率 +5%。',
+  },
+  gouliangJi: {
+    name: '鉤鐮戟', en: 'Hooked Halberd', kind: 'spear', atk: 4, crit: 0.05, from: 'zhangliao',
+    text: '張遼的長戟，戟頭帶著一彎鉤刃，能把敵將從馬上鉤下來。暴擊率 +5%。',
+  },
+  danyangMail: {
+    name: '丹陽鐵甲', en: 'Danyang Iron Mail', kind: 'mail', def: 5, from: 'caobao',
+    text: '曹豹的鐵甲。丹陽兵是徐州最能打的兵，可惜跟錯了將軍。',
+  },
 };
 
 export const slotOf = item => GEAR_KINDS[GEAR[item]?.kind]?.slot || null;

@@ -111,6 +111,15 @@ export const EQUIPS = {
     name: '孟德新書', en: "Cao Cao's War Book", text: '曹操親手寫的兵法，字裡行間全是奇謀。攻擊 +2、策略力 +2。',
     source: '在徐州北邊曹營的帥帳旁結束行動', atk: 2, int: 2,
   },
+  // `lastStand`: attack and defence up this share while the bearer has less than half its troops.
+  beishui: {
+    name: '背水陣圖', en: "Han Xin's River Formation", text: '淮陰侯韓信「背水一戰」時畫下的陣圖——他年輕時就在這段淮河邊釣魚。防禦 +2；兵力低於一半時，攻擊、防禦再 +15%。',
+    source: '在盱眙東岸的老柳樹下結束行動', def: 2, lastStand: 0.15,
+  },
+  nightPearl: {
+    name: '夜明珠', en: 'Night-shining Pearl', text: '呂布送給曹豹的謝禮，在黑夜裡也會發出淡淡的光。策略力 +3、防禦 +1，我方回合開始時多恢復 1 點天書值。',
+    source: '在徐州城裡曹豹的宅邸結束行動', int: 3, def: 1, spRegen: 1,
+  },
 };
 
 export const learnedSpells = lv => Object.entries(SPELLS).filter(([, spell]) => spell.learn <= lv).map(([id]) => id);
