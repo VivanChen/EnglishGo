@@ -216,6 +216,20 @@ export const GEAR = {
     name: '方天畫戟', en: 'Sky Piercer', kind: 'spear', atk: 4, crit: 0.15, from: 'lubu_xp',
     text: '呂布的大戟，戟桿上畫著彩紋。轅門外，他一箭射中的就是這樣一枝戟的小枝。暴擊率 +15%。',
   },
+  // Chapter 10: the officer Cao Cao sent to watch us, the self-made emperor,
+  // and Cao Cao's man in Xuzhou.
+  wusiMail: {
+    name: '烏絲甲', en: 'Black Silk Mail', kind: 'mail', def: 5, from: 'zhuling',
+    text: '朱靈的鎧甲，甲片外罩著一層黑色絲衣。他原是袁紹的部將，後來才投奔曹操。',
+  },
+  jinluMail: {
+    name: '金縷甲', en: 'Gold-thread Mail', kind: 'mail', def: 6, int: 1, from: 'yuanshu_jj',
+    text: '袁術稱帝時穿的鎧甲，甲片用金線一片片串起來，華麗得刺眼。策略力 +1。',
+  },
+  changyingSpear: {
+    name: '長纓槍', en: 'Red-tassel Spear', kind: 'spear', atk: 4, crit: 0.05, from: 'chezhou',
+    text: '車冑的長槍，槍頭下繫著一束紅纓。曹操派他坐鎮徐州時親手賜的。暴擊率 +5%。',
+  },
 };
 
 export const slotOf = item => GEAR_KINDS[GEAR[item]?.kind]?.slot || null;

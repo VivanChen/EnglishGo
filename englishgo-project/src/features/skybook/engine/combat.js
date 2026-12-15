@@ -13,6 +13,9 @@ export const WORD_EXP = 1.5;
 export const PANIC = 0.2;
 // Rebels with no way left to run fight to the death: attack up this much.
 export const DESPERATE = 0.25;
+// A unit of ours under another's banners (scenario.ruse, buff 'disguise'):
+// the enemy takes it for a friend and strikes it not, until the ruse is out.
+export const disguised = unit => Boolean(unit?.buffs?.some(buff => buff.type === 'disguise'));
 // Zhao Yun (trait 'dauntless'): attack and defence up this much for each foe
 // next to him, counting DAUNTLESS_MAX at most.
 export const DAUNTLESS = 0.1;

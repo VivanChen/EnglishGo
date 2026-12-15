@@ -238,6 +238,24 @@ GUOJIA = ('Guo Jia, Cao Cao\'s brilliant young strategist of about twenty-eight,
           'playful knowing smile and bright quick eyes, a slightly untidy topknot under a black scholar\'s cap, a '
           'loose dark blue robe with black trim, holding a small wine gourd')
 
+# Chapter 10: Heroes over warm wine. The young Emperor Xian and his loyal
+# in-law Dong Cheng at Xu; Cao Cao's officers in black lacquer and dark blue;
+# Yuan Shu's starving Huainan army.
+XIANDI = ('Emperor Xian of Han, a thin pale gentle young emperor of about eighteen with a delicate sad face, anxious '
+          'gentle eyes and no beard, a black imperial mianguan crown with a flat board and dangling strings of jade '
+          'beads, a black and deep red imperial dragon robe that looks a little too big for him')
+DONGCHENG = ('Dong Cheng, a loyal anxious imperial in-law general in his fifties with a lined careworn face, a long '
+             'grey-streaked beard and earnest worried eyes, a black official cap, a deep crimson court robe with a '
+             'jade belt')
+ZHULING = ('Zhu Ling, a steady watchful officer of Cao Cao in his late thirties with a long calm face, a trimmed black '
+           'beard and wary measuring eyes, black lacquered lamellar armor with dark blue trim, a black iron helmet '
+           'with a dark blue tassel')
+CHEZHOU = ('Che Zhou, Cao Cao\'s haughty governor of Xuzhou in his forties with a heavy fleshy face, a thick black '
+           'moustache, narrow suspicious eyes and a proud scowl, black lacquered lamellar armor with gold trim under '
+           'a dark blue cloak, a black iron helmet with a red tassel')
+HNHUNGRY = ('A starving Huainan soldier, gaunt and hollow-cheeked with sunken tired eyes, torn and faded plum-purple '
+            'cloth over battered bronze-trimmed lamellar armor, a ragged plum-purple headscarf')
+
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
     ('portraits', 'guanyu', GUANYU + '.'),
@@ -320,6 +338,10 @@ PORTRAITS = [
     ('portraits', 'songxian', SONGXIAN + '.'),
     ('portraits', 'weixu', WEIXU + '.'),
     ('portraits', 'guojia', GUOJIA + '.'),
+    ('portraits', 'xiandi', XIANDI + '.'),
+    ('portraits', 'dongcheng', DONGCHENG + '.'),
+    ('portraits', 'zhuling', ZHULING + '.'),
+    ('portraits', 'chezhou', CHEZHOU + '.'),
 ]
 
 SPRITES = [
@@ -428,6 +450,10 @@ SPRITES = [
     ('units', 'houcheng', HOUCHENG + ', riding a brown warhorse and holding a long spear.'),
     ('units', 'songxian', SONGXIAN + ', on foot, holding a broad saber and a round dark iron shield.'),
     ('units', 'weixu', WEIXU + ', on foot, holding a thin straight saber.'),
+    ('units', 'yuanshu', YUANSHU + ', on foot, holding a jeweled ceremonial sword and wearing a tall golden crown.'),
+    ('units', 'hn_hungry', HNHUNGRY + ', leaning wearily on a broken spear.'),
+    ('units', 'zhuling', ZHULING + ', riding a black warhorse and holding a long lance.'),
+    ('units', 'chezhou', CHEZHOU + ', riding a dark brown warhorse and holding a long spear with a red tassel.'),
 ]
 
 DECOR = [
@@ -567,6 +593,27 @@ SCENES = [
                          'on top of the city wall under a cold clear winter sky, black banners along the battlements, a '
                          'wide stone stair climbing up to the tower, a lone war drum on the tower platform, no close-up '
                          'people.'),
+    ('scenes', 'xudu', 'The grand throne hall of the Han imperial palace at Xu: red lacquered pillars, a raised dais with '
+                       'an empty golden dragon throne under a yellow canopy, rows of officials\' kneeling mats on a '
+                       'polished dark floor, bronze incense burners with thin smoke, tall doors open to a pale morning '
+                       'courtyard, no close-up people.'),
+    ('scenes', 'xutian', 'A royal hunt in the grassy fields outside Xu in late autumn: rolling golden grassland with '
+                         'scattered trees, a large deer leaping through tall grass, distant mounted hunters with yellow '
+                         'imperial banners and Cao Cao\'s dark blue banners, hills in a hazy blue distance, no close-up '
+                         'people.'),
+    ('scenes', 'garden', 'A small open pavilion in the back garden of a Han-dynasty mansion: a low table with a plate '
+                         'of small green plums and a bronze wine warmer, a plum tree heavy with green fruit, a vegetable '
+                         'patch by a white wall, huge dark rolling storm clouds shaped like a dragon filling the sky with '
+                         'a flash of lightning, no close-up people.'),
+    ('scenes', 'jieji', 'A dusty road climbing north toward a narrow mountain pass in early summer: a long ragged army '
+                        'column with faded plum-purple banners and a gaudy yellow imperial canopy carriage in the '
+                        'middle, a big reedy marsh with flying swans on the right, a small village by the marsh, a '
+                        'blocking force with green banners on the hills ahead, no close-up people.'),
+    ('scenes', 'nightgate', 'The great gate of the walled city of Xiapi at night: a tall dark gate tower on a stone '
+                            'wall lit by torches, the heavy wooden gate shut, black banners of Cao Cao fluttering on '
+                            'the battlements, a road leading to the gate with a column of soldiers carrying torches '
+                            'and black banners, a small arched stone bridge over a moat in the lower right, a deep blue '
+                            'night sky with a thin moon, no close-up people.'),
 ]
 
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANXI, BEIHAI, DAXING, GUANGZONG, HULAO, JIEQIAO, OPENSIDE, PANHE, PENGCHENG, QINGZHOU, QUYANG, SISHUI, WANCHENG, XIAOPEI_FLOOD, XIAPI, XUYI, XUZHOU, YINGCHUAN, YUYANG, ZHUO,
+  ANXI, BEIHAI, DAXING, GUANGZONG, HULAO, JIEJI, JIEQIAO, OPENSIDE, PANHE, PENGCHENG, QINGZHOU, QUYANG, SISHUI, WANCHENG, XIAOPEI_FLOOD, XIAPI, XUYI, XUZHOU, YINGCHUAN, YUYANG, ZHUANCHENG, ZHUO,
 } from '../data/scenarios.js';
 import { MOMENTUM_MAX } from '../data/tactics.js';
 import { CAMPAIGN, SEALS, sealsLitAt, sealsLitBy } from '../data/story.js';
@@ -571,7 +571,7 @@ describe('qingzhou', () => {
     expect(state.units.filter(unit => unit.id === 'zhangfei')).toHaveLength(1);
   });
 
-  it('follows Daxing with every battle and story in order to the end of Chapter 9', () => {
+  it('follows Daxing with every battle and story in order to the end of Chapter 10', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
     expect(ids.slice(ids.indexOf('story:aftermath'))).toEqual([
       'story:aftermath', 'story:plea', 'briefing:qingzhou', 'battle:qingzhou', 'story:relief',
@@ -589,14 +589,15 @@ describe('qingzhou', () => {
       'story:kongrong', 'briefing:xuzhou', 'battle:xuzhou', 'story:xiaopei',
       'story:sanrang', 'briefing:xuyi', 'battle:xuyi', 'story:wine', 'briefing:xiapi', 'battle:xiapi', 'story:dawn',
       'story:yuanmen', 'briefing:pengcheng', 'battle:pengcheng', 'story:floodplan', 'briefing:xiaopeiflood', 'battle:xiaopeiflood',
-      'story:baimen', 'end:chapter9',
+      'story:baimen', 'story:xudu', 'story:heroes', 'briefing:jieji', 'battle:jieji', 'story:honey',
+      'briefing:zhuancheng', 'battle:zhuancheng', 'story:regain', 'end:chapter10',
     ]);
     expect(weaponsForBattle('qingzhou')).toHaveLength(3);
     expect(heroStageAt(ids.indexOf('battle:qingzhou'))).toBe(2);
   });
 
   it('keeps every scenario’s units and marked tiles valid', () => {
-    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD]) {
+    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD, JIEJI, ZHUANCHENG]) {
       const map = parseMap(scenario.map);
       const spawns = scenario.events.flatMap(event => event.do.flatMap(step => step.spawn || []));
       for (const entry of [...scenario.deploy, ...scenario.enemies, ...(scenario.reserve || []), ...spawns]) expect(UNITS[entry.id], entry.id).toBeTruthy();
@@ -1162,8 +1163,9 @@ describe('balance', () => {
     beihai: { easy: 5, normal: 4, hard: 0 }, xuzhou: { easy: 5, normal: 2, hard: 0 },
     xuyi: { easy: 5, normal: 2, hard: 0 }, xiapi: { easy: 5, normal: 3, hard: 0 },
     pengcheng: { easy: 5, normal: 3, hard: 0 }, xiaopeiflood: { easy: 5, normal: 3, hard: 0 },
+    jieji: { easy: 5, normal: 2, hard: 0 }, zhuancheng: { easy: 5, normal: 4, hard: 0 },
   };
-  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD]) {
+  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD, JIEJI, ZHUANCHENG]) {
     for (const difficulty of ['easy', 'normal', 'hard']) {
       it(`${scenario.id} on ${difficulty} ends cleanly`, () => {
         const runs = [100, 107, 114, 121, 128, 135].map(seed => autoPlay(scenario, { difficulty, seed }));

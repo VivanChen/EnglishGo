@@ -536,6 +536,32 @@ export const UNITS = {
     abilities: { strength: 100, leadership: 82, intelligence: 30 },
     sprite: 'lubu', portrait: 'lubu',
   },
+  // Chapter 10: Heroes over Warm Wine. Yuan Shu, the self-made Emperor of
+  // Zhong, running north with an army that has nothing left to eat; Zhu Ling,
+  // who rides with us to keep an eye on Liu Bei for Cao Cao; and Che Zhou,
+  // whom Cao Cao leaves to hold Xuzhou, with orders to kill Liu Bei.
+  yuanshu_jj: {
+    name: '袁術', zi: '公路', title: '仲家皇帝', cls: 'lord', lv: 26, general: true, boss: true, hpBonus: 70,
+    abilities: { strength: 60, leadership: 66, intelligence: 62 },
+    sprite: 'yuanshu', portrait: 'yuanshu',
+  },
+  // His starving soldiers would sooner eat than fight: Liu Bei, Jian Yong or
+  // the strategist beside them can win them over with a meal.
+  hn_hungry: {
+    name: '淮南飢兵', title: '飢兵', generic: true, cls: 'peasant', trait: 'surrender',
+    abilities: { strength: 40, leadership: 24, intelligence: 30 },
+    sprite: 'hn_hungry', portrait: 'hn_soldier',
+  },
+  zhuling: {
+    name: '朱靈', zi: '文博', title: '曹軍監軍', cls: 'cavalry', lv: 24, general: true, hpBonus: 20,
+    abilities: { strength: 78, leadership: 76, intelligence: 60 },
+    sprite: 'zhuling', portrait: 'zhuling',
+  },
+  chezhou: {
+    name: '車冑', title: '徐州刺史', cls: 'cavalry', lv: 27, general: true, boss: true, hpBonus: 44,
+    abilities: { strength: 74, leadership: 66, intelligence: 50 },
+    sprite: 'chezhou', portrait: 'chezhou',
+  },
   // Conjured at Zhang Bao's altars; they fall back into paper when their altar breaks.
   paper_soldier: {
     name: '紙人兵', title: '妖術', cls: 'infantry', trait: 'paper', hpBonus: -34,
@@ -572,4 +598,7 @@ export const SPEAKERS = {
   hnscout: { name: '淮南探馬', portrait: 'hn_soldier' },
   danyang: { name: '丹陽兵', portrait: 'dy_soldier' },
   guojia: { name: '郭嘉', portrait: 'guojia' },
+  xiandi: { name: '漢獻帝', portrait: 'xiandi' },
+  dongcheng: { name: '董承', portrait: 'dongcheng' },
+  cook: { name: '庖人' },
 };

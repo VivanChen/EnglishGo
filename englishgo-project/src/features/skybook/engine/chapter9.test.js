@@ -34,9 +34,9 @@ const lull = state => {
 describe('chapter 9', () => {
   it('runs from the dawn after the night raid through Pengcheng and the flood to the White Gate Tower', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
-    expect(ids.slice(ids.indexOf('story:dawn'))).toEqual([
+    expect(ids.slice(ids.indexOf('story:dawn'), ids.indexOf('story:baimen') + 1)).toEqual([
       'story:dawn', 'story:yuanmen', 'briefing:pengcheng', 'battle:pengcheng', 'story:floodplan',
-      'briefing:xiaopeiflood', 'battle:xiaopeiflood', 'story:baimen', 'end:chapter9',
+      'briefing:xiaopeiflood', 'battle:xiaopeiflood', 'story:baimen',
     ]);
   });
 

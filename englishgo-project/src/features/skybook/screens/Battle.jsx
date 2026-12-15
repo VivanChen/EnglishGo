@@ -440,7 +440,21 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           for (const spot of fx.tiles) burst(spot.x, spot.y, 'smoke');
           if (unit) float(unit, '關門', 'buff');
           play('gong');
-          setBanner({ title: '城門關上了', sub: '城外的敵軍再也進不來了', side: 'player' });
+          setBanner({ title: '城門關上了', sub: fx.sub || '城外的敵軍再也進不來了', side: 'player' });
+          await wait(1300);
+          setBanner(null);
+          break;
+        // Our borrowed banners come down (scenario.ruse): we struck first, or they saw through us.
+        case 'reveal':
+          for (const uid of fx.uids || []) {
+            const ours = find(uid);
+            if (ours) ours.buffs = (ours.buffs || []).filter(buff => buff.type !== 'disguise');
+          }
+          push();
+          play('gong');
+          setBanner(fx.how === 'seen'
+            ? { title: '計謀被識破了', sub: '敵軍認出了我們，開始反擊', side: 'enemy' }
+            : { title: '撕下曹軍旗號', sub: '我軍搶先動手，殺他個措手不及！', side: 'player' });
           await wait(1300);
           setBanner(null);
           break;
@@ -1098,7 +1112,9 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   // Exits glow while anyone we must lead out is still on the field.
   const escortLeft = living(state).some(unit => escorted(state, unit));
   // The gap left open glows while anyone is still running for it.
-  const runnersLeft = living(state).some(unit => unit.side === 'enemy' && unit.ai?.type === 'flee');
+  // The way out shows while anyone runs for it, or from the start where a
+  // scenario warns of it (scenario.escapeShown).
+  const runnersLeft = living(state).some(unit => unit.side === 'enemy' && (unit.ai?.type === 'flee' || scenario.escapeShown));
   // Read from the drawn tiles, so an altar's mark goes as soon as it breaks on screen.
   const altarsLeft = standingAltars(state).filter(altar => tiles[altar.y]?.[altar.x] === 'altar');
   const ambushPending = state.marks?.ambush && !state.fired.includes('ambush') && scenario.ambush;
@@ -1122,6 +1138,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   // turn, and sleeping guards that would if woken.
   const danger = useMemo(() => {
     if (!ordering || !selected || selected.side !== 'player') return null;
+    // Under the enemy's own banners (scenario.ruse) nobody strikes us first.
+    if (selected.buffs?.some(buff => buff.type === 'disguise')) return { disguised: true };
     const spot = key(selected.x, selected.y);
     const awake = threatMap(state, 'enemy', { assumeAwake: false }).get(spot) || 0;
     const all = threatMap(state).get(spot) || 0;
@@ -1224,6 +1242,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
                   : <span className="sb-unit-buff is-bind" title={`被拖住：移動 −${BIND_SLOW}`}>緩</span>)}
                 {warded(state, unit) && <span className="sb-unit-buff is-ward" title="妖術護體">護</span>}
                 {unit.buffs?.some(buff => buff.type === 'unhorsed') && <span className="sb-unit-buff is-down" title="失去赤兔馬：移動下降，站在水裡無雙失效">徒</span>}
+                {unit.buffs?.some(buff => buff.type === 'disguise') && <span className="sb-unit-buff is-disguise" title="假扮曹軍：敵軍把我們當成自己人，不會攻擊">曹</span>}
                 {unit.side === 'enemy' && willing(state, unit) && <span className="sb-unit-buff is-turn" title="願意倒戈：讓劉備、簡雍或軍師站到身邊勸降">倒</span>}
               </span>
               <span className="sb-unit-hp"><i style={{ width: `${pct}%` }} className={pct < 35 ? 'is-low' : ''}/></span>
@@ -1328,7 +1347,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 // ─── Pieces ──────────────────────────────────────────────────────────────────
 
 // Where the unit stands, as the enemy will see it next turn.
-function DangerLine({ awake, sleeping, vital, name }) {
+function DangerLine({ awake, sleeping, vital, name, disguised }) {
+  if (disguised) return <p className="sb-danger is-safe" role="status"><b aria-hidden="true">✓</b>假扮曹軍：只要我軍不先動手，敵軍就不會攻擊這裡。</p>;
   if (awake) {
     return <p className={`sb-danger ${vital ? 'is-vital' : 'is-warn'}`} role="status">
       <b aria-hidden="true">⚠</b>下回合有 {awake} 隊敵軍打得到這裡{vital ? `，${name}撤退就會敗北！` : '。'}</p>;
@@ -1454,6 +1474,7 @@ function buffText(buff, state, profile) {
   if (buff.type === 'panic') return `混亂・攻擊、防禦 −${Math.round(PANIC * 100)}%`;
   if (buff.type === 'drunk') return `醉酒・攻擊 +${Math.round(DRUNK.atk * 100)}%，防禦 −${Math.round(DRUNK.def * 100)}%，移動 −${DRUNK.mov}（還有 ${buff.turns} 回合，「回春」可以醒酒）`;
   if (buff.type === 'unhorsed') return `失去赤兔馬・移動 −${UNHORSED}；兩人包夾就能破他的無雙，站在水裡時無雙完全失效`;
+  if (buff.type === 'disguise') return '假扮曹軍・敵軍把我們當成自己人，不會攻擊；我軍一出手，旗號就會被識破';
   if (buff.type === 'desperate') return `死戰・退路被堵死，攻擊 +${Math.round(DESPERATE * 100)}%`;
   if (buff.type === 'shield') return `天書護陣・受到的傷害 −${Math.round(buff.amount * 100)}%，到下個我方回合`;
   if (buff.type === 'bind') return buff.hold === 'root' ? '定身・被天書鎖鏈纏住，不能移動' : `定身・被天書鎖鏈拖住，移動 −${BIND_SLOW}`;

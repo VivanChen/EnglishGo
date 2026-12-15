@@ -13,7 +13,7 @@ import { weaponsForBattle } from '../data/weapons.js';
 import { issuedKit, kitFor, trainGear } from './gear.js';
 import { collectTreasures } from './treasures.js';
 import { burnable, firesArrows, spreadTargets } from './fire.js';
-import { DIFFICULTY, FLOOD, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, effective, expFor, flankers, inRange, rollDamage, skybookGuards, spellAmount, thunderDamage, thunderSplash, weaponOf, wet } from './combat.js';
+import { DIFFICULTY, FLOOD, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, disguised, effective, expFor, flankers, inRange, rollDamage, skybookGuards, spellAmount, thunderDamage, thunderSplash, weaponOf, wet } from './combat.js';
 import { escapeField, planAlly, planTurn, threatMap } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, tilesWithin, unitAt } from './grid.js';
 
@@ -61,6 +61,10 @@ export function createBattle(scenario, {
     flood: scenario.flood ? { level: 0, max: scenario.flood.max || 3, open: null, by: null, raised: 0 } : null,
     // Lü Bu's men leave the townsfolk alone (scenario.spareCivilians).
     ...(scenario.spareCivilians ? { spareCivilians: true } : {}),
+    // We come under the enemy's own banners (scenario.ruse): `lured` is the turn
+    // the officer we drew out came out, `revealed` how the ruse came out
+    // ('struck' or 'seen'), `at` the turn it did. See unmask.
+    ruse: scenario.ruse ? { lured: null, revealed: null, at: null } : null,
     campaign: { ...campaign },
     nextUid: 1,
   };
@@ -73,6 +77,7 @@ export function createBattle(scenario, {
     return { ...merged, ...kitFor(entry.id, { entry: roster[entry.id], armory, forged: weapons, lv: deployLevel(merged) }) };
   };
   for (const deploy of scenario.deploy) addUnit(state, { ...armed(deploy), heroStage: deploy.id === 'hero' ? heroStage : 0 });
+  if (state.ruse) for (const unit of state.units.filter(other => other.side === 'player')) unit.buffs.push({ type: 'disguise', turns: 999 });
   // Officers an event brings in later carry their saved level, equipment and
   // weapon just like those deployed at the start.
   state.reserve = Object.fromEntries((scenario.reserve || []).map(entry => [entry.id, armed(entry)]));
@@ -156,8 +161,10 @@ function matches(state, when, trigger) {
     const unit = findUnit(state, tag);
     return Boolean(unit && !unit.out && unit.hp < unit.stats.maxHp * share);
   }
+  // A unit standing in a stretch of the map: ours once one of ours has acted,
+  // the enemy's (when.enter.side 'enemy') once one of theirs has marched.
   if (when.enter) {
-    if (!trigger.acted) return false;
+    if (!(trigger.acted || (trigger.marched && when.enter.side === 'enemy'))) return false;
     const [x1, y1, x2, y2] = when.enter.rect;
     return living(state).some(unit => unit.side === (when.enter.side || 'player') && (!when.enter.who || [].concat(when.enter.who).includes(unit.id))
       && unit.x >= x1 && unit.x <= x2 && unit.y >= y1 && unit.y <= y2);
@@ -180,6 +187,7 @@ function matches(state, when, trigger) {
   if (when.sobered) return trigger.sobered === when.sobered;
   if (when.flooded) return Boolean(trigger.flooded);
   if (when.turned) return when.turned === true ? Boolean(trigger.turned) : trigger.turned === when.turned;
+  if (when.revealed) return when.revealed === true ? Boolean(trigger.revealed) : trigger.revealed === when.revealed;
   return false;
 }
 
@@ -281,6 +289,15 @@ function applyStep(state, step) {
       state.fx.push({ type: 'flee', uid: unit.uid, text: '收兵' });
     }
   }
+  // Swings open gates shut again, wherever nobody stands in the gateway
+  // (`closeText`: what the banner says, if not that the enemy is shut out).
+  if (step.close) {
+    const closed = step.close.filter(spot => state.map.tiles[spot.y]?.[spot.x] === 'gate' && !unitAt(state, spot.x, spot.y));
+    for (const spot of closed) state.map.tiles[spot.y][spot.x] = 'shut';
+    if (closed.length) state.fx.push({ type: 'close', tiles: closed.map(({ x, y }) => ({ x, y })), ...(step.closeText ? { sub: step.closeText } : {}) });
+  }
+  // The officer a ruse was meant to draw out has come out (scenario.ruse).
+  if (step.lure && state.ruse && state.ruse.lured == null) state.ruse.lured = state.turn;
   // The order to break the dike, when nobody of ours has done it yet.
   if (step.flood) openDam(state, null);
   if (step.flag) { state.flags[step.flag] = true; runEvents(state, { flag: step.flag }); }
@@ -436,6 +453,7 @@ export function useTactic(input, uid, targetUid = null) {
   unit.momentum = 0;
   state.stats.tactics = (state.stats.tactics || 0) + 1;
   state.fx.push({ type: 'tactic', uid, tactic: id, grade: tactic.grade, targets: picked.map(other => other.uid) });
+  if (tactic.kind === 'roar') unmask(state, 'struck');
   if (tactic.kind === 'sweep') {
     for (const foe of picked) {
       if (state.outcome || unit.out) break;
@@ -469,6 +487,7 @@ export function useTactic(input, uid, targetUid = null) {
 // `follow` is the share of a weapon's second blow (see WEAPONS.follow);
 // `sweep` is the share each foe takes from a sweeping tactic.
 function strike(state, attacker, defender, { counter = false, follow = 0, sweep = 0 } = {}) {
+  if (!counter && attacker.side === 'player' && defender.side === 'enemy') unmask(state, 'struck');
   const flank = counter ? 0 : flankers(state, attacker, defender);
   const { dmg, crit } = rollDamage(state, attacker, defender, { counter, scale: follow || sweep || 1 });
   if (CLASSES[attacker.cls].magic && !counter && attacker.charms > 0) attacker.charms -= 1;
@@ -642,6 +661,27 @@ function conjure(state) {
     uids.push(unit.uid);
   });
   if (uids.length) state.fx.push({ type: 'spawn', uids, conjured: true });
+}
+
+// ─── A ruse ────────────────────────────────────────────────────────────────
+// We come under the enemy's own banners (scenario.ruse): they take every unit
+// of ours for a friend and strike none (buff 'disguise', see ai.js) until one
+// of ours strikes first (an attack, a duel, a strategy or roar at them), or
+// until the officer we drew out (step 'lure') has had `ruse.patience` more
+// turns to look us over. Either way every banner comes down at once, and
+// events with `when: { revealed }` run: 'struck' if we struck first, 'seen'
+// if they saw through us.
+function unmask(state, how) {
+  if (!state.ruse || state.ruse.revealed) return;
+  state.ruse.revealed = how;
+  state.ruse.at = state.turn;
+  const uids = [];
+  for (const unit of state.units.filter(other => other.side === 'player' && disguised(other))) {
+    unit.buffs = unit.buffs.filter(buff => buff.type !== 'disguise');
+    uids.push(unit.uid);
+  }
+  state.fx.push({ type: 'reveal', how, uids });
+  runEvents(state, { revealed: how });
 }
 
 // ─── Barring a gate ────────────────────────────────────────────────────────
@@ -889,6 +929,7 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
   const unit = byUid(state, uid), target = byUid(state, targetUid);
   if (!canAct(state, unit) || !canCast(unit, spellId) || !target || !spellTargets(state, unit, spellId).some(other => other.uid === targetUid)) return input;
   unit.sp -= SPELLS[spellId].cost;
+  if (SPELLS[spellId].target === 'enemy') unmask(state, 'struck');
   if (word) state.words.push({ ...word, spell: spellId });
   gainMomentum(state, unit, MOMENTUM.cast);
   const amount = spellAmount(state, unit, spellId, target, power);
@@ -1090,6 +1131,7 @@ export function resolveDuel(input, heroUid, foeUid, won, words = []) {
   // An ally's duel is the one allyStep stopped for.
   const allied = state.phase === 'ally' && state.pendingDuel?.hero === heroUid && state.pendingDuel?.foe === foeUid;
   if (!(allied || canAct(state, hero)) || !duel || foe.out) return input;
+  unmask(state, 'struck');
   state.pendingDuel = null;
   state.duels.push(`${duel.hero}:${duel.foe}`);
   state.words.push(...words.map(word => ({ ...word, duel: true })));
@@ -1146,6 +1188,10 @@ export function endPlayerPhase(input) {
   state.fx = [];
   if (state.phase !== 'player' || state.outcome) return input;
   for (const unit of state.units) { unit.from = null; if (commandable(unit)) { unit.acted = true; unit.moved = true; } }
+  // The officer we drew out has looked at us long enough.
+  const patience = scenarioOf(state).ruse?.patience;
+  if (state.ruse?.lured != null && patience != null && state.turn >= state.ruse.lured + patience) unmask(state, 'seen');
+  if (state.outcome) return state;
   const allies = living(state).filter(unit => unit.ally);
   if (!allies.length) return startEnemyPhase(state);
   state.phase = 'ally';
@@ -1294,6 +1340,7 @@ export function enemyStep(input) {
     runEvents(state, { cornered: true });
   }
   walk(state, unit, plan.to);
+  runEvents(state, { marched: true });
   const act = plan.act;
   if (act?.type === 'attack') {
     const target = byUid(state, act.target);

@@ -130,6 +130,15 @@ export const EQUIPS = {
     name: '歌風筑', en: 'Song of the Great Wind', text: '漢高祖劉邦回到家鄉沛縣，擊筑高唱〈大風歌〉時用的樂器。防禦 +2；我方回合開始時，持有者與身旁 2 格內的我方部隊氣勢 +10。',
     source: '在小沛城外河邊的歌風臺結束行動', def: 2, rouse: 10,
   },
+  // Chapter 10.
+  honghuFeather: {
+    name: '鴻鵠羽', en: "The Swan's Feather", text: '秦朝末年，陳勝在大澤鄉替人耕田，望著天上的天鵝說：「燕雀安知鴻鵠之志哉！」後來他就在這裡揭竿而起。攻擊 +1、防禦 +1、移動力 +1。',
+    source: '在東邊大澤旁的村莊結束行動', atk: 1, def: 1, mov: 1,
+  },
+  suShu: {
+    name: '黃石素書', en: "The Old Man's Book", text: '下邳的圯橋上，年輕的張良替一位老人撿回掉到橋下的鞋子，老人送了他一卷兵書。策略力 +3；我方回合開始時，多恢復 2 點天書值。',
+    source: '在下邳城東的圯橋結束行動', int: 3, spRegen: 2,
+  },
 };
 
 export const learnedSpells = lv => Object.entries(SPELLS).filter(([, spell]) => spell.learn <= lv).map(([id]) => id);

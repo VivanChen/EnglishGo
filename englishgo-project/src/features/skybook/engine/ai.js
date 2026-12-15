@@ -18,11 +18,13 @@
 // Dong Zhuo). The enemy plays the same way on every difficulty.
 // A unit taunted by a roar (data/tactics.js) goes only for whoever roared.
 // Where a scenario spares the townsfolk (state.spareCivilians), rebels leave
-// villagers alone: only the flood or the fire can hurt them there.
+// villagers alone: only the flood or the fire can hurt them there. Nor do
+// they strike (or wake for) a unit of ours under their own side's banners
+// (buff 'disguise', scenario.ruse) until the ruse is out.
 // Allies (our side, unit.ally) are planned by planAlly at the end of the file.
 import { rnd } from '../../doodle-brawl/engine/rng.js';
 import { CLASSES } from '../data/classes.js';
-import { effective, inRange, previewAttack } from './combat.js';
+import { disguised, effective, inRange, previewAttack } from './combat.js';
 import { distanceField, key, living, manhattan, reachable, terrainAt, terrainKey } from './grid.js';
 import { fireDanger } from './fire.js';
 
@@ -56,7 +58,7 @@ export function isAwake(state, unit) {
   if (unit.hp < unit.stats.maxHp) return true;
   // Where the townsfolk are spared (scenario.spareCivilians) they rouse nobody.
   if (ai.radius != null && living(state).some(other => other.side !== unit.side && manhattan(other, unit) <= ai.radius
-    && !(state.spareCivilians && CLASSES[other.cls].kind === 'civ'))) return true;
+    && !(state.spareCivilians && CLASSES[other.cls].kind === 'civ') && !disguised(other))) return true;
   return false;
 }
 
@@ -72,8 +74,9 @@ export function enemyMoveRange(state, unit, awake = isAwake(state, unit)) {
 export function planTurn(state, unit) {
   const ai = unit.ai || (unit.ai = { type: 'charge', post: { x: unit.x, y: unit.y } });
   const taunter = tauntedBy(state, unit);
+  // Nobody strikes a unit of ours under the enemy's own banners (scenario.ruse).
   const foes = taunter ? [taunter] : living(state).filter(other => other.side !== unit.side
-    && !(state.spareCivilians && CLASSES[other.cls].kind === 'civ'));
+    && !(state.spareCivilians && CLASSES[other.cls].kind === 'civ') && !disguised(other));
   if (!foes.length) return { to: null, act: null };
   const awake = isAwake(state, unit);
   if (awake) ai.awake = true;

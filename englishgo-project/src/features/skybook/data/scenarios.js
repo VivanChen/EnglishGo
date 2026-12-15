@@ -3998,9 +3998,486 @@ export const XIAOPEI_FLOOD = {
   },
 };
 
+// ─── 第十章 · 截擊袁術 ──────────────────────────────────────────────────────
+// Yuan Shu made himself Emperor of Zhong, ate his lands bare, and now marches
+// north to hand his title to his brother Yuan Shao. Liu Bei, with Cao Cao's
+// men under Zhu Ling, blocks the road. Ji Ling leads the van: Zhang Fei can
+// finish him in a duel. Yuan Shu's starving soldiers (hn_hungry) can be won
+// over with a meal (招降). Once Ji Ling falls, or on turn JIEJI_DASH, Yuan
+// Shu runs for the roads north (ai 'flee'): if he reaches one of the escape
+// tiles he is through, and the battle is lost. Bring his troops below
+// JIEJI_RETREAT and he turns back south.
+export const JIEJI_DASH = 8;
+const JIEJI_RETREAT = 0.4;
+const JIEJI_SWIFT = 10;
+const JILING_LAST_DUEL = 0.7;
+const JIEJI_FED = 3;
+export const JIEJI = {
+  id: 'jieji',
+  chapter: '第十章',
+  title: '截擊袁術',
+  en: 'Cutting Off Yuan Shu',
+  bg: 'jieji',
+  map: [
+    'mmmmmh.=.hmmf.f',
+    'mmmh...=...hf..',
+    'mmh..c.=.c..h..',
+    'mh.....=......f',
+    'h..f...=...f...',
+    '..ff...=....g_g',
+    '.f....h=h..g__v',
+    '......h=h...g_g',
+    'v.f....=.....g.',
+    '..f..c.=.c..f..',
+    '.h...c===c...h.',
+    'hh.....=.....hh',
+  ],
+  // The roads north to Yuan Shao: the mountain pass, and the trail past the marsh.
+  escape: [{ x: 6, y: 0 }, { x: 7, y: 0 }, { x: 8, y: 0 }, { x: 13, y: 0 }],
+  escapeShown: true,
+  // Dazexiang, the village by the big marsh, where Chen Sheng once ploughed and dreamed.
+  treasure: { x: 14, y: 6, item: 'honghuFeather' },
+  // Where Huainan riders come up the south-east trail on turn 4.
+  ambush: [{ x: 13, y: 9 }, { x: 14, y: 10 }, { x: 12, y: 11 }],
+  deploy: [
+    { id: 'liubei', x: 7, y: 2, lv: 25, minLv: 25 },
+    { id: 'hero', x: 6, y: 1, lv: 25, minLv: 25 },
+    { id: 'guanyu', x: 8, y: 3, lv: 26, minLv: 26 },
+    { id: 'zhangfei', x: 6, y: 3, lv: 26, minLv: 26 },
+    { id: 'jianyong', x: 8, y: 1, lv: 23, minLv: 23 },
+    // The men Cao Cao lent us, and the officer he sent to watch us.
+    { id: 'zhuling', x: 4, y: 3, lv: 25 },
+    { id: 'cc_soldier', x: 3, y: 4, lv: 23 },
+    { id: 'cc_soldier', x: 5, y: 4, lv: 23 },
+    { id: 'cc_archer', x: 5, y: 2, lv: 23 },
+  ],
+  allies: { zhuling: {}, cc_soldier: {}, cc_archer: {} },
+  enemies: [
+    // Ji Ling's van on the road.
+    { id: 'jiling', x: 7, y: 7, lv: 26, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'hn_rider', x: 5, y: 7, lv: 23, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'hn_rider', x: 9, y: 7, lv: 23, notEasy: true, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'hn_rider', x: 10, y: 8, lv: 24, hardOnly: true, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'hn_halberd', x: 6, y: 8, lv: 23, ai: { type: 'hold', radius: 3 } },
+    { id: 'hn_halberd', x: 8, y: 8, lv: 23, ai: { type: 'hold', radius: 3 } },
+    { id: 'hn_archer', x: 7, y: 9, lv: 23, ai: { type: 'hold', radius: 4 } },
+    { id: 'hn_archer', x: 4, y: 9, lv: 23, hardOnly: true, ai: { type: 'hold', radius: 3 } },
+    // The emperor in his carriage, and his guard. He sits tight until Ji Ling
+    // falls or turn JIEJI_DASH comes (events 'jiling-down' and 'dash').
+    { id: 'yuanshu_jj', x: 7, y: 10, lv: 26, ai: { type: 'hold', radius: 1 } },
+    { id: 'hn_halberd', x: 6, y: 10, lv: 24, tag: 'yuguard', ai: { type: 'hold', radius: 2 } },
+    { id: 'hn_halberd', x: 8, y: 10, lv: 24, tag: 'yuguard', ai: { type: 'hold', radius: 2 } },
+    { id: 'hn_archer', x: 7, y: 11, lv: 24, tag: 'yuguard', notEasy: true, ai: { type: 'hold', radius: 3 } },
+    { id: 'hn_rider', x: 9, y: 10, lv: 24, tag: 'yuguard', hardOnly: true, ai: { type: 'hold', radius: 2 } },
+    // Starving soldiers, straggling along beside the column: too weak to
+    // march on anyone, they only lash out at whoever comes right up to them.
+    { id: 'hn_hungry', x: 4, y: 6, lv: 19, ai: { type: 'hold', radius: 1 } },
+    { id: 'hn_hungry', x: 10, y: 6, lv: 19, ai: { type: 'hold', radius: 1 } },
+    { id: 'hn_hungry', x: 3, y: 8, lv: 19, ai: { type: 'hold', radius: 1 } },
+    { id: 'hn_hungry', x: 11, y: 9, lv: 19, ai: { type: 'hold', radius: 1 } },
+    { id: 'hn_hungry', x: 2, y: 10, lv: 19, ai: { type: 'hold', radius: 1 } },
+  ],
+  win: { defeat: 'yuanshu_jj', text: '擊退袁術' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 16,
+  par: 10,
+  objectives: {
+    win: `擊退袁術（兵力打到 ${Math.round(JIEJI_RETREAT * 100)}% 以下）`,
+    lose: '劉備或軍師撤退／袁術衝出北邊的退路／超過 16 回合',
+  },
+  bonus: [
+    { id: 'duel', text: '張飛在單挑中擊敗紀靈', check: state => Boolean(state.flags.duel_jiling) },
+    { id: 'fed', text: `招降 ${JIEJI_FED} 名以上的淮南飢兵`, check: state => state.stats.recruited >= JIEJI_FED },
+    { id: 'pass', text: '袁術連北邊的山口都沒能靠近', check: state => !state.flags.pass_breached },
+    { id: 'swift', text: `${JIEJI_SWIFT} 回合內獲勝`, check: state => state.turn <= JIEJI_SWIFT },
+    { id: 'treasure', text: '找到東邊大澤旁村莊裡的鴻鵠羽', check: state => Boolean(state.treasure?.found) },
+  ],
+  flags: state => ({
+    jiling_slain: Boolean(state.flags.duel_jiling),
+    hungry_fed: state.stats.recruited >= JIEJI_FED,
+  }),
+  duels: [
+    {
+      hero: 'zhangfei', foe: 'jiling',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * JILING_LAST_DUEL,
+      locked: `紀靈：「黑臉的，先過了我的騎兵再說！」（讓紀靈兵力低於 ${Math.round(JILING_LAST_DUEL * 100)}% 後，張飛攻擊他就能單挑）`,
+      intro: [
+        T('jiling', '張飛！盱眙城下，你二哥讓我丟了刀。今天，我要從你身上討回來！'),
+        T('zhangfei', '少囉嗦！俺老張的蛇矛，可沒二哥那麼客氣！'),
+      ],
+      win: [
+        { who: 'narrator', text: '兩人交手不到十個回合，張飛大喝一聲，一矛把紀靈刺下馬來。' },
+        T('zhangfei', '哈！淮南第一大將？不過如此！'),
+        T('yuanshu_jj', '紀靈——！'),
+      ],
+      lose: [T('jiling', '哈哈！張翼德，原來你也不過如此！'), T('zhangfei', '可惡……再來！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('頭好暈……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    liubei: [T('liubei', '備……先退一步……'), T('guanyu', '大哥！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……這群淮南兵，怎麼越打越多！')],
+    jianyong: JIANYONG_OUT,
+    zhuling: [T('zhuling', '玄德公，朱靈先退一步。丞相那邊，我會照實稟報。')],
+    cc_soldier: [T('cc_soldier', '朱將軍，小的頂不住了……')],
+    cc_archer: [T('cc_soldier', '箭……射完了……')],
+    jiling: [T('jiling', '主公……紀靈……盡力了……'), { who: 'narrator', text: '紀靈從馬上摔了下來，再也沒有站起來。' }],
+    yuanshu_jj: [T('yuanshu_jj', '朕……朕是天子啊……'), { who: 'narrator', text: '袁術從車駕上滾了下來，被親兵拖著逃回了南方。' }],
+    hn_hungry: [T('hn_hungry', '沒力氣了……')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '徐州北邊的大路上。袁術的「仲家皇帝」車駕，帶著一支餓得東倒西歪的大軍，一路往北走。' },
+          T('yuanshu_jj', '朕的玉璽、朕的龍袍，都要送去給本初！讓開，賣草鞋的！'),
+          T('jiling', '劉備！盱眙那一仗，我紀靈還沒打夠！'),
+          T('zhangfei', '上回是二哥打跑你。這回，換俺老張來！'),
+          T('zhuling', '玄德公，丞相只叫我們跟著你，可沒叫我們替你拚命。'),
+          think('朱靈……曹操派來盯著玄德公的人。'),
+          think('天書說：Hungry men do not want to fight.（餓著肚子的人，不想打仗。）'),
+        ] },
+        { tip: '袁術的「淮南飢兵」餓得走不動了：讓劉備、簡雍或軍師站到他們身邊，選「招降」分他們一口飯吃，他們就會放下兵器回家。' },
+        { tip: `紀靈一倒下，袁術就會往北突圍（最晚第 ${JIEJI_DASH} 回合）：他只要走到地圖北邊紅色的「退路」，就算衝過去了，戰鬥失敗！把袁術的兵力打到 ${Math.round(JIEJI_RETREAT * 100)}% 以下，他就會退回淮南。紀靈兵力低於 ${Math.round(JILING_LAST_DUEL * 100)}% 時，張飛攻擊他就能單挑。` },
+      ],
+    },
+    {
+      id: 'jiling-charge', when: { turn: 2, phase: 'player' }, do: [
+        { say: [T('jiling', '淮南的兒郎們，隨我衝！先砍翻那個黑臉的！'), T('zhangfei', '來得好！')] },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 4, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'hn_rider', side: 'enemy', x: 13, y: 9, lv: 23, ai: { type: 'charge' } },
+          { id: 'hn_rider', side: 'enemy', x: 14, y: 10, lv: 23, ai: { type: 'charge' } },
+          { id: 'hn_rider', side: 'enemy', x: 12, y: 11, lv: 24, hardOnly: true, ai: { type: 'charge' } },
+        ] },
+        { say: [{ who: 'narrator', text: '一隊淮南騎兵，從東南邊大澤旁的小路繞了上來！' }, think('那條小路……也通往北邊！')] },
+      ],
+    },
+    {
+      id: 'fed', when: { recruited: true }, do: [
+        { say: [T('hn_hungry', '有……有飯吃？'), T('liubei', '吃吧。吃飽了，就回家去。'), T('hn_hungry', '當了這麼久的兵，第一次有人分飯給我們……')] },
+      ],
+    },
+    { id: 'jiling-hurt', when: { hpBelow: ['jiling', 0.75] }, do: [{ say: [T('jiling', '……這黑臉的，比關雲長還兇！')] }] },
+    {
+      id: 'jiling-down', when: { defeated: 'jiling' }, do: [
+        { say: [
+          T('yuanshu_jj', '紀……紀靈倒下了？！'),
+          T('yuanshu_jj', '快！調轉車駕，往北衝！衝過去就是本初的地盤了！'),
+          think('袁術要突圍了！絕不能讓他走到北邊的路口！'),
+        ] },
+        { order: { who: 'yuanshu_jj', ai: { type: 'flee', awake: true } } },
+        { wake: 'yuguard' },
+        { tip: '袁術開始往北突圍了！地圖北邊紅色的「退路」就是他要去的地方：讓部隊擋在路上，或乾脆站到「退路」上把路堵死。袁術逃跑時心慌意亂，攻擊、防禦都會下降；被堵死了就會「死戰」。' },
+      ],
+    },
+    {
+      id: 'dash-warning', when: { turn: JIEJI_DASH - 1, phase: 'player' }, if: state => !state.fired.includes('jiling-down'), do: [
+        { say: [think('袁術的車駕在後面動來動去……他等不了多久了。下一回合，他一定會往北衝！')] },
+      ],
+    },
+    {
+      id: 'dash', when: { turn: JIEJI_DASH, phase: 'enemy' }, if: state => !state.fired.includes('jiling-down'), do: [
+        { say: [T('yuanshu_jj', '紀靈這個廢物！朕等不及了——往北衝！')] },
+        { order: { who: 'yuanshu_jj', ai: { type: 'flee', awake: true } } },
+        { wake: 'yuguard' },
+      ],
+    },
+    {
+      id: 'pass', when: { enter: { side: 'enemy', who: 'yuanshu_jj', rect: [0, 0, 14, 2] } }, do: [
+        { flag: 'pass_breached' },
+        { say: [T('yuanshu_jj', '山口就在眼前了！再衝一步，朕就到本初那裡了！'), think('袁術衝到山口了！快擋住他！')] },
+      ],
+    },
+    { id: 'yuanshu-hurt', when: { hpBelow: ['yuanshu_jj', 0.75] }, do: [{ say: [T('yuanshu_jj', '大膽！你們竟敢傷朕的龍體！')] }] },
+    {
+      id: 'cornered', when: { cornered: true }, if: state => state.units.some(unit => unit.id === 'yuanshu_jj' && unit.cornered && !unit.out), do: [
+        { say: [T('yuanshu_jj', '朕……朕是天子！誰敢攔朕的路！'), think('路被堵死了，袁術要拚命了！')] },
+      ],
+    },
+    {
+      id: 'retreat', when: { hpBelow: ['yuanshu_jj', JIEJI_RETREAT] }, do: [
+        { say: [
+          T('yuanshu_jj', '不……不去了！回壽春！快回壽春！'),
+          { who: 'narrator', text: '袁術丟下大半的車馬和糧車，調轉車駕，往南逃回淮南去了。' },
+        ] },
+        { win: '袁術退回淮南' },
+      ],
+    },
+  ],
+  report: {
+    title: 'Scout Report · The North Road',
+    lines: [
+      { en: 'Yuan Shu calls himself emperor, but his army has no food.', zh: '袁術自稱皇帝，可是他的軍隊沒有糧食。' },
+      { en: 'His men are hungry. Give them food, and they will stop fighting.', zh: '他的兵都餓著肚子。給他們東西吃，他們就不打了。' },
+      { en: 'When Ji Ling falls, Yuan Shu will run for the roads in the north.', zh: '紀靈一倒下，袁術就會往北邊的路衝。' },
+      { en: 'On turn four, riders will come up the little road in the southeast.', zh: '第四回合，騎兵會從東南邊的小路上來。' },
+      { en: 'Long ago, a poor farmer looked up at the swans by the big marsh in the east.', zh: '很久以前，一個窮苦的農夫在東邊的大澤旁，抬頭望著天鵝。' },
+    ],
+    glossary: {
+      calls: '稱呼', himself: '他自己', emperor: '皇帝', but: '但是', his: '他的', army: '軍隊', has: '有', no: '沒有',
+      food: '食物；糧食', men: '人們（man 的複數）', are: '是', hungry: '飢餓的', give: '給', them: '他們', and: '而且；就',
+      they: '他們', will: '將會', stop: '停止', fighting: '打仗（fight 的 -ing 形）', when: '當……的時候', falls: '倒下',
+      run: '跑', for: '朝向', the: '這個；那個', roads: '道路（複數）', in: '在……裡', north: '北方', on: '在……時',
+      turn: '回合', four: '四', riders: '騎兵', come: '來', up: '向上', little: '小的', road: '道路', southeast: '東南方',
+      long: '長久地', ago: '以前', a: '一個', poor: '窮苦的', farmer: '農夫', looked: '看（look 的過去式）', at: '向；在',
+      swans: '天鵝（複數）', by: '在……旁邊', big: '大的', marsh: '沼澤', east: '東方',
+    },
+    questions: [
+      {
+        q: '根據軍情，很久以前，一個窮苦的農夫在哪裡抬頭望著天鵝？', options: ['北邊的山口', '東邊的大澤旁', '袁術的大營裡', '西邊的山上'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了大澤鄉的位置！',
+      },
+      {
+        q: '第四回合，騎兵會從哪裡上來？', options: ['北邊的山口', '西邊的山上', '東南邊的小路', '袁術的車駕旁'], answer: 2,
+        reward: 'ambush', rewardText: '天書標出了淮南騎兵繞上來的位置，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第十章 · 賺城斬車冑 ────────────────────────────────────────────────────
+// Cao Cao has written to Che Zhou, his man in Xuzhou, to kill Liu Bei on his
+// way home. Chen Deng warned us and planned the answer: we come by night
+// under Cao Cao's banners (scenario.ruse), and the enemy takes us for
+// friends and strikes nobody of ours until we strike first. Guan Yu or Zhang
+// Fei calling at the gate draws Che Zhou out to greet the "relief" (step
+// 'lure'). The moment our colours show, Chen Deng bars the gate behind him,
+// and Che Zhou runs for the west road to Xu (ai 'flee'): if he gets away, the
+// battle is lost. Strike before he grows suspicious (he sees through us at
+// the end of the turn after he comes out) and his men are thrown into
+// disarray. Strike before anyone calls at the gate, and Che Zhou stays
+// inside with his ambush ready: Chen Deng then opens the gate for us.
+const CHEZHOU_SWIFT = 6;
+const CHEZHOU_LAST_DUEL = 0.6;
+export const ZHUANCHENG = {
+  id: 'zhuancheng',
+  chapter: '第十章',
+  title: '賺城斬車冑',
+  en: 'The Gate by Night',
+  bg: 'nightgate',
+  map: [
+    'vv..c.vvv.c..vv',
+    '.v....=.=....v.',
+    '..c...===...c..',
+    'WWWWWWWSWWWWWWW',
+    '.f.....=.....f.',
+    '..f...===..~...',
+    '=======.=..b..h',
+    '.h..f...=..~...',
+    'hh..c...=..~.f.',
+    '.f......=..~...',
+    '..f.....=..~.f.',
+    '.c......=..~...',
+  ],
+  ruse: { patience: 1 },
+  // The west road to Xu, where Che Zhou runs once he sees he has been fooled.
+  escape: [{ x: 0, y: 5 }, { x: 0, y: 6 }, { x: 0, y: 7 }],
+  escapeShown: true,
+  // Where Guan Yu calls up to the wall.
+  signals: [{ who: 'guanyu', x: 7, y: 5, until: ['gate-call', 'alarm'], label: '叫門' }],
+  // The Yi Bridge east of Xiapi, where young Zhang Liang fetched an old man's shoe.
+  treasure: { x: 11, y: 6, item: 'suShu' },
+  // Where Che Zhou's night riders come back on turn 3.
+  ambush: [{ x: 13, y: 11 }, { x: 14, y: 9 }, { x: 12, y: 8 }],
+  deploy: [
+    { id: 'liubei', x: 6, y: 11, lv: 26, minLv: 26 },
+    { id: 'hero', x: 5, y: 11, lv: 26, minLv: 26 },
+    { id: 'guanyu', x: 7, y: 11, lv: 27, minLv: 27 },
+    { id: 'zhangfei', x: 4, y: 10, lv: 27, minLv: 27 },
+    { id: 'jianyong', x: 6, y: 10, lv: 24, minLv: 24 },
+  ],
+  enemies: [
+    // Che Zhou's ambush in the gatehouse yard, and his archers behind the wall.
+    { id: 'cc_archer', x: 6, y: 2, lv: 25, ai: { type: 'hold', radius: 4 } },
+    { id: 'cc_archer', x: 8, y: 2, lv: 25, notEasy: true, ai: { type: 'hold', radius: 4 } },
+    { id: 'cc_archer', x: 4, y: 2, lv: 26, hardOnly: true, ai: { type: 'hold', radius: 4 } },
+    { id: 'cc_soldier', x: 5, y: 1, lv: 25, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'cc_soldier', x: 9, y: 1, lv: 25, ai: { type: 'guard', leash: 2, radius: 3 } },
+    // His camp on the west road.
+    { id: 'cc_rider', x: 3, y: 7, lv: 25, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_soldier', x: 4, y: 8, lv: 25, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_rider', x: 2, y: 5, lv: 25, notEasy: true, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_archer', x: 1, y: 9, lv: 26, hardOnly: true, ai: { type: 'hold', radius: 3 } },
+  ],
+  win: { defeat: 'chezhou', text: '擊敗車冑' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 14,
+  par: 7,
+  objectives: {
+    win: '擊敗車冑',
+    lose: '劉備或軍師撤退／車冑逃出西邊的退路／超過 14 回合',
+  },
+  bonus: [
+    { id: 'lure', text: '讓關羽或張飛到城門下叫門，騙車冑出城', check: state => state.ruse?.lured != null },
+    { id: 'surprise', text: '車冑起疑之前，搶先動手', check: state => Boolean(state.flags.surprise) },
+    { id: 'duel', text: '關羽在單挑中斬車冑', check: state => Boolean(state.flags.duel_chezhou) },
+    { id: 'swift', text: `${CHEZHOU_SWIFT} 回合內獲勝`, check: state => state.turn <= CHEZHOU_SWIFT },
+    { id: 'treasure', text: '找到下邳城東圯橋上的黃石素書', check: state => Boolean(state.treasure?.found) },
+  ],
+  flags: state => ({
+    chezhou_duel: Boolean(state.flags.duel_chezhou),
+    ruse_clean: Boolean(state.flags.surprise),
+  }),
+  duels: [
+    {
+      hero: 'guanyu', foe: 'chezhou',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * CHEZHOU_LAST_DUEL,
+      locked: `車冑：「關羽？我車冑可不會跟你單打獨鬥！」（讓車冑兵力低於 ${Math.round(CHEZHOU_LAST_DUEL * 100)}% 後，關羽攻擊他就能單挑）`,
+      intro: [
+        T('chezhou', '關雲長！丞相待你們不薄，你們竟敢背叛丞相！'),
+        T('guanyu', '要取我大哥性命的，是你。'),
+      ],
+      win: [
+        { who: 'narrator', text: '車冑挺槍來迎。兩馬一錯，關羽手起刀落，把車冑斬於馬下。' },
+        T('guanyu', '大哥，車冑已除。'),
+      ],
+      lose: [T('chezhou', '哈哈！關羽也不過如此！'), T('guanyu', '……夜色太暗，這一刀看偏了。')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('天太黑了……看不清……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    liubei: [T('liubei', '備……先退一步……'), T('zhangfei', '大哥！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……這甕城裡怎麼藏了這麼多人！')],
+    jianyong: JIANYONG_OUT,
+    chezhou: [T('chezhou', '丞相……車冑……有負所託……'), { who: 'narrator', text: '車冑倒在下邳城外的大路上，再也沒有起來。' }],
+    cc_soldier: [T('cc_soldier', '車將軍……快逃啊！')],
+    cc_archer: [T('cc_soldier', '天太黑，什麼也看不見……')],
+    cc_rider: [T('cc_soldier', '撤！回許都報信！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '深夜，下邳城外。劉備的人馬打著曹軍的旗號，悄悄來到城下。' },
+          T('guanyu', '元龍說，車冑在甕城裡埋了伏兵，只等大哥一進城就動手。'),
+          T('zhangfei', '那俺們就扮成曹兵，騙他出來！'),
+          T('liubei', '雲長、翼德，一切小心。'),
+          think('天書說：At night, a flag can lie.（夜裡，旗子也會說謊。）'),
+          think('只要我們不先動手，車冑的人就會把我們當成自己人。'),
+        ] },
+        { tip: '我軍全都打著曹軍旗號（頭上的「曹」字）：敵軍把我們當成自己人，不會攻擊。可是我軍只要有人出手（攻擊、單挑、對敵人施展天書策略或戰法），旗號就會被識破！' },
+        { tip: '讓關羽或張飛走到城門前發光的「叫門」處，車冑就會開門出城迎接。趁他還沒起疑（出城後的下一回合結束前），先把他和往西的大路圍住，再一起動手，敵軍就會陷入混亂！車冑會往西邊的大路逃回許都，走到「退路」就算逃走，戰鬥失敗。' },
+      ],
+    },
+    {
+      id: 'gate-call', when: { enter: { who: ['guanyu', 'zhangfei'], rect: [6, 4, 8, 5] } }, if: state => !state.ruse?.revealed, do: [
+        { say: [
+          T('guanyu', '（高聲）城上的聽著！曹丞相差張文遠將軍，連夜趕來徐州！快開城門！'),
+          { who: 'narrator', text: '城頭上一陣騷動。過了好一會兒，車冑才探出頭來。' },
+          T('chezhou', '天這麼黑……張將軍怎麼不先派人送個信來？'),
+          T('chendeng', '（城上）車將軍，丞相的兵馬在城外受凍，若是怠慢了，丞相怪罪下來……'),
+          T('chezhou', '……也罷。開城門！本將軍親自出城迎接！'),
+        ] },
+        { open: [{ x: 7, y: 3 }] },
+        { spawn: [
+          { id: 'chezhou', side: 'enemy', x: 7, y: 4, lv: 27, ai: { type: 'hold', radius: 0 } },
+          { id: 'cc_soldier', side: 'enemy', x: 6, y: 4, lv: 25, tag: 'chezhou_guard', ai: { type: 'hold', radius: 1 } },
+          { id: 'cc_soldier', side: 'enemy', x: 8, y: 4, lv: 25, tag: 'chezhou_guard', notEasy: true, ai: { type: 'hold', radius: 1 } },
+        ] },
+        { lure: true },
+        { tip: '車冑出城了，還沒認出我們！趁這一回合和下一回合，先把他身邊和往西的大路圍住，再一起動手。下一回合結束前不動手，他就會起疑。' },
+      ],
+    },
+    {
+      id: 'nudge', when: { turn: 3, phase: 'player' }, if: state => !state.ruse?.revealed && state.ruse?.lured == null, do: [
+        { say: [think('天快亮了……得趕快讓雲長或翼德到城門下叫門！')] },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 3, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'cc_rider', side: 'enemy', x: 13, y: 11, lv: 24, ai: { type: 'charge' } },
+          { id: 'cc_rider', side: 'enemy', x: 14, y: 9, lv: 24, ai: { type: 'charge' } },
+          { id: 'cc_rider', side: 'enemy', x: 12, y: 8, lv: 25, notEasy: true, ai: { type: 'charge' } },
+        ] },
+        { say: [{ who: 'narrator', text: '東南邊傳來馬蹄聲——車冑的巡夜騎兵回來了。' }, think('他們還以為我們是自己人……可是一動手，他們就會從背後殺過來。')] },
+      ],
+    },
+    {
+      id: 'seen', when: { revealed: 'seen' }, do: [
+        { say: [T('chezhou', '等等……張文遠的兵，怎麼一個也不認得？你們……你們是劉備的人！')] },
+      ],
+    },
+    {
+      id: 'surprise', when: { revealed: 'struck' }, if: state => state.ruse?.lured != null, do: [
+        { flag: 'surprise' },
+        { panic: { rect: [3, 2, 11, 7], turns: 2 } },
+      ],
+    },
+    {
+      id: 'unmasked', when: { revealed: true }, if: state => state.ruse?.lured != null, do: [
+        { say: [
+          T('guanyu', '車冑！看清楚了——關某在此！'),
+          T('chezhou', '關……關羽？！中計了！快，退回城裡！'),
+          T('chendeng', '（城上）車冑！城門，我陳登已經關上了！'),
+          T('chezhou', '陳元龍，你……！往西走，回許都找丞相！'),
+        ] },
+        { close: [{ x: 7, y: 3 }], closeText: '陳登關上了城門，車冑回不了城了' },
+        { order: { who: 'chezhou', ai: { type: 'flee', awake: true } } },
+        { wake: true },
+        { tip: '車冑往西邊的大路逃了！別讓他走到地圖西邊紅色的「退路」。' },
+      ],
+    },
+    {
+      id: 'alarm', when: { revealed: true }, if: state => state.ruse?.lured == null, do: [
+        { say: [
+          { who: 'narrator', text: '城頭上，有人認出了關羽的大刀。' },
+          T('chezhou', '（城上）城外的不是曹軍，是劉備的人！弓箭手，放箭！'),
+          T('chendeng', '（城上）計被看穿了……雲長、翼德，我替你們打開城門，殺進來吧！'),
+        ] },
+        { open: [{ x: 7, y: 3 }] },
+        { spawn: [{ id: 'chezhou', side: 'enemy', x: 7, y: 1, lv: 27, ai: { type: 'guard', leash: 2, radius: 3 } }] },
+        { wake: true },
+        { tip: '車冑躲在城裡，甕城裡還有伏兵。從城門殺進去，擊敗車冑！' },
+      ],
+    },
+    {
+      id: 'chezhou-cornered', when: { cornered: true }, if: state => state.units.some(unit => unit.id === 'chezhou' && unit.cornered && !unit.out), do: [
+        { say: [T('chezhou', '前無去路……好，我跟你們拚了！')] },
+      ],
+    },
+    { id: 'chezhou-hurt', when: { hpBelow: ['chezhou', 0.6] }, do: [{ say: [T('chezhou', '丞相……丞相會替我報仇的！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · Xiapi by Night',
+    lines: [
+      { en: 'Che Zhou waits inside the gate with hidden men.', zh: '車冑帶著伏兵，在城門裡面等著。' },
+      { en: 'At night, a flag can lie. They will think we are friends.', zh: '夜裡，旗子也會說謊。他們會以為我們是自己人。' },
+      { en: 'Call at the gate, and Che Zhou will come out.', zh: '到城門下叫門，車冑就會出來。' },
+      { en: 'On turn three, his night riders will come back from the southeast.', zh: '第三回合，他的巡夜騎兵會從東南邊回來。' },
+      { en: 'Long ago, an old man dropped his shoe from the little bridge in the east, and a young man brought it back.', zh: '很久以前，一位老人的鞋子從東邊的小橋上掉了下去，一個年輕人替他撿了回來。' },
+    ],
+    glossary: {
+      waits: '等待', inside: '在……裡面', the: '這個；那個', gate: '城門', with: '帶著', hidden: '隱藏的', men: '人們（man 的複數）',
+      at: '在', night: '夜晚', a: '一個；一面', flag: '旗子', can: '能夠；可能', lie: '說謊', they: '他們', will: '將會',
+      think: '以為；認為', we: '我們', are: '是', friends: '朋友（複數）', call: '叫；喊', and: '而且；就', come: '來',
+      out: '出來', on: '在……時', turn: '回合', three: '三', his: '他的', riders: '騎兵', back: '回來', from: '從',
+      southeast: '東南方', long: '長久地', ago: '以前', an: '一位；一個', old: '老的', man: '人；男人',
+      dropped: '掉下（drop 的過去式）', shoe: '鞋子', little: '小的', bridge: '橋', in: '在……裡', east: '東方',
+      young: '年輕的', brought: '帶來（bring 的過去式）', it: '它',
+    },
+    questions: [
+      {
+        q: '根據軍情，很久以前，老人的鞋子從哪裡掉了下去？', options: ['城門上', '東邊的小橋上', '西邊的大路上', '車冑的家裡'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了圯橋的位置！',
+      },
+      {
+        q: '第三回合，巡夜騎兵會從哪裡回來？', options: ['城裡', '西邊的大路', '東南邊', '北門'], answer: 2,
+        reward: 'ambush', rewardText: '天書標出了巡夜騎兵回來的位置，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
 export const SCENARIOS = {
   zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU, yingchuan: YINGCHUAN, guangzong: GUANGZONG, quyang: QUYANG,
   openside: OPENSIDE, wancheng: WANCHENG, anxi: ANXI, yuyang: YUYANG, sishui: SISHUI, hulao: HULAO,
   panhe: PANHE, jieqiao: JIEQIAO, beihai: BEIHAI, xuzhou: XUZHOU, xuyi: XUYI, xiapi: XIAPI,
-  pengcheng: PENGCHENG, xiaopeiflood: XIAOPEI_FLOOD,
+  pengcheng: PENGCHENG, xiaopeiflood: XIAOPEI_FLOOD, jieji: JIEJI, zhuancheng: ZHUANCHENG,
 };

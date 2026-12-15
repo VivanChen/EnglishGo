@@ -4,9 +4,10 @@
 // keep out of the fire's way, break any altar it can reach, chase down a
 // leader who runs for the gap (the leaders stand in it) and send whoever can
 // climb up to the gatehouse, bar a gate held open, sober up a drunk friend,
-// talk round an officer ready to change sides, and break a dike once the
-// villagers are out", plus a plain use of each officer's tactic once its
-// gauge is full.
+// talk round an officer ready to change sides, break a dike once the
+// villagers are out, and under borrowed banners hold every blow until the
+// officer we came for is out and ringed", plus a plain use of each
+// officer's tactic once its gauge is full.
 import { CLASSES } from '../data/classes.js';
 import { SPELL_POWER } from '../data/spells.js';
 import { TACTICS, tacticOf } from '../data/tactics.js';
@@ -31,6 +32,32 @@ const runner = state => {
 function moveTo(state, unit, tile) {
   if (tile.x === unit.x && tile.y === unit.y) return state;
   return moveUnit(state, unit.uid, tile.x, tile.y);
+}
+
+// Under borrowed banners (scenario.ruse) nobody strikes before the officer we
+// came for is out. Until then the leaders walk to the road he would run by
+// and the fighters gather by the gate the signal points at; the turn he
+// comes out they close round him, and the blow falls the turn after.
+function hush(state, unit) {
+  const ruse = state.ruse;
+  if (!ruse || ruse.revealed || (ruse.lured != null && ruse.lured < state.turn)) return null;
+  const goal = scenarioOf(state).win?.defeat;
+  const mark = living(state).find(other => other.side === 'enemy' && (other.id === goal || other.tag === goal));
+  if (careful(unit)) {
+    const open = (state.escape || []).filter(spot => !living(state).some(other => other.uid !== unit.uid && other.x === spot.x && other.y === spot.y));
+    if (open.some(spot => spot.x === unit.x && spot.y === unit.y)) return waitUnit(state, unit.uid);
+    return waitUnit(stepToward(state, unit, open.length ? open : [unit]), unit.uid);
+  }
+  // Everyone waits a little way off the gate; whoever calls at it goes up
+  // once the leaders hold the road.
+  const staging = (scenarioOf(state).signals || []).map(({ x, y }) => ({ x, y: y + 3 }));
+  const calls = (scenarioOf(state).signals || []).some(signal => signal.who === unit.id);
+  if (calls && !mark) {
+    const leaders = living(state).filter(other => other.side === 'player' && careful(other));
+    const placed = leaders.every(leader => (state.escape || []).some(spot => manhattan(spot, leader) <= 1));
+    if (placed || state.turn >= 4) return null;
+  }
+  return waitUnit(stepToward(state, unit, mark ? [mark] : staging.length ? staging : [unit]), unit.uid);
 }
 
 // Tiles the fire takes at its next spread.
@@ -63,13 +90,15 @@ function bestStrike(state, unit) {
   const altars = standingAltars(state);
   // A leader about to slip away is worth walking into danger for.
   const chased = runner(state);
+  // The first blow from under borrowed banners falls on men who took us for friends.
+  const surprise = state.ruse && !state.ruse.revealed;
   let best = null;
   for (const tile of reach) {
     const risk = threat.get(key(tile.x, tile.y)) || 0;
     if (danger.has(key(tile.x, tile.y))) continue;
     const placed = { ...unit, x: tile.x, y: tile.y, moveDist: tile.steps };
     for (const foe of foes) {
-      if (risk > (chased?.uid === foe.uid && !careful(unit) ? limit + 3 : limit)) continue;
+      if (!surprise && risk > (chased?.uid === foe.uid && !careful(unit) ? limit + 3 : limit)) continue;
       if (!inRange(state, placed, foe)) continue;
       const preview = previewAttack(state, placed, foe);
       if (unit.trait === 'skybook' && !preview.sure) continue;
@@ -185,6 +214,8 @@ function act(state, unit, seed) {
     }
     return waitUnit(moved, unit.uid);
   }
+  const hushed = hush(state, unit);
+  if (hushed) return hushed;
   // A unit a pending signal waits for (Liu Bei and the gong at Qingzhou) heads there.
   const signals = (scenario.signals || []).filter(signal => signal.who === unit.id && !signal.until?.some(id => state.fired.includes(id)));
   if (signals.length) {
