@@ -1140,6 +1140,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     if (!ordering || !selected || selected.side !== 'player') return null;
     // Under the enemy's own banners (scenario.ruse) nobody strikes us first.
     if (selected.buffs?.some(buff => buff.type === 'disguise')) return { disguised: true };
+    // Nor one the enemy is under orders to take unharmed (scenario.spare).
+    if (selected.buffs?.some(buff => buff.type === 'spared')) return { spared: true };
     const spot = key(selected.x, selected.y);
     const awake = threatMap(state, 'enemy', { assumeAwake: false }).get(spot) || 0;
     const all = threatMap(state).get(spot) || 0;
@@ -1243,6 +1245,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
                 {warded(state, unit) && <span className="sb-unit-buff is-ward" title="妖術護體">護</span>}
                 {unit.buffs?.some(buff => buff.type === 'unhorsed') && <span className="sb-unit-buff is-down" title="失去赤兔馬：移動下降，站在水裡無雙失效">徒</span>}
                 {unit.buffs?.some(buff => buff.type === 'disguise') && <span className="sb-unit-buff is-disguise" title="假扮曹軍：敵軍把我們當成自己人，不會攻擊">曹</span>}
+                {unit.buffs?.some(buff => buff.type === 'spared') && <span className="sb-unit-buff is-spared" title="曹操有令：誰也不許傷他，敵軍不會攻擊">令</span>}
                 {unit.side === 'enemy' && willing(state, unit) && <span className="sb-unit-buff is-turn" title="願意倒戈：讓劉備、簡雍或軍師站到身邊勸降">倒</span>}
               </span>
               <span className="sb-unit-hp"><i style={{ width: `${pct}%` }} className={pct < 35 ? 'is-low' : ''}/></span>
@@ -1347,8 +1350,9 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
 // ─── Pieces ──────────────────────────────────────────────────────────────────
 
 // Where the unit stands, as the enemy will see it next turn.
-function DangerLine({ awake, sleeping, vital, name, disguised }) {
+function DangerLine({ awake, sleeping, vital, name, disguised, spared }) {
   if (disguised) return <p className="sb-danger is-safe" role="status"><b aria-hidden="true">✓</b>假扮曹軍：只要我軍不先動手，敵軍就不會攻擊這裡。</p>;
+  if (spared) return <p className="sb-danger is-safe" role="status"><b aria-hidden="true">✓</b>曹操有令：敵軍不會攻擊{name}，只有{name}出手時才會反擊。</p>;
   if (awake) {
     return <p className={`sb-danger ${vital ? 'is-vital' : 'is-warn'}`} role="status">
       <b aria-hidden="true">⚠</b>下回合有 {awake} 隊敵軍打得到這裡{vital ? `，${name}撤退就會敗北！` : '。'}</p>;
@@ -1475,6 +1479,7 @@ function buffText(buff, state, profile) {
   if (buff.type === 'drunk') return `醉酒・攻擊 +${Math.round(DRUNK.atk * 100)}%，防禦 −${Math.round(DRUNK.def * 100)}%，移動 −${DRUNK.mov}（還有 ${buff.turns} 回合，「回春」可以醒酒）`;
   if (buff.type === 'unhorsed') return `失去赤兔馬・移動 −${UNHORSED}；兩人包夾就能破他的無雙，站在水裡時無雙完全失效`;
   if (buff.type === 'disguise') return '假扮曹軍・敵軍把我們當成自己人，不會攻擊；我軍一出手，旗號就會被識破';
+  if (buff.type === 'spared') return '曹操有令・「只許活捉，誰也不許傷他」：敵軍不會攻擊他，只有他出手時才會反擊';
   if (buff.type === 'desperate') return `死戰・退路被堵死，攻擊 +${Math.round(DESPERATE * 100)}%`;
   if (buff.type === 'shield') return `天書護陣・受到的傷害 −${Math.round(buff.amount * 100)}%，到下個我方回合`;
   if (buff.type === 'bind') return buff.hold === 'root' ? '定身・被天書鎖鏈纏住，不能移動' : `定身・被天書鎖鏈拖住，移動 −${BIND_SLOW}`;

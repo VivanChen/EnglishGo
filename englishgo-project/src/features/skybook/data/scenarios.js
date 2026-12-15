@@ -4475,9 +4475,478 @@ export const ZHUANCHENG = {
   },
 };
 
+// ─── 第十一章 · 智擒劉岱 ────────────────────────────────────────────────────
+// Cao Cao sends Liu Dai against Xuzhou under his own banner. Zhang Fei
+// pretends to be drunk and lets a beaten soldier run to Liu Dai with news of
+// a raid tonight: Liu Dai hides his men in the woods along the high road to
+// meet it. Two bands of Xuzhou men (allies) march up that road as bait,
+// while we circle round both flanks to the back of the camp. Whoever of ours
+// reaches the rear rows sets the tents alight, and the north wind carries the
+// fire south into the woods where the ambush waits: everyone the fire finds
+// is thrown into disarray. Walk past the woods first and the ambush sees us
+// (flag 'spotted'). Zhang Fei can take Liu Dai alive in a duel once the camp
+// burns.
+const LIUDAI_SWIFT = 8;
+const LIUDAI_REAR = [2, 0, 12, 1];
+// Every tent at the back of the camp: what the rear party sets alight.
+const LIUDAI_TENTS = [
+  [4, 1], [5, 1], [6, 1], [8, 1], [9, 1], [10, 1],
+  [3, 2], [4, 2], [5, 2], [9, 2], [10, 2], [11, 2],
+].map(([x, y]) => ({ x, y }));
+const OURS_LIUDAI = ['zhangfei', 'hero', 'jianyong', 'chendeng'];
+export const LIUDAI = {
+  id: 'liudai',
+  chapter: '第十一章',
+  title: '智擒劉岱',
+  en: "Zhang Fei's Trick",
+  bg: 'nightcamp',
+  night: true,
+  // The north wind: a fire in the camp runs south, into the woods by the road.
+  fire: { wind: 'south', burn: 2, damage: 0.2 },
+  map: [
+    'mh..g..=..g..hm',
+    'h...ccc=ccc...h',
+    '...ccc.=.ccc...',
+    '.f..ccc=ccc..f.',
+    '..h..g.=.g..h..',
+    '.h..fff=fff..h.',
+    '_...fff=fff...v',
+    '__..fff=fff....',
+    '_.h..g.=.g..h..',
+    '..f..g.=.g..f..',
+    '.h.....=.....h.',
+    'h......=......h',
+  ],
+  // The marsh below Mangdang Hill, where a drunken Liu Bang once cut a white snake in two.
+  treasure: { x: 0, y: 7, item: 'snakeScale' },
+  // Where Liu Dai's rearguard rides in from the east on turn 4.
+  ambush: [{ x: 14, y: 3 }, { x: 14, y: 4 }, { x: 14, y: 5 }],
+  // The two bands of Xuzhou men march up the high road to "raid" the camp,
+  // while Zhang Fei and Jian Yong lead the two flanking parties to its back.
+  signals: [
+    { who: 'xz_soldier', x: 7, y: 4, until: ['blaze'], label: '劫寨' },
+    { who: 'zhangfei', x: 3, y: 1, until: ['blaze'], label: '放火' },
+    { who: 'jianyong', x: 11, y: 1, until: ['blaze'], label: '放火' },
+  ],
+  deploy: [
+    { id: 'zhangfei', x: 3, y: 10, lv: 28, minLv: 28 },
+    { id: 'hero', x: 2, y: 11, lv: 27, minLv: 27 },
+    { id: 'jianyong', x: 11, y: 10, lv: 25, minLv: 25 },
+    { id: 'chendeng', x: 12, y: 11, lv: 25 },
+    // The bait: thirty-odd men sent up the road to make a noise at the gate.
+    { id: 'xz_soldier', x: 7, y: 10, lv: 25 },
+    { id: 'xz_soldier', x: 7, y: 11, lv: 25 },
+  ],
+  guests: ['chendeng'],
+  allies: { xz_soldier: {} },
+  enemies: [
+    // Liu Dai in his camp, and the few he kept back to guard it.
+    { id: 'liudai', x: 7, y: 1, lv: 27, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_soldier', x: 5, y: 0, lv: 25, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_soldier', x: 9, y: 0, lv: 25, notEasy: true, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_soldier', x: 6, y: 2, lv: 25, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_archer', x: 8, y: 2, lv: 25, ai: { type: 'hold', radius: 3 } },
+    // The ambush in the woods along the high road, waiting for Zhang Fei.
+    { id: 'cc_archer', x: 6, y: 5, lv: 25, tag: 'ambusher', ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_archer', x: 8, y: 5, lv: 25, tag: 'ambusher', notEasy: true, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_soldier', x: 6, y: 6, lv: 25, tag: 'ambusher', ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_soldier', x: 8, y: 6, lv: 25, tag: 'ambusher', ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_rider', x: 6, y: 8, lv: 25, tag: 'ambusher', ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_rider', x: 8, y: 8, lv: 26, tag: 'ambusher', hardOnly: true, ai: { type: 'hold', radius: 2 } },
+  ],
+  win: { defeat: 'liudai', text: '生擒劉岱' },
+  lose: ['zhangfei', 'hero'],
+  turnLimit: 14,
+  par: LIUDAI_SWIFT,
+  objectives: {
+    win: '生擒劉岱（擊敗劉岱）',
+    lose: '張飛或軍師撤退／超過 14 回合',
+  },
+  bonus: [
+    { id: 'trick', text: '沒被伏兵發現，從營寨後方放火', check: state => Boolean(state.flags.trick) },
+    { id: 'decoys', text: '劫寨的徐州兵，至少一隊撐到最後', check: state => state.units.some(unit => unit.id === 'xz_soldier' && unit.side === 'player' && !unit.out) },
+    { id: 'duel', text: '張飛在單挑中活捉劉岱', check: state => Boolean(state.flags.duel_liudai) },
+    { id: 'swift', text: `${LIUDAI_SWIFT} 回合內獲勝`, check: state => state.turn <= LIUDAI_SWIFT },
+    { id: 'treasure', text: '找到芒碭山腳沼澤旁的白蛇鱗', check: state => Boolean(state.treasure?.found) },
+  ],
+  flags: state => ({
+    liudai_duel: Boolean(state.flags.duel_liudai),
+    trick_clean: Boolean(state.flags.trick),
+  }),
+  duels: [
+    {
+      hero: 'zhangfei', foe: 'liudai',
+      requires: state => Boolean(state.fire?.lit),
+      locked: '劉岱：「張、張飛？快，快擋住他！」（營寨燒起來以後，張飛攻擊劉岱就能單挑）',
+      intro: [
+        T('zhangfei', '劉岱！俺喝醉了沒有，你看清楚了！'),
+        T('liudai', '你……你沒醉？！'),
+      ],
+      win: [
+        { who: 'narrator', text: '張飛只一個照面，就伸手揪住劉岱的衣甲，把他從馬上活生生地拎了過來。' },
+        T('zhangfei', '大哥說要活的——俺就給他帶個活的回去！'),
+      ],
+      lose: [T('liudai', '來人啊！快擋住張飛！'), T('zhangfei', '哼，讓你多跑幾步！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('火光太亮……看不清楚路了……'), T('zhangfei', '軍師！快退到後面去！')],
+    zhangfei: [T('zhangfei', '可惡……計策是好的，是俺太急了！')],
+    jianyong: JIANYONG_OUT,
+    chendeng: [T('chendeng', '登……先退一步。翼德，接下來看你的了。')],
+    xz_soldier: [T('xz_soldier', '劫寨的弟兄們……撐不住了！')],
+    liudai: [T('liudai', '我、我投降！別打了！'), { who: 'narrator', text: '劉岱被五花大綁，押回了徐州。' }],
+    cc_soldier: [T('cc_soldier', '火、火燒過來了！快跑！')],
+    cc_archer: [T('cc_soldier', '張飛不是喝醉了嗎？！')],
+    cc_rider: [T('cc_soldier', '中計了！快撤！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { wind: true },
+        { say: [
+          { who: 'narrator', text: '深夜，劉岱的大營外。北風呼呼地吹。' },
+          T('zhangfei', '嘿嘿，劉岱那傢伙，這會兒一定以為俺喝醉了，正等著俺從大路上去劫寨呢！'),
+          T('jianyong', '那個挨了打的小兵，果然跑去向劉岱告密了。'),
+          T('zhangfei', '弟兄們從大路上去，把他的伏兵引出來。俺跟軍師從西邊，憲和、元龍從東邊，繞到他營寨後面放火！'),
+          think('天書說：A drunk man may not be drunk.（喝醉的人，也許沒有醉。）'),
+          think('翼德……居然會用計了！'),
+        ] },
+        { tip: '張飛的計策：兩隊徐州兵（友軍）會從大路去「劫寨」，引出劉岱埋伏在大路兩旁樹林裡的伏兵。我軍兵分兩路，從東、西兩邊繞到劉岱營寨的後方——只要有人走到地圖最上面兩排，就會放火燒營！' },
+        { tip: '北風正緊：營寨一燒起來，火就會往南延燒，一路燒進伏兵藏身的樹林，被火燒到的敵軍會陷入混亂。別從大路或樹林旁邊走，被伏兵發現，計策就不靈了！' },
+      ],
+    },
+    {
+      id: 'sprung', when: { turn: 1, phase: 'enemy' }, do: [
+        { say: [
+          { who: 'narrator', text: '大路兩旁的樹林裡，劉岱的伏兵一齊殺出，把劫寨的徐州兵團團圍住！' },
+          think('伏兵上鉤了！要快——劫寨的弟兄撐不了多久。'),
+        ] },
+      ],
+    },
+    {
+      id: 'spotted', when: { enter: { who: OURS_LIUDAI, rect: [4, 4, 10, 9] } }, if: state => !state.fire?.lit, do: [
+        { flag: 'spotted' },
+        { say: [T('cc_soldier', '咦？那不是張飛嗎？他怎麼會在這裡？！'), think('糟了，被伏兵看見了！')] },
+        { wake: 'ambusher' },
+      ],
+    },
+    // Listed before 'rear-fire': the tents are not yet alight when this one looks.
+    {
+      id: 'rear-first', when: { enter: { who: OURS_LIUDAI, rect: LIUDAI_REAR } }, if: state => !state.fire?.lit && !state.flags.spotted, do: [
+        { flag: 'trick' },
+      ],
+    },
+    {
+      id: 'rear-fire', when: { enter: { who: OURS_LIUDAI, rect: LIUDAI_REAR } }, do: [
+        { say: [T('zhangfei', '就是現在——放火！'), { who: 'narrator', text: '一支支火把丟進了營帳。北風一吹，火苗「轟」的一聲竄了起來。' }] },
+        { ignite: LIUDAI_TENTS },
+      ],
+    },
+    {
+      id: 'blaze', when: { ignited: true }, do: [
+        { say: [
+          T('cc_soldier', '營、營寨著火了！'),
+          T('liudai', '怎麼會從後面燒起來？！張飛……張飛根本沒醉！'),
+          T('zhangfei', '劉岱！你張爺爺在這裡！'),
+        ] },
+        { panic: { rect: [2, 0, 12, 9], turns: 2 } },
+        { wake: true },
+        { order: { who: 'liudai', ai: { type: 'guard', leash: 2, radius: 4, awake: true } } },
+        { tip: '營寨燒起來了！火會順著北風往南燒進樹林；冒煙的格子下次就會起火，別站在那裡。現在張飛攻擊劉岱就能單挑，活捉他！' },
+      ],
+    },
+    {
+      id: 'reinforce', when: { turn: 4, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'cc_rider', side: 'enemy', x: 14, y: 3, lv: 25, ai: { type: 'charge' } },
+          { id: 'cc_rider', side: 'enemy', x: 14, y: 4, lv: 25, ai: { type: 'charge' } },
+          { id: 'cc_rider', side: 'enemy', x: 14, y: 5, lv: 26, notEasy: true, ai: { type: 'charge' } },
+        ] },
+        { say: [{ who: 'narrator', text: '東邊傳來馬蹄聲——劉岱留在後面的騎兵趕來了。' }] },
+      ],
+    },
+    { id: 'liudai-hurt', when: { hpBelow: ['liudai', 0.5] }, do: [{ say: [T('liudai', '丞相……丞相沒說張飛會用計啊！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · The Camp by Night',
+    lines: [
+      { en: 'Liu Dai thinks Zhang Fei is drunk.', zh: '劉岱以為張飛喝醉了。' },
+      { en: 'His men hide in the woods by the big road.', zh: '他的兵躲在大路旁的樹林裡。' },
+      { en: 'Go around the woods and burn the camp from behind.', zh: '繞過樹林，從後面燒他的營寨。' },
+      { en: 'On turn four, riders will come from the east.', zh: '第四回合，騎兵會從東邊來。' },
+      { en: 'Long ago, a drunk man cut a white snake in two in the marsh in the west.', zh: '很久以前，一個喝醉的人，在西邊的沼澤裡把一條白蛇斬成兩段。' },
+    ],
+    glossary: {
+      thinks: '以為；認為', is: '是', drunk: '喝醉的', his: '他的', men: '人們（man 的複數）', hide: '躲藏', in: '在……裡',
+      the: '這個；那個', woods: '樹林', by: '在……旁邊', big: '大的', road: '道路', go: '走；去', around: '繞過', and: '而且；然後',
+      burn: '燒', camp: '營寨', from: '從', behind: '後面', on: '在……時', turn: '回合', four: '四', riders: '騎兵',
+      will: '將會', come: '來', east: '東方', long: '長久地', ago: '以前', a: '一個；一條', man: '人；男人', cut: '切；砍',
+      white: '白色的', snake: '蛇', two: '二；兩段', marsh: '沼澤', west: '西方',
+    },
+    questions: [
+      {
+        q: '根據軍情，很久以前，喝醉的人在哪裡斬了一條白蛇？', options: ['大路旁的樹林', '東邊的山上', '西邊的沼澤裡', '劉岱的營寨'], answer: 2,
+        reward: 'treasure', rewardText: '天書在地圖上標出了芒碭山腳沼澤的位置！',
+      },
+      {
+        q: '第四回合，騎兵會從哪裡來？', options: ['西邊', '東邊', '大路上', '營寨後面'], answer: 1,
+        reward: 'ambush', rewardText: '天書標出了劉岱騎兵趕來的位置，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第十一章 · 土山之圍 ────────────────────────────────────────────────────
+// Xiahou Dun has goaded Guan Yu out of Xiapi and led him twenty li west;
+// the strategist rode out with him. On the first enemy phase Xu Huang and
+// Xu Chu close the trap from the woods north and south, and riders cut the
+// road back. Cao Cao wants Guan Yu alive and unharmed (scenario.spare, buff
+// 'spared'): the enemy never strikes him, only everyone beside him. Hold out
+// until dawn (turn TUSHAN_DAWN), best on the earthen hill in the middle.
+// The ring round the hill keeps to its posts (ai 'guard', TUSHAN_RING): it
+// cannot reach the hilltop itself, only whoever stands on the hill's edge or
+// comes down. What does come up are the waves sent on turns 3, 5 and 7, and
+// Xu Chu, who loses patience on turn 5.
+export const TUSHAN_DAWN = 9;
+const TUSHAN_RING = { type: 'guard', leash: 2, radius: 3 };
+const TUSHAN_HILL = state => ['guanyu', 'hero'].every(id => {
+  const unit = state.units.find(other => other.id === id && !other.out);
+  return Boolean(unit && state.map.tiles[unit.y]?.[unit.x] === 'hill');
+});
+export const TUSHAN = {
+  id: 'tushan',
+  chapter: '第十一章',
+  title: '土山之圍',
+  en: 'The Earthen Hill',
+  bg: 'tushan',
+  night: true,
+  spare: ['guanyu'],
+  map: [
+    'mmff...=...ffmm',
+    'mf...g.=.g...fm',
+    'f..g.......g..f',
+    '.......h.......',
+    '..g...hhh...g..',
+    '=====hhhhh=====',
+    '..g...hhh...g..',
+    '.......h.......',
+    'f..g.......g..f',
+    'fr..g.....g..ff',
+    'mf...g.=.g...fm',
+    'mmff...=...ffmm',
+  ],
+  // Xiahou Dun's way out, once he has drawn Guan Yu far enough.
+  escape: [{ x: 0, y: 5 }],
+  // The old grave south-west of the hill, with a sword hung on the tree beside it.
+  treasure: { x: 1, y: 9, item: 'jizhaSword' },
+  // Where Cao Cao's riders charge up from the west on turn 5.
+  ambush: [{ x: 0, y: 4 }, { x: 0, y: 6 }, { x: 1, y: 5 }],
+  deploy: [
+    { id: 'guanyu', x: 11, y: 5, lv: 29, minLv: 29 },
+    { id: 'hero', x: 12, y: 5, lv: 28, minLv: 28 },
+    // Guan Yu's own men from Xiapi; they keep close to the strategist.
+    { id: 'xz_soldier', x: 12, y: 4, lv: 25 },
+    { id: 'xz_soldier', x: 12, y: 6, lv: 25 },
+    { id: 'xz_archer', x: 13, y: 5, lv: 25 },
+  ],
+  allies: { xz_soldier: { type: 'follow', who: 'hero' }, xz_archer: { type: 'follow', who: 'hero' } },
+  enemies: [
+    // Xiahou Dun, who has been shouting at the walls all morning, and his
+    // riders: they have led Guan Yu as far as the foot of the hill.
+    { id: 'xiahoudun', x: 9, y: 4, lv: 28, ai: { type: 'hold', radius: 1 } },
+    { id: 'cc_rider', x: 8, y: 3, lv: 25, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_rider', x: 9, y: 6, lv: 25, notEasy: true, ai: { type: 'hold', radius: 2 } },
+  ],
+  win: { text: '撐到天亮' },
+  lose: ['guanyu', 'hero'],
+  turnLimit: 12,
+  par: TUSHAN_DAWN,
+  objectives: {
+    win: `撐到第 ${TUSHAN_DAWN} 回合天亮`,
+    lose: '關羽或軍師撤退',
+  },
+  bonus: [
+    { id: 'duel', text: '關羽在單挑中擊退夏侯惇', check: state => Boolean(state.flags.duel_xiahoudun) },
+    { id: 'hill', text: '天亮時，關羽和軍師都站在土山上', check: TUSHAN_HILL },
+    { id: 'soldiers', text: '下邳的弟兄全都撐到天亮', check: state => !state.units.some(unit => unit.side === 'player' && unit.ally && unit.out) },
+    { id: 'generals', text: '擊退徐晃或許褚', check: state => state.units.some(unit => (unit.id === 'xuhuang' || unit.id === 'xuchu') && unit.out) },
+    { id: 'treasure', text: '找到土山西南古墓旁的季札劍', check: state => Boolean(state.treasure?.found) },
+  ],
+  flags: state => ({
+    tushan_duel: Boolean(state.flags.duel_xiahoudun),
+    tushan_hill: TUSHAN_HILL(state),
+  }),
+  duels: [
+    {
+      hero: 'guanyu', foe: 'xiahoudun',
+      intro: [
+        T('xiahoudun', '關羽！你敢跟我單打獨鬥嗎？'),
+        T('guanyu', '有何不敢！'),
+      ],
+      win: [
+        { who: 'narrator', text: '兩人刀來槍往，戰了十幾個回合。夏侯惇虛晃一槍，撥馬就走。' },
+        T('xiahoudun', '（回頭）好刀法！……可惜，你上當了。'),
+      ],
+      lose: [T('xiahoudun', '哈哈！關羽也不過如此！'), T('guanyu', '……再來！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('撐不住了……雲長，對不起……'), T('guanyu', '軍師！')],
+    guanyu: [T('guanyu', '大哥……關某……')],
+    xz_soldier: [T('xz_soldier', '關將軍……我們先走一步了！')],
+    xz_archer: [T('xz_soldier', '箭、箭用完了……')],
+    xiahoudun: [T('xiahoudun', '哼，關羽，土山上見！')],
+    xuhuang: [T('xuhuang', '雲長的刀……還是這麼快。'), { who: 'narrator', text: '徐晃收兵，退下了土山。' }],
+    xuchu: [T('xuchu', '好大的力氣……俺許褚記住你了！')],
+    cc_soldier: [T('cc_soldier', '丞相說不能傷關羽……那要怎麼打啊！')],
+    cc_archer: [T('cc_soldier', '不許射關羽……射旁邊的！')],
+    cc_rider: [T('cc_soldier', '撤！撤！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '下邳城西二十里。夏侯惇在城下罵了一整個早上，關羽終於忍不住，提刀殺出城來。' },
+          T('xiahoudun', '關羽！你大哥丟下你跑了，你還守著這座城做什麼？'),
+          T('guanyu', '夏侯惇，休得胡言！'),
+          think('天書說：Lure the tiger away from the mountain.（調虎離山。）'),
+          think('我拉不住雲長……只好跟著他一起出來了。'),
+        ] },
+        { tip: '曹操下了命令：「只許活捉關羽，誰也不許傷他！」所以敵軍不會攻擊關羽（頭上的「令」字）——可是軍師和下邳的弟兄就沒這麼好運了。' },
+        { tip: '這一仗要撐到第 9 回合天亮。夏侯惇想跟關羽單挑，關羽攻擊他就能單挑。' },
+      ],
+    },
+    {
+      id: 'trap', when: { turn: 1, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'xuhuang', side: 'enemy', x: 7, y: 1, lv: 28, ai: TUSHAN_RING },
+          { id: 'cc_soldier', side: 'enemy', x: 5, y: 2, lv: 25, ai: TUSHAN_RING },
+          { id: 'cc_soldier', side: 'enemy', x: 9, y: 2, lv: 25, notEasy: true, ai: TUSHAN_RING },
+          { id: 'xuchu', side: 'enemy', x: 7, y: 9, lv: 28, ai: TUSHAN_RING },
+          { id: 'cc_soldier', side: 'enemy', x: 5, y: 8, lv: 25, ai: TUSHAN_RING },
+          { id: 'cc_soldier', side: 'enemy', x: 9, y: 8, lv: 25, notEasy: true, ai: TUSHAN_RING },
+          { id: 'cc_rider', side: 'enemy', x: 12, y: 5, lv: 25, ai: TUSHAN_RING },
+          { id: 'cc_rider', side: 'enemy', x: 12, y: 4, lv: 25, hardOnly: true, ai: TUSHAN_RING },
+        ] },
+        { order: { who: 'xiahoudun', ai: { type: 'flee', awake: true } } },
+        { say: [
+          { who: 'narrator', text: '一聲炮響，徐晃、許褚從南北兩邊的樹林裡殺了出來，東邊的大路也被截斷了！' },
+          T('xuhuang', '雲長，丞相等你很久了。'),
+          T('xuchu', '哪裡走！'),
+          T('guanyu', '……中計了。'),
+        ] },
+        { tip: '回下邳的路被截斷了！曹軍把土山團團圍住，守在原地，只會攻擊走近他們的人。把軍師帶到地圖正中間的土山頂上（丘陵：防禦 +15%），包圍的曹軍就打不到；不過每隔幾個回合，曹軍會派人殺上山來。撐到第 9 回合天亮！' },
+      ],
+    },
+    {
+      id: 'xiapi-falls', when: { turn: 3, phase: 'player' }, do: [
+        { say: [
+          { who: 'narrator', text: '東邊的天空，忽然紅了一片。下邳城裡火光沖天——' },
+          T('guanyu', '下邳……！二位嫂嫂還在城裡！'),
+          think('曹操派進城的那些「降兵」，打開了城門……演義裡就是這樣。'),
+          T('hero', '雲長！曹操要的是你，他不會傷害二位夫人的。我們先撐到天亮！'),
+        ] },
+      ],
+    },
+    {
+      id: 'wave-east', when: { turn: 3, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'cc_archer', side: 'enemy', x: 3, y: 3, lv: 25, ai: TUSHAN_RING },
+          { id: 'cc_archer', side: 'enemy', x: 11, y: 7, lv: 25, notEasy: true, ai: TUSHAN_RING },
+          { id: 'cc_rider', side: 'enemy', x: 14, y: 6, lv: 25, ai: { type: 'charge' } },
+          { id: 'cc_rider', side: 'enemy', x: 14, y: 7, lv: 25, notEasy: true, ai: { type: 'charge' } },
+        ] },
+        { say: [{ who: 'narrator', text: '曹軍的弓手也趕到了。東邊的大路上，一隊騎兵直衝土山而來！' }] },
+      ],
+    },
+    {
+      id: 'xuchu-charge', when: { turn: 5, phase: 'player' }, do: [
+        { say: [
+          T('xuchu', '圍了一整天，俺的手都癢了！丞相只說不能傷關羽——旁邊那些人，俺可沒答應！'),
+          T('xuhuang', '仲康，回來！……唉。'),
+        ] },
+        { order: { who: 'xuchu', ai: { type: 'charge', awake: true } } },
+        { tip: '許褚殺上山來了！他不會攻擊關羽，會直接找軍師和士兵——讓關羽擋在前面。' },
+      ],
+    },
+    {
+      id: 'wave-west', when: { turn: 5, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'cc_rider', side: 'enemy', x: 0, y: 4, lv: 25, ai: { type: 'charge' } },
+          { id: 'cc_rider', side: 'enemy', x: 0, y: 6, lv: 25, ai: { type: 'charge' } },
+          { id: 'cc_rider', side: 'enemy', x: 1, y: 5, lv: 26, hardOnly: true, ai: { type: 'charge' } },
+        ] },
+        { say: [{ who: 'narrator', text: '天黑了。又一批曹軍騎兵從西邊趕到，衝上土山。' }] },
+      ],
+    },
+    {
+      id: 'night', when: { turn: 7, phase: 'player' }, do: [
+        { say: [
+          { who: 'narrator', text: '夜深了。關羽幾次想殺下山去，都被一陣亂箭射了回來。' },
+          T('guanyu', '曹操……你到底想做什麼？'),
+          think('再撐兩個回合，天就亮了。'),
+        ] },
+      ],
+    },
+    {
+      id: 'wave-north', when: { turn: 7, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'cc_soldier', side: 'enemy', x: 6, y: 0, lv: 25, ai: { type: 'charge' } },
+          { id: 'cc_soldier', side: 'enemy', x: 8, y: 0, lv: 25, ai: { type: 'charge' } },
+          { id: 'cc_rider', side: 'enemy', x: 7, y: 11, lv: 26, notEasy: true, ai: { type: 'charge' } },
+          { id: 'cc_archer', side: 'enemy', x: 11, y: 3, lv: 26, hardOnly: true, ai: { type: 'charge' } },
+        ] },
+        { order: { who: 'xuhuang', ai: { type: 'charge', awake: true } } },
+        { say: [{ who: 'narrator', text: '天亮之前，曹軍又從南北兩邊殺上山來——' }, T('xuhuang', '天快亮了。雲長，得罪了！')] },
+      ],
+    },
+    {
+      id: 'dawn', when: { turn: TUSHAN_DAWN, phase: 'player' }, do: [
+        { say: [
+          { who: 'narrator', text: '東方發白。圍在土山下的曹軍，忽然往兩邊讓開了一條路。' },
+          { who: 'narrator', text: '一個人沒帶兵器，獨自騎著馬，慢慢走上山來。' },
+          T('guanyu', '……張文遠？'),
+        ] },
+        { win: '天亮了，張遼上山來了' },
+      ],
+    },
+    { id: 'xuhuang-hurt', when: { hpBelow: ['xuhuang', 0.5] }, do: [{ say: [T('xuhuang', '雲長，你我相識一場……何必呢？')] }] },
+    { id: 'xuchu-hurt', when: { hpBelow: ['xuchu', 0.5] }, do: [{ say: [T('xuchu', '不能傷他……俺的手都快綁起來了！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · The Earthen Hill',
+    lines: [
+      { en: 'Cao Cao wants Guan Yu alive. His men will not hit him.', zh: '曹操要活的關羽。他的兵不會打關羽。' },
+      { en: 'But they will hit everyone next to him.', zh: '可是，他們會打關羽身邊的每一個人。' },
+      { en: 'Go up the hill and wait for the sun.', zh: '走上山丘，等太陽出來。' },
+      { en: 'On turn five, riders will come from the west.', zh: '第五回合，騎兵會從西邊來。' },
+      { en: 'Long ago, a man hung his sword on a tree by an old grave, to keep a promise.', zh: '很久以前，有一個人把他的劍掛在一座古墓旁的樹上，為了守住一個承諾。' },
+    ],
+    glossary: {
+      wants: '想要', alive: '活著的', his: '他的', men: '人們（man 的複數）', will: '將會', not: '不', hit: '打',
+      him: '他', but: '但是；可是', they: '他們', everyone: '每一個人', next: '旁邊的', to: '向；為了', go: '走；去',
+      up: '向上', the: '這個；那個', hill: '山丘', and: '而且；然後', wait: '等待', for: '為了；等',
+      sun: '太陽', on: '在……時；在……上', turn: '回合', five: '五', riders: '騎兵', come: '來', from: '從', west: '西方',
+      long: '長久地', ago: '以前', a: '一個；一棵', man: '人；男人', hung: '掛（hang 的過去式）', sword: '劍', tree: '樹',
+      by: '在……旁邊', an: '一座；一個', old: '老的；古老的', grave: '墳墓', keep: '守住；保持', promise: '承諾',
+    },
+    questions: [
+      {
+        q: '根據軍情，很久以前，那個人把劍掛在哪裡？', options: ['土山頂上', '古墓旁的樹上', '下邳的城門上', '曹操的帳篷裡'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了那座古墓的位置！',
+      },
+      {
+        q: '第五回合，騎兵會從哪裡來？', options: ['東邊', '北邊的樹林', '西邊', '土山上'], answer: 2,
+        reward: 'ambush', rewardText: '天書標出了曹軍騎兵趕來的位置，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
 export const SCENARIOS = {
   zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU, yingchuan: YINGCHUAN, guangzong: GUANGZONG, quyang: QUYANG,
   openside: OPENSIDE, wancheng: WANCHENG, anxi: ANXI, yuyang: YUYANG, sishui: SISHUI, hulao: HULAO,
   panhe: PANHE, jieqiao: JIEQIAO, beihai: BEIHAI, xuzhou: XUZHOU, xuyi: XUYI, xiapi: XIAPI,
-  pengcheng: PENGCHENG, xiaopeiflood: XIAOPEI_FLOOD, jieji: JIEJI, zhuancheng: ZHUANCHENG,
+  pengcheng: PENGCHENG, xiaopeiflood: XIAOPEI_FLOOD, jieji: JIEJI, zhuancheng: ZHUANCHENG, liudai: LIUDAI, tushan: TUSHAN,
 };

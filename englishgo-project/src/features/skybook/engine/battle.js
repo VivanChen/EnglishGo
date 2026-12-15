@@ -78,6 +78,8 @@ export function createBattle(scenario, {
   };
   for (const deploy of scenario.deploy) addUnit(state, { ...armed(deploy), heroStage: deploy.id === 'hero' ? heroStage : 0 });
   if (state.ruse) for (const unit of state.units.filter(other => other.side === 'player')) unit.buffs.push({ type: 'disguise', turns: 999 });
+  // Whoever the enemy is under orders to take unharmed (scenario.spare).
+  for (const unit of state.units.filter(other => other.side === 'player' && scenario.spare?.includes(other.id))) unit.buffs.push({ type: 'spared', turns: 999 });
   // Officers an event brings in later carry their saved level, equipment and
   // weapon just like those deployed at the start.
   state.reserve = Object.fromEntries((scenario.reserve || []).map(entry => [entry.id, armed(entry)]));
@@ -300,6 +302,9 @@ function applyStep(state, step) {
   if (step.lure && state.ruse && state.ruse.lured == null) state.ruse.lured = state.turn;
   // The order to break the dike, when nobody of ours has done it yet.
   if (step.flood) openDam(state, null);
+  // Sets the given spots alight (scenario.fire), as a fire arrow would, but
+  // never under one of our own.
+  if (step.ignite) ignite(state, step.ignite.filter(spot => unitAt(state, spot.x, spot.y)?.side !== 'player'));
   if (step.flag) { state.flags[step.flag] = true; runEvents(state, { flag: step.flag }); }
   if (step.win) setOutcome(state, 'victory', step.win === true ? '' : step.win);
   if (step.lose) setOutcome(state, 'defeat', step.lose === true ? '' : step.lose);

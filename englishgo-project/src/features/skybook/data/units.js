@@ -562,6 +562,24 @@ export const UNITS = {
     abilities: { strength: 74, leadership: 66, intelligence: 50 },
     sprite: 'chezhou', portrait: 'chezhou',
   },
+  // Chapter 11: the Three Terms on the Hill. Liu Dai, sent against Xuzhou
+  // under Cao Cao's banner; then Cao Cao's own best, Xu Huang and Xu Chu,
+  // who trap Guan Yu on the earthen hill outside Xiapi.
+  liudai: {
+    name: '劉岱', zi: '公山', title: '曹軍將領', cls: 'cavalry', lv: 27, general: true, boss: true, hpBonus: 46,
+    abilities: { strength: 62, leadership: 64, intelligence: 56 },
+    sprite: 'liudai', portrait: 'liudai',
+  },
+  xuhuang: {
+    name: '徐晃', zi: '公明', title: '曹軍大將', cls: 'cavalry', lv: 28, general: true, hpBonus: 34,
+    abilities: { strength: 90, leadership: 86, intelligence: 70 },
+    sprite: 'xuhuang', portrait: 'xuhuang',
+  },
+  xuchu: {
+    name: '許褚', zi: '仲康', title: '虎衛軍統領', cls: 'infantry', lv: 28, general: true, hpBonus: 44,
+    abilities: { strength: 96, leadership: 64, intelligence: 30 },
+    sprite: 'xuchu', portrait: 'xuchu',
+  },
   // Conjured at Zhang Bao's altars; they fall back into paper when their altar breaks.
   paper_soldier: {
     name: '紙人兵', title: '妖術', cls: 'infantry', trait: 'paper', hpBonus: -34,
@@ -601,4 +619,6 @@ export const SPEAKERS = {
   xiandi: { name: '漢獻帝', portrait: 'xiandi' },
   dongcheng: { name: '董承', portrait: 'dongcheng' },
   cook: { name: '庖人' },
+  wangzhong: { name: '王忠', portrait: 'wangzhong' },
+  xunyu: { name: '荀彧', portrait: 'xunyu' },
 };

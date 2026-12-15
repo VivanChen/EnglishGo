@@ -5,9 +5,10 @@
 // leader who runs for the gap (the leaders stand in it) and send whoever can
 // climb up to the gatehouse, bar a gate held open, sober up a drunk friend,
 // talk round an officer ready to change sides, break a dike once the
-// villagers are out, and under borrowed banners hold every blow until the
-// officer we came for is out and ringed", plus a plain use of each
-// officer's tactic once its gauge is full.
+// villagers are out, under borrowed banners hold every blow until the
+// officer we came for is out and ringed, and where the enemy spares one of
+// ours, keep the leaders on high ground with him standing guard beside them",
+// plus a plain use of each officer's tactic once its gauge is full.
 import { CLASSES } from '../data/classes.js';
 import { SPELL_POWER } from '../data/spells.js';
 import { TACTICS, tacticOf } from '../data/tactics.js';
@@ -17,7 +18,7 @@ import {
   willing,
 } from './battle.js';
 import { threatMap } from './ai.js';
-import { canCast, inRange, previewAttack } from './combat.js';
+import { canCast, inRange, previewAttack, spared } from './combat.js';
 import { distanceField, key, living, manhattan } from './grid.js';
 import { burnable, fireDanger, firesArrows } from './fire.js';
 
@@ -92,9 +93,12 @@ function bestStrike(state, unit) {
   const chased = runner(state);
   // The first blow from under borrowed banners falls on men who took us for friends.
   const surprise = state.ruse && !state.ruse.revealed;
+  const high = careful(unit) ? holdGround(state) : [];
   let best = null;
   for (const tile of reach) {
-    const risk = threat.get(key(tile.x, tile.y)) || 0;
+    if (high.length && !high.some(spot => spot.x === tile.x && spot.y === tile.y)) continue;
+    // Nobody strikes a unit the enemy has orders to spare.
+    const risk = spared(unit) ? 0 : threat.get(key(tile.x, tile.y)) || 0;
     if (danger.has(key(tile.x, tile.y))) continue;
     const placed = { ...unit, x: tile.x, y: tile.y, moveDist: tile.steps };
     for (const foe of foes) {
@@ -145,6 +149,53 @@ function reachableWinch(state, unit) {
   const threat = threatsNow(state);
   return [...moveRange(state, unit).values()].find(node => !node.blocked && winches.some(spot => spot.x === node.x && spot.y === node.y)
     && (threat.get(key(node.x, node.y)) || 0) <= limit) || null;
+}
+
+// The heart of the high ground the leaders hold where the enemy spares one
+// of ours: the hill tile nearest the middle of the hill.
+const holdGround = state => {
+  if (!scenarioOf(state).spare) return [];
+  const tiles = [];
+  state.map.tiles.forEach((row, y) => row.forEach((terrain, x) => { if (terrain === 'hill') tiles.push({ x, y }); }));
+  if (!tiles.length) return [];
+  const cx = tiles.reduce((sum, tile) => sum + tile.x, 0) / tiles.length;
+  const cy = tiles.reduce((sum, tile) => sum + tile.y, 0) / tiles.length;
+  const heart = tiles.reduce((a, b) => (Math.hypot(a.x - cx, a.y - cy) <= Math.hypot(b.x - cx, b.y - cy) ? a : b));
+  return [heart];
+};
+
+// One of ours the enemy will not strike stands guard beside the leaders: he
+// strikes from beside them when he can, and otherwise steps in between them
+// and the nearest foes.
+function guard(state, unit) {
+  if (!spared(unit)) return null;
+  const leader = living(state).find(other => other.side === 'player' && careful(other));
+  if (!leader) return null;
+  const tiles = [...moveRange(state, unit).values()].filter(node => !node.blocked);
+  const foes = living(state).filter(other => other.side === 'enemy' && CLASSES[other.cls].trait !== 'surrender');
+  if (!foes.length) return null;
+  const tactic = playTactic(state, unit);
+  if (tactic && manhattan(byUid(tactic, unit.uid), leader) <= 3) return tactic;
+  let best = null;
+  for (const tile of tiles.filter(node => manhattan(node, leader) <= 3)) {
+    const placed = { ...unit, x: tile.x, y: tile.y, moveDist: tile.steps };
+    for (const foe of foes) {
+      if (!inRange(state, placed, foe)) continue;
+      const preview = previewAttack(state, placed, foe);
+      const score = (preview.min + preview.max) / 2 + (preview.sure ? 40 : 0) + Math.max(0, 4 - manhattan(foe, leader)) * 10 - manhattan(tile, leader);
+      if (!best || score > best.score) best = { score, tile, foe };
+    }
+  }
+  if (best) return attackUnit(moveTo(state, unit, best.tile), unit.uid, best.foe.uid);
+  const near = foes.reduce((a, b) => (manhattan(a, leader) <= manhattan(b, leader) ? a : b));
+  return waitUnit(stepToward(state, unit, [near]), unit.uid);
+}
+
+// Where the leaders hold high ground, they move only to reach it.
+function settle(state, unit) {
+  const high = careful(unit) ? holdGround(state) : [];
+  if (!high.length) return stepToward(state, unit, [unit], true);
+  return high.some(spot => spot.x === unit.x && spot.y === unit.y) ? state : stepToward(state, unit, high, true);
 }
 
 // Fighters worth a second action, best first.
@@ -229,7 +280,7 @@ function act(state, unit, seed) {
 
   if (unit.trait === 'skybook') {
     if (unit.hp < unit.stats.maxHp * 0.6 && canCast(unit, 'heal')) {
-      return castSpell(stepToward(state, unit, [unit], true), unit.uid, 'heal', unit.uid, SPELL_POWER.normal, { w: 'heal', ok: true });
+      return castSpell(settle(state, unit), unit.uid, 'heal', unit.uid, SPELL_POWER.normal, { w: 'heal', ok: true });
     }
     // A drunk friend first: 回春 sobers him up.
     const drunk = living(state).find(other => other.side === 'player' && other.buffs?.some(buff => buff.type === 'drunk'));
@@ -241,14 +292,16 @@ function act(state, unit, seed) {
     const wounded = living(state).filter(other => other.side === 'player' && other.hp < other.stats.maxHp * 0.55)
       .sort((a, b) => a.hp / a.stats.maxHp - b.hp / b.stats.maxHp)[0];
     if (wounded && canCast(unit, 'heal')) {
-      const moved = stepToward(state, unit, [wounded], true);
+      const moved = holdGround(state).length ? settle(state, unit) : stepToward(state, unit, [wounded], true);
       const target = spellTargets(moved, byUid(moved, unit.uid), 'heal').find(other => other.uid === wounded.uid);
       if (target) return castSpell(moved, unit.uid, 'heal', target.uid, SPELL_POWER.normal, { w: 'heal', ok: true });
     }
     if (canCast(unit, 'fire')) {
       const threat = threatsNow(state);
       const danger = scorching(state);
-      for (const tile of [...moveRange(state, unit).values()].filter(node => !node.blocked && !danger.has(key(node.x, node.y)))) {
+      const high = holdGround(state);
+      for (const tile of [...moveRange(state, unit).values()].filter(node => !node.blocked && !danger.has(key(node.x, node.y))
+        && (!high.length || high.some(spot => spot.x === node.x && spot.y === node.y)))) {
         const placed = { ...unit, x: tile.x, y: tile.y };
         // Foes standing in dry grass first: the spell sets it alight.
         const targets = spellTargets(state, placed, 'fire').filter(foe => CLASSES[foe.cls].trait !== 'surrender')
@@ -273,6 +326,9 @@ function act(state, unit, seed) {
       return resolveDuel(moved, unit.uid, foe.uid, (seed + foe.x) % 3 !== 0);
     }
   }
+
+  const guarded = guard(state, unit);
+  if (guarded) return guarded;
 
   // Splash blood on an altar whenever one is in reach.
   const altar = reachableAltar(state, unit);
@@ -310,7 +366,9 @@ function act(state, unit, seed) {
       return near ? recruitUnit(moved, unit.uid, near.uid) : waitUnit(moved, unit.uid);
     }
     const friends = living(state).filter(other => commandable(other) && !careful(other) && CLASSES[other.cls].trait !== 'evacuate');
-    const moved = stepToward(state, unit, friends.length ? friends : living(state).filter(other => other.side === 'enemy'), true);
+    const high = holdGround(state);
+    if (high.some(spot => spot.x === unit.x && spot.y === unit.y)) return waitUnit(state, unit.uid);
+    const moved = stepToward(state, unit, high.length ? high : friends.length ? friends : living(state).filter(other => other.side === 'enemy'), true);
     const near = recruitTargets(moved, byUid(moved, unit.uid))[0];
     return near ? recruitUnit(moved, unit.uid, near.uid) : waitUnit(moved, unit.uid);
   }

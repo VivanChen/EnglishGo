@@ -40,12 +40,12 @@ export function speakerOf(who, profile) {
   if (unit) {
     // Rebels, the inspector's men, Zhang Chun's Wuhuan, Dong Zhuo's Xiliang army,
     // and Cao Cao and Sun Jian, who are no sworn friends, speak from the right.
-    const enemy = /^(yt_|refugee|leihu|dengmao|cheng|guanhai|bocai|zhangliang|caocao|dongzhuo|zhangjiao|zhangbao|gaosheng|paper_|hanzhong|zhaohong|sunzhong|sunjian|wu_|duyou|escort|zhangchun|qiuliju|wuhuan_|zc_|huaxiong|huzhen|lubu|xl_|yuanshao|wenchou|quyi|ys_|xiandeng|xiahoudun|yujin|cc_|jiling|xunzheng|hn_|gaoshun|zhangliao|caobao|xianzhen|bz_|dy_|caoxing|houcheng|songxian|weixu|yuanshu|zhuling|chezhou)/.test(who);
+    const enemy = /^(yt_|refugee|leihu|dengmao|cheng|guanhai|bocai|zhangliang|caocao|dongzhuo|zhangjiao|zhangbao|gaosheng|paper_|hanzhong|zhaohong|sunzhong|sunjian|wu_|duyou|escort|zhangchun|qiuliju|wuhuan_|zc_|huaxiong|huzhen|lubu|xl_|yuanshao|wenchou|quyi|ys_|xiandeng|xiahoudun|yujin|cc_|jiling|xunzheng|hn_|gaoshun|zhangliao|caobao|xianzhen|bz_|dy_|caoxing|houcheng|songxian|weixu|yuanshu|zhuling|chezhou|liudai|xuhuang|xuchu)/.test(who);
     return { name: fill(unit.name, profile), portrait: unit.portrait, side: enemy ? 'right' : 'left' };
   }
   const speaker = SPEAKERS[who] || SPEAKERS.narrator;
   // The Yuan brothers lead the coalition, and look down on a county magistrate.
-  const enemy = ['rebel', 'taoist', 'escortcaptain', 'wuhuan', 'yuanshu', 'tianfeng', 'ccscout', 'chengong', 'hnscout', 'danyang', 'guojia', 'xiandi', 'dongcheng', 'cook'].includes(who);
+  const enemy = ['rebel', 'taoist', 'escortcaptain', 'wuhuan', 'yuanshu', 'tianfeng', 'ccscout', 'chengong', 'hnscout', 'danyang', 'guojia', 'xiandi', 'dongcheng', 'cook', 'wangzhong', 'xunyu'].includes(who);
   return { name: speaker.name, portrait: speaker.portrait || null, side: enemy ? 'right' : 'left', narrator: who === 'narrator', voice: who === 'voice' };
 }
 

@@ -230,6 +230,20 @@ export const GEAR = {
     name: '長纓槍', en: 'Red-tassel Spear', kind: 'spear', atk: 4, crit: 0.05, from: 'chezhou',
     text: '車冑的長槍，槍頭下繫著一束紅纓。曹操派他坐鎮徐州時親手賜的。暴擊率 +5%。',
   },
+  // Chapter 11: the officer who fell for Zhang Fei's trick, and the two who
+  // trapped Guan Yu on the hill.
+  gongshanSword: {
+    name: '公山劍', en: "Liu Dai's Sword", kind: 'sword', atk: 3, int: 1, from: 'liudai',
+    text: '劉岱的佩劍，劍鞘上刻著他的字「公山」。他把劍掛在帳中，那天夜裡，連拔劍的時間都沒有。策略力 +1。',
+  },
+  kaishanAxe: {
+    name: '開山大斧', en: 'Mountain-splitting Axe', kind: 'blade', atk: 4, crit: 0.1, from: 'xuhuang',
+    text: '徐晃的大斧。他原是楊奉的部將，後來投奔曹操，打起仗來又穩又狠。暴擊率 +10%。',
+  },
+  huweiMail: {
+    name: '虎衛鐵甲', en: "Tiger Guard's Mail", kind: 'mail', def: 7, from: 'xuchu',
+    text: '許褚是曹操的貼身護衛，力大如虎，大家都叫他「虎癡」。這副鐵甲又厚又重，只有他穿得動。',
+  },
 };
 
 export const slotOf = item => GEAR_KINDS[GEAR[item]?.kind]?.slot || null;

@@ -256,6 +256,25 @@ CHEZHOU = ('Che Zhou, Cao Cao\'s haughty governor of Xuzhou in his forties with 
 HNHUNGRY = ('A starving Huainan soldier, gaunt and hollow-cheeked with sunken tired eyes, torn and faded plum-purple '
             'cloth over battered bronze-trimmed lamellar armor, a ragged plum-purple headscarf')
 
+# Chapter 11: the Three Terms on the Hill. Cao Cao's officers in black
+# lacquer and dark blue: Liu Dai and Wang Zhong, sent against Xuzhou; Xu
+# Huang and Xu Chu, who ring the hill; and Xun Yu, who reads the wind.
+LIUDAI = ('Liu Dai, a cautious nervous Cao Cao officer in his forties with a soft round face, a neat thin black beard '
+          'and worried darting eyes, black lacquered lamellar armor with dark blue trim over a dark blue robe, a black '
+          'iron helmet with a small dark blue tassel')
+WANGZHONG = ('Wang Zhong, a stocky blustering Cao Cao officer in his late thirties with a broad red face, a bushy short '
+             'black beard and startled round eyes, black lacquered lamellar armor with dark blue trim, a black iron '
+             'helmet')
+XUHUANG = ('Xu Huang, a steady stern Cao Cao general of about forty with a lean weathered face, a short neat black beard '
+           'and calm serious eyes, heavy black lacquered lamellar armor with bronze trim, a black iron helmet with a dark '
+           'blue plume')
+XUCHU = ('Xu Chu, a huge burly bodyguard general of about thirty-five with a massive round head, a thick neck, a wild '
+         'short black beard and a fierce simple glare, bare muscular arms, black iron scale armor over a dark blue '
+         'tunic, a black headband')
+XUNYU = ('Xun Yu, Cao Cao\'s wise dignified chief advisor of about thirty-six with a handsome refined calm face, a neat '
+         'long black beard and thoughtful gentle eyes, a black scholar\'s cap, an elegant dark blue robe with black '
+         'trim, holding a jade tablet')
+
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
     ('portraits', 'guanyu', GUANYU + '.'),
@@ -342,6 +361,11 @@ PORTRAITS = [
     ('portraits', 'dongcheng', DONGCHENG + '.'),
     ('portraits', 'zhuling', ZHULING + '.'),
     ('portraits', 'chezhou', CHEZHOU + '.'),
+    ('portraits', 'liudai', LIUDAI + '.'),
+    ('portraits', 'wangzhong', WANGZHONG + '.'),
+    ('portraits', 'xuhuang', XUHUANG + '.'),
+    ('portraits', 'xuchu', XUCHU + '.'),
+    ('portraits', 'xunyu', XUNYU + '.'),
 ]
 
 SPRITES = [
@@ -454,6 +478,9 @@ SPRITES = [
     ('units', 'hn_hungry', HNHUNGRY + ', leaning wearily on a broken spear.'),
     ('units', 'zhuling', ZHULING + ', riding a black warhorse and holding a long lance.'),
     ('units', 'chezhou', CHEZHOU + ', riding a dark brown warhorse and holding a long spear with a red tassel.'),
+    ('units', 'liudai', LIUDAI + ', riding a brown warhorse and holding a straight sword.'),
+    ('units', 'xuhuang', XUHUANG + ', riding a black warhorse and holding a huge long-handled battle axe.'),
+    ('units', 'xuchu', XUCHU + ', on foot, holding a huge heavy broad saber.'),
 ]
 
 DECOR = [
@@ -614,6 +641,17 @@ SCENES = [
                             'the battlements, a road leading to the gate with a column of soldiers carrying torches '
                             'and black banners, a small arched stone bridge over a moat in the lower right, a deep blue '
                             'night sky with a thin moon, no close-up people.'),
+    ('scenes', 'nightcamp', 'A military camp of Cao Cao\'s army at night in winter: rows of dark tents with black '
+                            'banners, a wide road leading up to the camp gate between dark woods on both sides, a strong '
+                            'north wind bending the trees and banners, flames and sparks rising from the back of the '
+                            'camp, a starry deep blue sky, no close-up people.'),
+    ('scenes', 'brokenflag', 'A huge army camp on a windy plain at dusk: rows of tents with black banners, a tall '
+                             'flagpole snapped in half by a violent gust with a great dark blue commander\'s banner '
+                             'falling, dust swirling, dark clouds racing across an orange sky, no close-up people.'),
+    ('scenes', 'tushan', 'A low earthen hill on a plain at dawn: a lone bare hilltop with a few small green banners and '
+                         'the embers of a campfire, the hill ringed at a distance by black banners and tents of a huge '
+                         'army, a distant walled city on the horizon with thin smoke rising, a pale golden dawn sky, no '
+                         'close-up people.'),
 ]
 
 

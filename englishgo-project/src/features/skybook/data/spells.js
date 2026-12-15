@@ -139,6 +139,15 @@ export const EQUIPS = {
     name: '黃石素書', en: "The Old Man's Book", text: '下邳的圯橋上，年輕的張良替一位老人撿回掉到橋下的鞋子，老人送了他一卷兵書。策略力 +3；我方回合開始時，多恢復 2 點天書值。',
     source: '在下邳城東的圯橋結束行動', int: 3, spRegen: 2,
   },
+  // Chapter 11.
+  snakeScale: {
+    name: '白蛇鱗', en: "The White Snake's Scale", text: '漢高祖劉邦年輕時喝醉了酒，夜裡走過芒碭山下的沼澤，一條大白蛇擋住了路，他拔劍就把蛇斬成兩段。這片銀白色的鱗，據說就是那條白蛇留下的。攻擊 +2、防禦 +2。',
+    source: '在西邊芒碭山腳的沼澤旁結束行動', atk: 2, def: 2,
+  },
+  jizhaSword: {
+    name: '季札劍', en: "Ji Zha's Sword", text: '春秋時，吳國的季札路過徐國。徐國國君很喜歡他的佩劍，卻不好意思開口，季札在心裡默默答應：辦完事回來就送給他。等他回來，徐君已經過世了，季札就把劍掛在徐君墳前的樹上——心裡答應過的事，也要做到。攻擊 +3；兵力低於一半時，攻擊、防禦再 +10%。',
+    source: '在土山西南的古墓旁結束行動', atk: 3, lastStand: 0.1,
+  },
 };
 
 export const learnedSpells = lv => Object.entries(SPELLS).filter(([, spell]) => spell.learn <= lv).map(([id]) => id);

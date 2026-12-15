@@ -1377,6 +1377,7 @@ html[data-eg-calm=true] .sb-decor.d-altar { animation: none; }
 .sb-unit-buff.is-taunt { background: #8a1f14; color: #ffe2d6; }
 .sb-unit-buff.is-drunk { padding: 0 2px; border-radius: 3px; font-family: var(--sb-kai); font-weight: 900; text-shadow: none; background: #a8521c; color: #ffe9c7; box-shadow: 0 0 6px rgba(255, 170, 80, .8); }
 /* Under Cao Cao's borrowed banners at Xiapi (scenario.ruse). */
+.sb-unit-buff.is-spared { padding: 0 2px; border-radius: 3px; font-family: var(--sb-kai); font-weight: 900; text-shadow: none; background: #f3e3b0; color: #6b2a10; box-shadow: 0 0 6px rgba(255, 220, 140, .8); }
 .sb-unit-buff.is-disguise { padding: 0 2px; border-radius: 3px; font-family: var(--sb-kai); font-weight: 900; text-shadow: none; background: #1d3f73; color: #e3edff; box-shadow: 0 0 6px rgba(120, 170, 255, .8); }
 .sb-unit.is-primed .sb-unit-base { box-shadow: 0 0 0 2px #ffd56b, 0 0 16px 3px rgba(255, 196, 70, .85); animation: sb-primed 1.2s ease-in-out infinite; }
 .sb-unit.is-primed.is-selected .sb-unit-base { animation: sb-select .9s ease-in-out infinite; }

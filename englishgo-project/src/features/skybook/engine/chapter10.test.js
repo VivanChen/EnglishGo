@@ -30,9 +30,9 @@ const callAtGate = state => {
 describe('chapter 10', () => {
   it('runs from the White Gate Tower through Xu, the plums and the north road to the gate of Xiapi', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
-    expect(ids.slice(ids.indexOf('story:baimen'))).toEqual([
+    expect(ids.slice(ids.indexOf('story:baimen'), ids.indexOf('story:regain') + 1)).toEqual([
       'story:baimen', 'story:xudu', 'story:heroes', 'briefing:jieji', 'battle:jieji', 'story:honey',
-      'briefing:zhuancheng', 'battle:zhuancheng', 'story:regain', 'end:chapter10',
+      'briefing:zhuancheng', 'battle:zhuancheng', 'story:regain',
     ]);
   });
 
