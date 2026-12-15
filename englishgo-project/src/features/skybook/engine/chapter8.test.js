@@ -28,9 +28,9 @@ const lull = state => {
 describe('chapter 8', () => {
   it('runs from the first offer of Xuzhou through Xuyi and the night raid to the end of Chapter 8', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
-    expect(ids.slice(ids.indexOf('story:xiaopei'))).toEqual([
+    expect(ids.slice(ids.indexOf('story:xiaopei'), ids.indexOf('story:dawn') + 1)).toEqual([
       'story:xiaopei', 'story:sanrang', 'briefing:xuyi', 'battle:xuyi', 'story:wine',
-      'briefing:xiapi', 'battle:xiapi', 'story:dawn', 'end:chapter8',
+      'briefing:xiapi', 'battle:xiapi', 'story:dawn',
     ]);
   });
 

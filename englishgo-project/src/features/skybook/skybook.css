@@ -1161,6 +1161,35 @@ html[data-eg-calm=true] .sb-tile.t-blaze, html[data-eg-calm=true] .sb-decor.d-bl
 .sb-hud-wind.is-sorcery { color: #b9c4d6; }
 .sb-hud-wind.is-sorcery.is-on { color: #f1dcff; border-color: rgba(200, 140, 255, .7); }
 .sb-hud-wind.is-sorcery b { font: 900 15px var(--sb-kai); animation: none; }
+
+/* ── Chapter 9: the flood, the dike and officers who change sides ── */
+.sb-tile.t-flood, .sb-tile.t-breach { --grass: #a9b27a; --edge: 10%; --round: 46%; background-image: none; }
+.sb-tile.t-flood { --patch: repeating-linear-gradient(160deg, #5d8fb4 0 8px, #6c9dc0 8px 16px); }
+.sb-tile.t-breach { --patch: repeating-linear-gradient(150deg, #6e7f86 0 7px, #84979c 7px 14px); }
+.sb-tile.t-flood::before, .sb-tile.t-breach::before { background-size: 200% 200%; animation: sb-water 3s linear infinite; }
+.sb-tile.t-roof { background: repeating-linear-gradient(160deg, #5d8fb4 0 8px, #6c9dc0 8px 16px); }
+.sb-tile.t-dike { --edge: 4%; --round: 20%; --patch: linear-gradient(180deg, #c3a56c, #9c7f4b 60%, #7d6238); }
+.sb-swatch.t-flood { background: #6295b9; } .sb-swatch.t-roof { background: #8a5d3b; } .sb-swatch.t-dike { background: #a8894f; } .sb-swatch.t-breach { background: #78898f; }
+html[data-eg-calm=true] .sb-tile.t-flood::before, html[data-eg-calm=true] .sb-tile.t-breach::before { animation: none; }
+/* Tiles the water takes when it next rises. */
+.sb-ov.is-rising {
+  z-index: calc(14 + var(--y) * 10); box-shadow: inset 0 0 0 2px rgba(130, 200, 255, .8);
+  background: linear-gradient(0deg, rgba(70, 140, 210, .42), rgba(70, 140, 210, .08) 70%);
+  animation: sb-rising 1.6s ease-in-out infinite alternate;
+}
+@keyframes sb-rising { to { box-shadow: inset 0 0 0 2px rgba(190, 230, 255, 1); background-position: 0 -5px; } }
+html[data-eg-calm=true] .sb-ov.is-rising { animation: none; }
+.sb-map-legend .is-rising { background: #4f8fcf; }
+.sb-mark.is-dike { background: radial-gradient(circle, rgba(120, 190, 255, .45), rgba(60, 120, 200, .12) 70%); box-shadow: inset 0 0 0 2px rgba(150, 210, 255, .9); animation: sb-glow-soft 1.3s ease-in-out infinite alternate; }
+.sb-mark.is-dike span { align-self: start; margin-top: 2px; padding: 0 4px; border-radius: 4px; background: #1f4f80; color: #e4f2ff; }
+.sb-burst.is-splash { background: radial-gradient(circle, rgba(235, 248, 255, .95) 0%, rgba(120, 190, 240, .6) 32%, rgba(60, 120, 200, .25) 52%, transparent 70%); animation: sb-boom .8s ease-out forwards; }
+.sb-burst.is-splash::after { content: '~ ~'; position: absolute; inset: 0; display: grid; place-items: center; color: #e8f6ff; font-size: calc(var(--t) * .3); animation: sb-rise .8s ease-out forwards; }
+.sb-banner.is-flood > div { background: linear-gradient(90deg, transparent, rgba(22, 64, 110, .93) 20%, rgba(22, 64, 110, .93) 80%, transparent); border-color: rgba(150, 210, 255, .8); }
+.sb-banner.is-flood small { color: #d4ecff; }
+.sb-hud-wind.is-flood.is-on { color: #d8efff; border-color: rgba(120, 190, 255, .75); }
+.sb-hud-wind.is-flood b { font: 900 15px var(--sb-kai); }
+.sb-unit-buff.is-turn { padding: 0 2px; border-radius: 3px; font-family: var(--sb-kai); font-weight: 900; text-shadow: none; background: #2f6b3a; color: #e6ffe9; box-shadow: 0 0 6px rgba(120, 255, 150, .8); animation: sb-glow-soft .9s ease-in-out infinite alternate; }
+html[data-eg-calm=true] .sb-unit-buff.is-turn { animation: none; }
 .sb-fc-fire.is-ward { color: #7b2fb0; }
 .sb-swatch.t-altar { background: #5a3a6e; } .sb-swatch.t-brokenaltar { background: #5d554b; }
 /* Gloom: while the altars stand, a violet murk hangs over the field. */

@@ -3421,8 +3421,582 @@ export const XIAPI = {
   },
 };
 
+// ─── 第九章 · 彭城馳援 ──────────────────────────────────────────────────────
+// Lü Bu has turned on Liu Bei again, and Cao Cao sends Xiahou Dun to help.
+// Gao Shun's breakers hold the camp north of Pengcheng. Xiahou Dun (an ally)
+// charges straight at Gao Shun, careless of his own men, and Cao Xing waits
+// in the west woods to shoot him in the eye on turn PENGCHENG_ARROW unless
+// we beat Cao Xing first (step 'shot'). Zhang Liao rides in on turn 3: Guan
+// Yu beside him talks him out of the fight (step 'withdraw'). Wear Gao Shun
+// down, or beat him in Zhang Fei's duel, to win.
+export const PENGCHENG_ARROW = 4;
+const GAOSHUN_RETREAT = 0.4;
+const GAOSHUN_DUEL = 0.6;
+const standing = (state, id) => state.units.some(unit => unit.id === id && !unit.out);
+const arrowWaiting = state => standing(state, 'caoxing') && standing(state, 'xiahoudun');
+export const PENGCHENG = {
+  id: 'pengcheng',
+  chapter: '第九章',
+  title: '彭城馳援',
+  en: 'To the Aid of Pengcheng',
+  bg: 'pengcheng',
+  map: [
+    'mm.c..ccc..c.mm',
+    'm.....c=c.....m',
+    'ff.....=.....f.',
+    'fff.g..=..g....',
+    'ff.....=.......',
+    'f..h...=...h...',
+    '.......=.....hh',
+    '..v....=....h..',
+    '.......=.......',
+    '.v..f..=..f..v.',
+    'v.....c=c.....v',
+    'vv....c=c....vv',
+  ],
+  // Xiang Yu's riding terrace (戲馬臺) on the hill east of the road.
+  treasure: { x: 14, y: 6, item: 'wuzhuiWhip' },
+  // Where Zhang Liao's riders come in on turn 3.
+  ambush: [{ x: 13, y: 1 }, { x: 12, y: 1 }, { x: 13, y: 2 }],
+  deploy: [
+    { id: 'liubei', x: 9, y: 10, lv: 23, minLv: 23 },
+    { id: 'hero', x: 9, y: 11, lv: 23, minLv: 23 },
+    { id: 'guanyu', x: 10, y: 9, lv: 24, minLv: 24 },
+    { id: 'zhangfei', x: 8, y: 9, lv: 24, minLv: 24 },
+    { id: 'jianyong', x: 10, y: 11, lv: 21, minLv: 21 },
+    // Xiahou Dun and the men Cao Cao sent with him, on the west road.
+    { id: 'xiahoudun', x: 3, y: 8, lv: 23 },
+    { id: 'cc_soldier', x: 2, y: 9, lv: 21 },
+    { id: 'cc_soldier', x: 4, y: 9, lv: 21 },
+    { id: 'cc_archer', x: 3, y: 10, lv: 21 },
+  ],
+  // Xiahou Dun charges Gao Shun whatever it costs him.
+  allies: { xiahoudun: { type: 'charge', prey: 'gaoshun', keep: 0.15, fallBack: 0.2 }, cc_soldier: {}, cc_archer: {} },
+  enemies: [
+    // Gao Shun's camp: the breakers never leave their lines until he does.
+    { id: 'gaoshun', x: 7, y: 0, lv: 24, ai: { type: 'guard', leash: 2, radius: 3, wakeTurn: 6 } },
+    { id: 'xianzhen', x: 6, y: 1, lv: 22, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'xianzhen', x: 8, y: 1, lv: 22, notEasy: true, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'xianzhen', x: 7, y: 1, lv: 23, hardOnly: true, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'bz_archer', x: 5, y: 2, lv: 21, ai: { type: 'hold', radius: 4 } },
+    { id: 'bz_archer', x: 9, y: 2, lv: 21, notEasy: true, ai: { type: 'hold', radius: 4 } },
+    // The front line, already marching on us.
+    { id: 'xianzhen', x: 7, y: 4, lv: 21, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'bz_rider', x: 3, y: 4, lv: 21, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'bz_rider', x: 11, y: 4, lv: 21, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'xianzhen', x: 9, y: 4, lv: 21, notEasy: true, ai: { type: 'charge', wakeTurn: 3 } },
+    { id: 'bz_rider', x: 10, y: 3, lv: 22, hardOnly: true, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'bz_archer', x: 12, y: 5, lv: 21, hardOnly: true, ai: { type: 'hold', radius: 3 } },
+    // Cao Xing in the west woods, his bow on Xiahou Dun.
+    { id: 'caoxing', x: 1, y: 3, lv: 23, ai: { type: 'guard', leash: 0, radius: 2 } },
+  ],
+  win: { defeat: 'gaoshun', text: '擊退高順' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 15,
+  par: 9,
+  objectives: {
+    win: `擊退高順（兵力打到 ${Math.round(GAOSHUN_RETREAT * 100)}% 以下，或讓張飛在單挑中擊敗他）`,
+    lose: '劉備或軍師撤退／超過 15 回合',
+  },
+  bonus: [
+    { id: 'eye', text: '在曹性放冷箭之前擊退他，保住夏侯惇的眼睛', check: state => Boolean(state.flags.eye_saved) },
+    { id: 'wenyuan', text: '讓關羽走到張遼身邊說服他收兵', check: state => Boolean(state.flags.wenyuan) },
+    { id: 'duel', text: '張飛在單挑中擊敗高順', check: state => Boolean(state.flags.duel_gaoshun) },
+    { id: 'xiahou', text: '夏侯惇沒有撤退', check: state => !state.units.some(unit => unit.id === 'xiahoudun' && unit.out) },
+    { id: 'treasure', text: '找到戲馬臺上的烏騅鞭', check: state => Boolean(state.treasure?.found) },
+  ],
+  flags: state => ({
+    xiahou_eye: Boolean(state.flags.eye_saved),
+    wenyuan: Boolean(state.flags.wenyuan),
+  }),
+  duels: [
+    {
+      hero: 'zhangfei', foe: 'gaoshun',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * GAOSHUN_DUEL,
+      locked: `高順：「……」（他一句話也不說。讓高順兵力低於 ${Math.round(GAOSHUN_DUEL * 100)}% 後，張飛攻擊他就能單挑）`,
+      intro: [
+        T('zhangfei', '喂！那個不說話的！徐州那一夜，你的陷陣營差點衝進大哥的家！'),
+        T('gaoshun', '……'),
+        T('zhangfei', '說話啊！'),
+        T('gaoshun', '……來。'),
+      ],
+      win: [
+        { who: 'narrator', text: '蛇矛一抖，連刺三槍。高順擋下兩槍，第三槍挑飛了他的頭盔。' },
+        T('gaoshun', '……好槍。'),
+        T('zhangfei', '哈！總算多說了兩個字！'),
+      ],
+      lose: [T('gaoshun', '……'), T('zhangfei', '可惡！這傢伙連贏了都不吭一聲！')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('箭……箭是從哪裡來的……'), T('liubei', '{zi}！快，扶{zi}退下！')],
+    liubei: [T('liubei', '備……先退一步……'), T('guanyu', '大哥！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……這陷陣營是鐵打的嗎？！')],
+    jianyong: JIANYONG_OUT,
+    xiahoudun: [T('xiahoudun', '可惡……高順這傢伙，比傳聞還硬！'), { who: 'narrator', text: '夏侯惇被親兵架著，退出了戰場。' }],
+    caoxing: [T('caoxing', '被發現了……撤！'), { who: 'narrator', text: '曹性丟下弓，鑽進樹林深處不見了。' }],
+    gaoshun: [T('gaoshun', '陷陣營……退。陣形不許亂。')],
+    zhangliao: [T('zhangliao', '好身手……文遠先退一步。')],
+    cc_soldier: [T('cc_soldier', '夏侯將軍，小的頂不住了……')],
+    cc_archer: [T('cc_soldier', '箭……射完了……')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '彭城外。呂布又翻臉了——他派高順攻打劉備，曹操派夏侯惇帶兵來救。' },
+          T('xiahoudun', '劉玄德！我家主公說了：呂布那廝，交給我夏侯惇！'),
+          T('liubei', '多謝元讓將軍遠道而來。'),
+          T('gaoshun', '……陷陣營，列陣。'),
+          think('夏侯惇……演義裡就是這一仗：曹性躲在暗處放冷箭，射中了他的左眼。'),
+          think('天書上的那一句：An arrow is looking for his eye. ……先找到那個弓手！'),
+        ] },
+        { tip: `西邊樹林裡躲著呂布的神射手曹性。第 ${PENGCHENG_ARROW} 回合敵軍行動時，他會對夏侯惇放冷箭！在那之前擊退曹性，就能保住夏侯惇的眼睛。曹性是弓兵，貼在他身邊打，他無法反擊。` },
+        { tip: `夏侯惇是友軍，會自己行動，一心只想去打高順。把高順的兵力打到 ${Math.round(GAOSHUN_RETREAT * 100)}% 以下就能獲勝；高順兵力低於 ${Math.round(GAOSHUN_DUEL * 100)}% 時，張飛攻擊他就能單挑。` },
+      ],
+    },
+    {
+      id: 'arrow-warning', when: { turn: PENGCHENG_ARROW - 1, phase: 'player' }, if: arrowWaiting, do: [
+        { say: [think('曹性還在樹林裡……再過一回合，那支箭就要射出來了！')] },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 3, phase: 'enemy' }, do: [
+        { spawn: [
+          { id: 'zhangliao', side: 'enemy', x: 13, y: 1, lv: 24, ai: { type: 'charge' } },
+          { id: 'bz_rider', side: 'enemy', x: 12, y: 1, lv: 21, tag: 'liaoqi', ai: { type: 'charge' } },
+          { id: 'bz_rider', side: 'enemy', x: 13, y: 2, lv: 21, tag: 'liaoqi', hardOnly: true, ai: { type: 'charge' } },
+        ] },
+        { say: [
+          T('zhangliao', '張遼在此！高順，我來助你！'),
+          think('張遼……徐州那一夜，他和雲長交過手，彼此都很敬重對方。讓雲長去跟他說說話？'),
+        ] },
+        { tip: '張遼到了！讓關羽走到張遼身邊，兩人說上幾句話，張遼就會帶著他的騎兵收兵離開。' },
+      ],
+    },
+    {
+      id: 'eye-saved', when: { defeated: 'caoxing' }, if: state => !state.fired.includes('cold-arrow') && standing(state, 'xiahoudun'), do: [
+        { flag: 'eye_saved' },
+        { say: [
+          T('xiahoudun', '樹林裡還藏著一個放冷箭的？好險！'),
+          T('xiahoudun', '……{zi}，這份情，我夏侯惇記下了。'),
+          think('眼睛保住了。歷史……又改了一點點。'),
+        ] },
+      ],
+    },
+    {
+      id: 'cold-arrow', when: { turn: PENGCHENG_ARROW, phase: 'enemy' }, if: arrowWaiting, do: [
+        { say: [{ who: 'narrator', text: '嗖——！樹林裡飛出一支冷箭。' }, T('caoxing', '著！')] },
+        { shot: { by: 'caoxing', at: 'xiahoudun', share: 0.35 } },
+        { say: [
+          { who: 'narrator', text: '箭正中夏侯惇的左眼！' },
+          T('xiahoudun', '（一把拔出箭）父精母血，不可棄也！'),
+          { who: 'narrator', text: '夏侯惇撕下戰袍纏住傷眼，挺槍直取樹林裡的曹性。' },
+          think('……還是沒能攔住那支箭。'),
+        ] },
+        { buff: { who: 'xiahoudun', type: 'rally', amount: 0.3, turns: 99 } },
+        { order: { who: 'xiahoudun', ai: { prey: 'caoxing' } } },
+      ],
+    },
+    {
+      id: 'caoxing-down', when: { defeated: 'caoxing' }, if: state => state.fired.includes('cold-arrow'), do: [
+        { say: [T('xiahoudun', '一箭之仇，報了！'), { who: 'narrator', text: '夏侯惇重新轉過馬頭，衝向高順的大營。' }] },
+        { order: { who: 'xiahoudun', ai: { prey: 'gaoshun' } } },
+      ],
+    },
+    {
+      id: 'wenyuan', when: { adjacent: ['guanyu', 'zhangliao'] }, do: [
+        { say: [
+          T('guanyu', '文遠。'),
+          T('zhangliao', '關雲長。徐州那一夜，我們交過手。'),
+          T('guanyu', '那一夜各為其主。可呂布才在轅門射戟、說好不再與劉使君為敵，轉眼又反悔——這樣的主公，值得文遠為他拚命嗎？'),
+          T('zhangliao', '……'),
+          T('zhangliao', '雲長這番話，張遼記住了。今天這一仗，我不打了。'),
+        ] },
+        { withdraw: 'zhangliao' },
+        { withdraw: 'liaoqi' },
+        { flag: 'wenyuan' },
+        { say: [{ who: 'narrator', text: '張遼收攏人馬，退出了戰場。' }, think('不用一兵一卒……雲長的一句話，比青龍刀還重。')] },
+      ],
+    },
+    {
+      id: 'gaoshun-out', when: { turn: 6, phase: 'player' }, do: [
+        { say: [T('gaoshun', '……陷陣營，出營。'), think('高順出營了。他的兵進退都整整齊齊，一點破綻也沒有……')] },
+      ],
+    },
+    {
+      id: 'gaoshun-hurt', when: { hpBelow: ['gaoshun', 0.75] }, do: [
+        { say: [T('gaoshun', '……'), T('zhangfei', '這傢伙怎麼一句話都不說？')] },
+      ],
+    },
+    {
+      id: 'gaoshun-retreat', when: { hpBelow: ['gaoshun', GAOSHUN_RETREAT] }, do: [
+        { say: [
+          T('gaoshun', '陷陣營……退。陣形不許亂。'),
+          { who: 'narrator', text: '高順的陷陣營整整齊齊地退回小沛，連一面旗都沒丟。' },
+        ] },
+        { win: '高順退兵' },
+      ],
+    },
+  ],
+  report: {
+    title: 'Scout Report · Pengcheng',
+    lines: [
+      { en: 'Gao Shun waits in his camp in the north. His men never run.', zh: '高順在北邊的營寨裡等著。他的兵從來不逃跑。' },
+      { en: 'Xiahou Dun will ride straight at him.', zh: '夏侯惇會直接騎馬衝向他。' },
+      { en: 'An archer hides in the west woods. On turn four, he will shoot.', zh: '一名弓手躲在西邊的樹林裡。第四回合，他會放箭。' },
+      { en: 'On turn three, Zhang Liao will come from the east.', zh: '第三回合，張遼會從東邊趕來。' },
+      { en: 'Long ago, Xiang Yu rode his black horse on the high terrace in the east.', zh: '很久以前，項羽在東邊的高臺上騎著他的黑馬。' },
+    ],
+    glossary: {
+      waits: '等待', in: '在……裡', his: '他的', camp: '營寨', the: '這個；那個', north: '北方', men: '人們（man 的複數）',
+      never: '從不', run: '跑；逃跑', will: '將會', ride: '騎（馬）', straight: '直直地', at: '向；在', him: '他',
+      an: '一個', archer: '弓手', hides: '躲藏', west: '西邊的', woods: '樹林', on: '在……時；在……上面', turn: '回合',
+      four: '四', he: '他', shoot: '射箭', three: '三', come: '來', from: '從', east: '東方', long: '長久地', ago: '以前',
+      rode: '騎（ride 的過去式）', black: '黑色的', horse: '馬', high: '高的', terrace: '高臺',
+    },
+    questions: [
+      {
+        q: '根據軍情，項羽曾經在哪裡騎著他的黑馬？', options: ['北邊的營寨裡', '東邊的高臺上', '西邊的樹林裡', '南邊的村子裡'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了戲馬臺的位置！',
+      },
+      {
+        q: '第三回合，誰會從東邊趕來？', options: ['夏侯惇', '張遼', '曹操', '呂布'], answer: 1,
+        reward: 'ambush', rewardText: '天書標出了張遼趕到的位置，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第九章 · 水淹小沛 ──────────────────────────────────────────────────────
+// Lü Bu is shut up in Xiaopei, and Guo Jia's plan is to flood the city
+// (scenario.flood): one of ours ending a move on the dike in the north-west
+// breaks it, or Cao Cao has it broken on turn PEI_FLOOD_ORDER. The water
+// rises a level each turn after; whoever stands in it is soaked, and the
+// townsfolk are swept away, so first let them out through the east and west
+// gates. Lü Bu's men leave the townsfolk alone. Three of his officers can be
+// talked over (scenario.turncoats): Hou Cheng at once, who leads off the Red
+// Hare (Lü Bu fights on foot, and in the water without his Peerless); Song
+// Xian and Wei Xu at the gates once Hou Cheng has gone over or the water
+// stands at level 2. Bring Lü Bu below PEI_CAPTURE of his troops to take
+// him alive, or below half with Song Xian and Wei Xu both on our side.
+export const PEI_FLOOD_ORDER = 7;
+const PEI_CAPTURE = 0.3;
+const PEI_BIND = 0.5;
+const ZHANGLIAO_DUEL = 0.6;
+const PEI_FOLK = 4;
+const turned = (state, id) => (state.stats.turned || []).includes(id);
+const gatesWilling = state => turned(state, 'houcheng') || (state.flood?.level || 0) >= 2;
+const lubuWeak = (state, share) => state.units.some(unit => unit.id === 'lubu_xp' && !unit.out && unit.hp < unit.stats.maxHp * share);
+const bothGuards = state => turned(state, 'songxian') && turned(state, 'weixu');
+const folkInside = state => state.units.some(unit => unit.id === 'xzmin' && !unit.out);
+const BOUND = [
+  { flag: 'bound' },
+  { say: [
+    T('songxian', '溫侯，得罪了！'),
+    T('weixu', '這都是為了小沛城裡的百姓！'),
+    { who: 'narrator', text: '宋憲、魏續趁呂布疲憊，一擁而上，用繩子把他捆了個結結實實。' },
+    T('lubu', '你們……！我待你們不薄啊！'),
+    T('weixu', '一罈酒打五十鞭，叫做不薄？'),
+  ] },
+  { win: '生擒呂布' },
+];
+export const XIAOPEI_FLOOD = {
+  id: 'xiaopeiflood',
+  chapter: '第九章',
+  title: '水淹小沛',
+  en: 'The Flooding of Xiaopei',
+  bg: 'flood',
+  map: [
+    '~~~~~~~~~~~~~~~',
+    'hD...f...f...hh',
+    '..WWWWWWWWWWW..',
+    '..Wv.......vW..',
+    '..W..v...v..W..',
+    '..G....c....G..',
+    '..W.v.....v.W..',
+    '..Wv..c.c..vW..',
+    '..WWWWWGWWWWW..',
+    '.c.....=.....c.',
+    '.f..~~~b~~~.f..',
+    '..f....=....h..',
+  ],
+  // The dike on the Si River, and the level of water that drowns each tile.
+  flood: {
+    dam: [{ x: 1, y: 1 }],
+    max: 3,
+    height: [
+      '...............',
+      '..11111111111..',
+      '11...........33',
+      '11.111111111.33',
+      '11.111111111.33',
+      '22.222232222.33',
+      '22.222222222.33',
+      '22.333333333.33',
+      '33...........33',
+      '333333333333333',
+      '...............',
+      '...............',
+    ],
+  },
+  spareCivilians: true,
+  // The west, east and south gates of Xiaopei.
+  exits: [{ x: 2, y: 5 }, { x: 12, y: 5 }, { x: 7, y: 8 }],
+  // The Song of the Wind terrace on the river bank, where Liu Bang sang in his home town.
+  treasure: { x: 14, y: 1, item: 'dafengZhu' },
+  // Where Chen Gong's riders come to hold the dike on turn 4.
+  ambush: [{ x: 3, y: 1 }, { x: 6, y: 1 }, { x: 8, y: 1 }],
+  deploy: [
+    { id: 'liubei', x: 7, y: 11, lv: 24, minLv: 24 },
+    { id: 'hero', x: 6, y: 11, lv: 24, minLv: 24 },
+    { id: 'guanyu', x: 3, y: 10, lv: 25, minLv: 25 },
+    { id: 'zhangfei', x: 11, y: 10, lv: 25, minLv: 25 },
+    { id: 'jianyong', x: 8, y: 11, lv: 22, minLv: 22 },
+    // Cao Cao's men by their camp east of the city.
+    { id: 'xiahoudun', x: 13, y: 9, lv: 24 },
+    { id: 'cc_soldier', x: 14, y: 9, lv: 22 },
+    { id: 'cc_soldier', x: 13, y: 10, lv: 22 },
+    { id: 'cc_archer', x: 14, y: 11, lv: 22 },
+    // The townsfolk, shut in with Lü Bu.
+    { id: 'xzmin', x: 5, y: 4, lv: 16 },
+    { id: 'xzmin', x: 9, y: 4, lv: 16 },
+    { id: 'xzmin', x: 4, y: 6, lv: 16 },
+    { id: 'xzmin', x: 10, y: 6, lv: 16 },
+  ],
+  allies: { xiahoudun: { type: 'charge' }, cc_soldier: {}, cc_archer: {}, xzmin: {} },
+  turncoats: {
+    houcheng: { leaves: '牽走赤兔馬' },
+    songxian: { willing: gatesWilling, hint: '侯成倒戈，或水位漲到 2 以後，就願意倒戈', ai: { type: 'charge', prey: 'lubu_xp' } },
+    weixu: { willing: gatesWilling, hint: '侯成倒戈，或水位漲到 2 以後，就願意倒戈', ai: { type: 'charge', prey: 'lubu_xp' } },
+  },
+  enemies: [
+    // Lü Bu in his hall, Gao Shun on the south gate, Zhang Liao by the east wall.
+    { id: 'lubu_xp', x: 7, y: 5, lv: 27, ai: { type: 'guard', leash: 2, radius: 3, wakeTurn: PEI_FLOOD_ORDER } },
+    { id: 'gaoshun', x: 7, y: 8, lv: 26, ai: { type: 'guard', leash: 0, radius: 2 } },
+    { id: 'zhangliao', x: 9, y: 5, lv: 26, ai: { type: 'guard', leash: 3, radius: 3, wakeTurn: 5 } },
+    { id: 'xianzhen', x: 6, y: 7, lv: 24, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'xianzhen', x: 8, y: 7, lv: 24, notEasy: true, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'xianzhen', x: 7, y: 4, lv: 25, hardOnly: true, ai: { type: 'guard', leash: 2, radius: 2 } },
+    { id: 'bz_archer', x: 7, y: 6, lv: 25, hardOnly: true, ai: { type: 'hold', radius: 3 } },
+    { id: 'bz_archer', x: 4, y: 4, lv: 24, ai: { type: 'hold', radius: 4 } },
+    { id: 'bz_archer', x: 10, y: 4, lv: 24, notEasy: true, ai: { type: 'hold', radius: 4 } },
+    // The two gate captains, sore at Lü Bu.
+    { id: 'songxian', x: 2, y: 5, lv: 24, ai: { type: 'guard', leash: 0, radius: 1 } },
+    { id: 'weixu', x: 12, y: 5, lv: 24, ai: { type: 'guard', leash: 0, radius: 1 } },
+    // Hou Cheng with Lü Bu's horses, in the pasture south-west of the walls.
+    { id: 'houcheng', x: 1, y: 9, lv: 24, ai: { type: 'guard', leash: 1, radius: 2 } },
+    { id: 'bz_rider', x: 0, y: 8, lv: 24, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'bz_rider', x: 2, y: 9, lv: 24, hardOnly: true, ai: { type: 'guard', leash: 2, radius: 3 } },
+    // The guard on the dike.
+    { id: 'xianzhen', x: 2, y: 1, lv: 24, ai: { type: 'guard', leash: 1, radius: 3 } },
+    { id: 'bz_archer', x: 4, y: 1, lv: 24, ai: { type: 'guard', leash: 1, radius: 4 } },
+    // Riders outside the south gate.
+    { id: 'bz_rider', x: 4, y: 9, lv: 24, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'bz_rider', x: 10, y: 9, lv: 24, notEasy: true, ai: { type: 'charge', wakeTurn: 2 } },
+    { id: 'bz_rider', x: 5, y: 9, lv: 25, hardOnly: true, ai: { type: 'charge', wakeTurn: 2 } },
+  ],
+  win: { defeat: 'lubu_xp', text: '擊敗呂布' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 18,
+  par: 12,
+  objectives: {
+    win: `生擒呂布（兵力打到 ${Math.round(PEI_CAPTURE * 100)}% 以下；宋憲、魏續都倒戈後，${Math.round(PEI_BIND * 100)}% 以下就行）`,
+    lose: '劉備或軍師撤退／超過 18 回合',
+  },
+  bonus: [
+    { id: 'folk', text: '沒有一個百姓被洪水沖走', check: state => state.stats.civiliansDown === 0 },
+    { id: 'dike', text: `百姓全部出城後，在第 ${PEI_FLOOD_ORDER} 回合曹操下令前親手決堤`, check: state => Boolean(state.flags.own_dam) },
+    { id: 'turncoats', text: '說服侯成、宋憲、魏續三人倒戈', check: state => ['houcheng', 'songxian', 'weixu'].every(id => turned(state, id)) },
+    { id: 'duel', text: '關羽在單挑中擊敗張遼', check: state => Boolean(state.flags.duel_zhangliao) },
+    { id: 'treasure', text: '找到河邊歌風臺上的歌風筑', check: state => Boolean(state.treasure?.found) },
+  ],
+  flags: state => ({
+    folk_saved: state.stats.civiliansDown === 0,
+    own_dam: Boolean(state.flags.own_dam),
+    lubu_bound: Boolean(state.flags.bound),
+    turned_all: ['houcheng', 'songxian', 'weixu'].every(id => turned(state, id)),
+    wenyuan_duel: Boolean(state.flags.duel_zhangliao),
+  }),
+  duels: [
+    {
+      hero: 'guanyu', foe: 'zhangliao',
+      requires: (state, foe) => foe.hp <= foe.stats.maxHp * ZHANGLIAO_DUEL,
+      locked: `張遼：「雲長，水都淹到膝蓋了，還要打嗎？」（讓張遼兵力低於 ${Math.round(ZHANGLIAO_DUEL * 100)}% 後，關羽攻擊他就能單挑）`,
+      intro: [
+        T('zhangliao', '雲長。彭城一別，又見面了。'),
+        T('guanyu', '文遠，呂布氣數已盡。何苦陪他泡在這水城裡？'),
+        T('zhangliao', '主公待我不薄。要我放下兵器，先贏過我手上這桿戟。'),
+      ],
+      win: [
+        { who: 'narrator', text: '青龍刀和鉤鐮戟在水花裡交擊了三十回合。最後一刀，關羽用刀背把張遼震下馬來。' },
+        T('zhangliao', '……我輸了。雲長，要殺便殺。'),
+        T('guanyu', '關某不殺英雄。文遠，到城樓上，再聽聽曹公怎麼說吧。'),
+      ],
+      lose: [T('zhangliao', '雲長，你的刀慢了。'), T('guanyu', '……水太深了。再來。')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('水……好冷……'), T('jianyong', '{zi}！抓住我的手！')],
+    liubei: [T('liubei', '備……先退一步……'), T('zhangfei', '大哥！')],
+    guanyu: [T('guanyu', '關某……慚愧。')],
+    zhangfei: [T('zhangfei', '可惡……俺老張最討厭泡水了！')],
+    jianyong: JIANYONG_OUT,
+    xiahoudun: [T('xiahoudun', '可惡……水太深，馬跑不起來！'), { who: 'narrator', text: '夏侯惇被親兵扶上小船，退回了曹營。' }],
+    lubu_xp: [T('lubu', '……我呂布，竟然會敗在這種地方……'), { who: 'narrator', text: '呂布倒在小沛城裡的大水中，被曹軍七手八腳地捆了起來。' }],
+    gaoshun: [T('gaoshun', '……'), { who: 'narrator', text: '高順扔下刀，一言不發，任由曹兵把他綁走。' }],
+    zhangliao: [T('zhangliao', '主公……文遠盡力了。')],
+    houcheng: [T('houcheng', '溫侯……您連一罈酒都不讓我喝……')],
+    songxian: [T('songxian', '早知道……就先倒戈了……')],
+    weixu: [T('weixu', '姊夫……你從來不聽人勸……')],
+    xzmin: [T('villager', '水……水來了——！'), T('liubei', '不——！')],
+    cc_soldier: [T('cc_soldier', '水太深了……撤！')],
+    cc_archer: [T('cc_soldier', '弓弦……泡濕了……')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '小沛城。曹操和劉備的大軍已經圍城一個多月，呂布死守不出。' },
+          T('caocao', '玄德，奉孝（郭嘉）獻了一計：掘開泗水大堤，水淹小沛！'),
+          T('liubei', '孟德兄，城裡還有百姓啊……'),
+          T('hero', '曹公，給我們幾個回合——先讓百姓出城，再決堤。'),
+          T('caocao', `好！到第 ${PEI_FLOOD_ORDER} 回合，你們若還沒動手，我就派人去決堤。`),
+          T('lubu', '哈哈哈！有赤兔馬在，就算大水來了，我呂布照樣來去自如！'),
+          think('赤兔馬……侯成管著呂布的馬廄，前幾天才因為釀了一罈酒，被呂布打了五十鞭。'),
+          think('天書上說：Water does not choose. Let the people out first.'),
+        ] },
+        { tip: `西北角的「堤防」：我軍武將在上面結束行動就會決堤，洪水灌進小沛城，之後每回合敵軍行動前水位漲一格（最高 3）。站在水裡的部隊每回合損失兵力（最多降到一半），百姓卻會被沖走！第 ${PEI_FLOOD_ORDER} 回合曹操會自己下令決堤。` },
+        { tip: '城裡有 4 戶百姓，要從東、西城門出城。守門的宋憲、魏續，和西南馬場的侯成，都對呂布心懷不滿：讓劉備、簡雍或軍師站到他們身邊，選「勸降」就能讓他倒戈！侯成隨時肯；宋憲、魏續要等侯成倒戈，或水位漲到 2 才肯。' },
+        { tip: `呂布騎著赤兔馬，涉水如走平地，還有「無雙」：包夾再多人，也只能打出 75% 傷害。侯成倒戈時會牽走赤兔馬：呂布下了馬，移動 −2，包夾兩人就能破他的無雙，站在水裡時「無雙」完全失效！呂布兵力低於 ${Math.round(PEI_CAPTURE * 100)}% 就會被生擒。` },
+      ],
+    },
+    {
+      id: 'eye-thanks', when: { start: true }, if: state => Boolean(state.campaign?.xiahou_eye), do: [
+        { say: [T('xiahoudun', '{zi}！彭城那一箭的情，我還記著。今天看我的！')] },
+      ],
+    },
+    {
+      id: 'eye-patch', when: { start: true }, if: state => !state.campaign?.xiahou_eye, do: [
+        { say: [T('xiahoudun', '（摸了摸眼罩）一隻眼睛，照樣看得清呂布在哪裡！')] },
+      ],
+    },
+    {
+      id: 'houcheng-turns', when: { turned: 'houcheng' }, do: [
+        { say: [
+          T('houcheng', '玄德公說得對！一罈酒就打我五十鞭……這口氣，我忍不下了！'),
+          T('houcheng', '我這就去把赤兔馬牽出來，送到曹公營裡！'),
+          { who: 'narrator', text: '侯成溜進馬廄，牽著赤兔馬出了城。' },
+          T('lubu', '我的赤兔馬呢？！侯成——！！'),
+        ] },
+        { unhorse: 'lubu_xp' },
+        { tip: '赤兔馬被牽走了！呂布移動 −2，兩人包夾就能破他的無雙，站在水裡時「無雙」完全失效。守門的宋憲、魏續，現在也願意倒戈了。' },
+      ],
+    },
+    {
+      id: 'gates-wet', when: { flooded: true }, if: state => !turned(state, 'houcheng'), do: [
+        { say: [think('水進城了……守門的宋憲、魏續泡在水裡，該動搖了。現在去勸他們！')] },
+      ],
+    },
+    {
+      id: 'songxian-turns', when: { turned: 'songxian' }, do: [
+        { say: [T('songxian', '呂布只聽他老婆和陳宮的，從不把我們當自己人。西門，我替你們打開！')] },
+      ],
+    },
+    {
+      id: 'weixu-turns', when: { turned: 'weixu' }, do: [
+        { say: [T('weixu', '我是他的小舅子，他照樣打罵我。東門，交給你們了！')] },
+      ],
+    },
+    {
+      id: 'ambush', when: { turn: 4, phase: 'enemy' }, if: state => !state.flood?.open, do: [
+        { spawn: [
+          { id: 'bz_rider', side: 'enemy', x: 3, y: 1, lv: 24, ai: { type: 'guard', leash: 2, radius: 3 } },
+          { id: 'bz_rider', side: 'enemy', x: 6, y: 1, lv: 24, ai: { type: 'guard', leash: 2, radius: 3 } },
+          { id: 'bz_rider', side: 'enemy', x: 8, y: 1, lv: 25, notEasy: true, ai: { type: 'guard', leash: 2, radius: 3 } },
+        ] },
+        { say: [T('chengong', '（城上）曹軍想掘堤！快，派騎兵守住泗水大堤！'), think('陳宮看出來了……堤防邊的守兵變多了！')] },
+      ],
+    },
+    {
+      id: 'order-near', when: { turn: PEI_FLOOD_ORDER - 2, phase: 'player' }, if: state => !state.flood?.open && folkInside(state), do: [
+        { say: [think(`再過兩回合，曹公就要下令決堤了……城裡還有百姓！`)] },
+      ],
+    },
+    {
+      id: 'cao-order', when: { turn: PEI_FLOOD_ORDER, phase: 'enemy' }, if: state => !state.flood?.open, do: [
+        { say: [T('caocao', '時辰到了！傳令——決堤！'), { who: 'narrator', text: '曹軍掘開了泗水大堤。' }] },
+        { flood: true },
+      ],
+    },
+    {
+      id: 'flood-ours', when: { flooded: true }, if: state => Boolean(state.flood?.by) && !folkInside(state), do: [{ flag: 'own_dam' }],
+    },
+    {
+      id: 'flood-in', when: { flooded: true }, do: [
+        { say: [
+          { who: 'narrator', text: '轟隆——！泗水的大水衝破堤防，灌進了小沛城。' },
+          T('chengong', '水……水進城了！主公，快上城樓！'),
+          T('lubu', '慌什麼！我呂布有萬夫不當之勇！'),
+        ] },
+      ],
+    },
+    {
+      id: 'folk-stuck', when: { flooded: true }, if: folkInside, do: [
+        { say: [think('百姓還在城裡！……讓他們留在屋頂上，千萬別下水！')] },
+      ],
+    },
+    {
+      id: 'lubu-hurt', when: { hpBelow: ['lubu_xp', 0.75] }, do: [
+        { say: [T('lubu', '……我呂布縱橫天下，難道要困死在這座水城裡？')] },
+      ],
+    },
+    { id: 'bound', when: { hpBelow: ['lubu_xp', PEI_BIND] }, if: bothGuards, do: BOUND },
+    { id: 'bound-turn', when: { turned: true }, if: state => bothGuards(state) && lubuWeak(state, PEI_BIND) && !state.fired.includes('bound'), do: BOUND },
+    {
+      id: 'captured', when: { hpBelow: ['lubu_xp', PEI_CAPTURE] }, do: [
+        { say: [
+          T('lubu', '……可惡……水……腳下全是水……'),
+          { who: 'narrator', text: '呂布在大水裡一個踉蹌，曹兵一擁而上，把他捆了起來。' },
+        ] },
+        { win: '生擒呂布' },
+      ],
+    },
+  ],
+  report: {
+    title: 'Scout Report · Xiaopei',
+    lines: [
+      { en: 'The river is high. Break the dike in the north, and the water will run into the city.', zh: '河水很高。掘開北邊的堤防，水就會流進城裡。' },
+      { en: 'Let the people out first. They can leave by the east and west gates.', zh: '先讓百姓出去。他們可以從東門和西門離開。' },
+      { en: 'Hou Cheng keeps Lu Bu\'s horses. He is angry with Lu Bu.', zh: '侯成管著呂布的馬。他在生呂布的氣。' },
+      { en: 'On turn four, riders will come to guard the dike.', zh: '第四回合，騎兵會來守堤防。' },
+      { en: 'Long ago, Liu Bang sang a song of the great wind on the hill by the river.', zh: '很久以前，劉邦在河邊的山丘上，唱了一首大風之歌。' },
+    ],
+    glossary: {
+      the: '這個；那個', river: '河', is: '是', high: '高的', break: '打破；掘開', dike: '堤防', in: '在……裡', north: '北方',
+      and: '而且；和', water: '水', will: '將會', run: '流；跑', into: '進入', city: '城', let: '讓', people: '人們；百姓',
+      out: '出去', first: '首先', they: '他們', can: '能夠', leave: '離開', by: '經由', east: '東邊的', west: '西邊的',
+      gates: '城門（複數）', keeps: '照管', horses: '馬（複數）', he: '他', angry: '生氣的', with: '對……', on: '在……時；在……上面',
+      turn: '回合', four: '四', riders: '騎兵', come: '來', to: '去（做某事）', guard: '守衛', long: '長久地', ago: '以前',
+      sang: '唱（sing 的過去式）', a: '一首；一個', song: '歌', of: '……的', great: '大的', wind: '風', hill: '山丘',
+    },
+    questions: [
+      {
+        q: '根據軍情，劉邦在哪裡唱了一首大風之歌？', options: ['北邊的堤防上', '河邊的山丘上', '呂布的大廳裡', '南邊的城門'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了歌風臺的位置！',
+      },
+      {
+        q: '第四回合，騎兵會去守哪裡？', options: ['白門', '堤防', '曹軍大營', '馬場'], answer: 1,
+        reward: 'ambush', rewardText: '天書標出了守堤騎兵趕到的位置，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
 export const SCENARIOS = {
   zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU, yingchuan: YINGCHUAN, guangzong: GUANGZONG, quyang: QUYANG,
   openside: OPENSIDE, wancheng: WANCHENG, anxi: ANXI, yuyang: YUYANG, sishui: SISHUI, hulao: HULAO,
   panhe: PANHE, jieqiao: JIEQIAO, beihai: BEIHAI, xuzhou: XUZHOU, xuyi: XUYI, xiapi: XIAPI,
+  pengcheng: PENGCHENG, xiaopeiflood: XIAOPEI_FLOOD,
 };

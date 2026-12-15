@@ -17,6 +17,8 @@
 // a unit `ai.prey`: it hunts that one target first (Zhang Jiao's riders after
 // Dong Zhuo). The enemy plays the same way on every difficulty.
 // A unit taunted by a roar (data/tactics.js) goes only for whoever roared.
+// Where a scenario spares the townsfolk (state.spareCivilians), rebels leave
+// villagers alone: only the flood or the fire can hurt them there.
 // Allies (our side, unit.ally) are planned by planAlly at the end of the file.
 import { rnd } from '../../doodle-brawl/engine/rng.js';
 import { CLASSES } from '../data/classes.js';
@@ -52,7 +54,9 @@ export function isAwake(state, unit) {
   if (ai.wakeTurn != null && state.turn >= ai.wakeTurn) return true;
   if (!passive && ai.wakeTurn == null) return true;
   if (unit.hp < unit.stats.maxHp) return true;
-  if (ai.radius != null && living(state).some(other => other.side !== unit.side && manhattan(other, unit) <= ai.radius)) return true;
+  // Where the townsfolk are spared (scenario.spareCivilians) they rouse nobody.
+  if (ai.radius != null && living(state).some(other => other.side !== unit.side && manhattan(other, unit) <= ai.radius
+    && !(state.spareCivilians && CLASSES[other.cls].kind === 'civ'))) return true;
   return false;
 }
 
@@ -68,7 +72,8 @@ export function enemyMoveRange(state, unit, awake = isAwake(state, unit)) {
 export function planTurn(state, unit) {
   const ai = unit.ai || (unit.ai = { type: 'charge', post: { x: unit.x, y: unit.y } });
   const taunter = tauntedBy(state, unit);
-  const foes = taunter ? [taunter] : living(state).filter(other => other.side !== unit.side);
+  const foes = taunter ? [taunter] : living(state).filter(other => other.side !== unit.side
+    && !(state.spareCivilians && CLASSES[other.cls].kind === 'civ'));
   if (!foes.length) return { to: null, act: null };
   const awake = isAwake(state, unit);
   if (awake) ai.awake = true;
@@ -274,7 +279,8 @@ function approach(state, unit, tiles, foes, danger = null) {
 // signal waits for (Sun Jian and the gatehouse) climbs there first; a badly
 // hurt ally falls back to our lines; one that can reach a sorcerer's altar
 // splashes it (see altarPlan); and at a fire battle nobody stirs before
-// the wind rises. Allies never strike refugees: those are ours to talk round.
+// the wind rises. Allies never strike refugees, nor an officer who may yet
+// change sides (unit.turncoat): those are ours to talk round.
 // Unlike rebels they mind their lives: they strike only from where they would
 // keep 40% of their troops even if the two hardest blows in reach answered.
 // With nowhere that safe, an ally with half its troops or more fights from
@@ -282,26 +288,28 @@ function approach(state, unit, tiles, foes, danger = null) {
 // when the enemy near them is thrown into disarray (the gong's ambush, the
 // fire, a rout), they press the attack: they will risk all but a fifth of
 // their troops, nobody short of badly hurt falls back, and they go for the
-// wavering first.
+// wavering first. A scenario can make an ally bolder (ai.keep, the share it
+// keeps back; ai.fallBack, how hurt it must be to fall back) or set it on
+// one foe (ai.prey), which it marches on and strikes first.
 // Returns { to, act } like planTurn, where act may also be { type: 'evacuate' }.
-export function planAlly(state, unit, { escort = false, exits = [], signals = [] } = {}) {
+export function planAlly(state, unit, { escort = false, exits = [], signals = [], rising = null } = {}) {
   const ai = unit.ai || (unit.ai = { type: 'charge', post: { x: unit.x, y: unit.y } });
   const stay = { to: null, act: null };
   if (state.fire && !state.fire.wind) return stay;
-  const foes = living(state).filter(other => other.side !== unit.side && CLASSES[other.cls].trait !== 'surrender');
+  const foes = living(state).filter(other => other.side !== unit.side && CLASSES[other.cls].trait !== 'surrender' && !other.turncoat);
   let tiles = [...enemyMoveRange(state, unit, true).values()].filter(node => !node.blocked);
   if (!tiles.length) tiles = [{ x: unit.x, y: unit.y, steps: 0 }];
   const danger = state.fire?.wind ? fireDanger(state) : null;
   // A post held to the last (Kong Rong in his gateway, Liu Bei's wives behind
   // their door): it never moves and never strikes first, only answers the blows that come.
   if (ai.type === 'still') return stay;
-  if (escort) return escortPlan(state, unit, tiles, foes, exits, danger);
+  if (escort) return escortPlan(state, unit, tiles, foes, exits, danger, rising);
   if (signals.length) return signalPlan(state, unit, tiles, foes, signals, danger);
   if (!foes.length) return stay;
   const harm = harmMap(state, unit);
-  if (unit.hp < unit.stats.maxHp * 0.35) return fallBack(state, unit, tiles, foes, harm, danger);
+  if (unit.hp < unit.stats.maxHp * (ai.fallBack ?? 0.35)) return fallBack(state, unit, tiles, foes, harm, danger);
   const press = foes.some(foe => shaken(foe) && manhattan(foe, unit) <= effective(state, unit).mov + 3);
-  const keep = press ? PRESS_KEEP : KEEP;
+  const keep = Math.min(press ? PRESS_KEEP : KEEP, ai.keep ?? 1);
   const altar = altarPlan(state, unit, tiles, foes, danger);
   if (altar) return altar;
   if (ai.type === 'follow' && !ai.until?.some(id => state.fired.includes(id))) {
@@ -318,7 +326,9 @@ export function planAlly(state, unit, { escort = false, exits = [], signals = []
   }
   // While a sorcerer's altars stand, they are what the allies march on.
   const altars = (state.altars || []).filter(altar => !altar.broken);
-  return bestAttack(state, unit, ground, foes, danger) || advance(state, unit, tiles, altars.length ? altars : foes, harm, danger, keep);
+  const prey = foes.filter(foe => isPrey(unit, foe));
+  return bestAttack(state, unit, ground, foes, danger)
+    || advance(state, unit, tiles, altars.length ? altars : prey.length ? prey : foes, harm, danger, keep);
 }
 
 const harmAt = (harm, tile) => harm.get(key(tile.x, tile.y)) || 0;
@@ -364,15 +374,23 @@ function advance(state, unit, tiles, goals, harm, danger, keep = KEEP) {
 
 const isExit = (exits, tile) => exits.some(exit => exit.x === tile.x && exit.y === tile.y);
 
-function escortPlan(state, unit, tiles, foes, exits, danger) {
-  const out = tiles.filter(tile => isExit(exits, tile)).sort((a, b) => (a.steps || 0) - (b.steps || 0))[0];
+// Villagers never wade into a flood: it would sweep them away. Caught by the
+// water, they stay up on a roof, and they keep off the ground the water takes
+// when it next rises (`rising`, a set of tile keys).
+const DROWN = 60;
+const drowning = (state, unit, tile, rising) => (CLASSES[unit.cls].kind !== 'civ' ? 0
+  : terrainAt(state.map, tile.x, tile.y).wet ? DROWN : rising?.has(key(tile.x, tile.y)) ? DROWN / 2 : 0);
+
+function escortPlan(state, unit, tiles, foes, exits, danger, rising) {
+  const dry = tiles.filter(tile => !drowning(state, unit, tile));
+  const out = dry.filter(tile => isExit(exits, tile)).sort((a, b) => (a.steps || 0) - (b.steps || 0))[0];
   if (out) return { to: { x: out.x, y: out.y }, act: { type: 'evacuate' } };
   const field = distanceField(state.map, unit.move, exits);
   const threat = threatMap(state, 'enemy');
   let best = null;
   for (const tile of tiles) {
     const d = field[tile.y][tile.x];
-    const score = -(Number.isFinite(d) ? d : 99) - (threat.get(key(tile.x, tile.y)) || 0) * 4 - scorched(danger, tile);
+    const score = -(Number.isFinite(d) ? d : 99) - (threat.get(key(tile.x, tile.y)) || 0) * 4 - scorched(danger, tile) - drowning(state, unit, tile, rising);
     if (!best || score > best.score) best = { score, tile };
   }
   const to = { x: best.tile.x, y: best.tile.y };

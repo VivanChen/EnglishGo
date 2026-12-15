@@ -50,6 +50,22 @@ export const FLANK_MAX = 2;
 // Lü Bu's Peerless: the share of a blow that lands on him, by how many of the
 // attacker's comrades stand beside him (no one, one, two or more).
 export const PEERLESS = [0.5, 0.75, 1];
+// On the Red Hare (move 'hare') he wheels away from a ring of blades: however
+// many close in, no more than this share of the blow lands.
+export const RED_HARE = 0.75;
+export const peerlessShare = (state, defender, flank) => (bogged(state, defender) ? 1
+  : Math.min(PEERLESS[flank], defender.move === 'hare' ? RED_HARE : 1));
+// Lü Bu without the Red Hare (buff 'unhorsed'): this much less move, and up
+// to his knees in a flood his Peerless is gone (see bogged).
+export const UNHORSED = 2;
+// A flood (scenario.flood): whoever stands in its water at the start of an
+// enemy phase loses `soak` of their troops, but never below `floor` of them;
+// villagers caught in it lose `swept` and may be carried off.
+export const FLOOD = { soak: 0.06, floor: 0.5, swept: 0.5 };
+export const wet = (state, unit) => Boolean(terrainAt(state.map, unit.x, unit.y).wet);
+// Lü Bu stuck in the water on foot: no Peerless there. On the Red Hare he
+// crosses a flood as if it were dry ground.
+export const bogged = (state, unit) => unit.move !== 'hare' && wet(state, unit);
 
 // What each difficulty changes. The enemy plays the same way on all three:
 // only how strong it is, how many come and what we start with differ.
@@ -175,7 +191,8 @@ export function effective(state, unit) {
   // A Bind (data/spells.js) roots the foe or takes BIND_SLOW from its move.
   const bind = unit.buffs?.find(buff => buff.type === 'bind');
   const reeling = unit.buffs?.some(buff => buff.type === 'drunk') ? DRUNK.mov : 0;
-  const mov = bind?.hold === 'root' ? 0 : Math.max(0, cls.mov + (equip?.mov || 0) - (bind ? BIND_SLOW : 0) - reeling);
+  const unhorsed = unit.buffs?.some(buff => buff.type === 'unhorsed') ? UNHORSED : 0;
+  const mov = bind?.hold === 'root' ? 0 : Math.max(0, cls.mov + (equip?.mov || 0) - (bind ? BIND_SLOW : 0) - reeling - unhorsed);
   return { atk, def, int, mov, range, terrain };
 }
 
@@ -224,7 +241,10 @@ function rawDamage(state, attacker, defender, { counter = false, scale = 1 } = {
   } else {
     let power = a.atk * advantage(attacker, defender);
     if (attacker.trait === 'slayer' && defender.general) power *= 1.3;
-    if (cls.trait === 'charge' && !counter && (attacker.moveDist || 0) >= 4) power *= 1.2;
+    if (cls.trait === 'charge' && !counter && (attacker.moveDist || 0) >= 4 && !attacker.buffs?.some(buff => buff.type === 'unhorsed')) power *= 1.2;
+    // Xiang Yu's riding whip (a treasure): a long ride makes any blow harder.
+    const gallop = EQUIPS[attacker.equip]?.gallop;
+    if (gallop && !counter && (attacker.moveDist || 0) >= 4) power *= 1 + gallop;
     if (attacker.trait === 'pavise' && CLASSES[defender.cls].kind === 'horse') power *= 1 + PAVISE.horse;
     if (defender.trait === 'brace' && CLASSES[attacker.cls].kind === 'horse') power *= 1 - BRACE;
     if (attacker.trait === 'brace' && CLASSES[defender.cls].kind === 'horse') power *= 1 + BRACE;
@@ -236,7 +256,7 @@ function rawDamage(state, attacker, defender, { counter = false, scale = 1 } = {
   if (cls.kind === 'bow' || attacker.cls === 'horsebow') damage *= (1 - arrowWard(defender)) * (defender.trait === 'pavise' ? 1 - PAVISE.arrows : 1);
   if (counter) damage *= 0.7;
   else damage *= 1 + FLANK * flankers(state, attacker, defender);
-  if (defender.trait === 'peerless') damage *= PEERLESS[flankers(state, attacker, defender)];
+  if (defender.trait === 'peerless') damage *= peerlessShare(state, defender, flankers(state, attacker, defender));
   damage *= 1 - shielded(defender);
   if (warded(state, defender)) damage *= WARD;
   return Math.max(1, damage * scale);

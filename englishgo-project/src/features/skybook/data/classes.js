@@ -31,6 +31,14 @@ export const TERRAIN = {
   // A sorcerer's altar (scenario.sorcery): one of ours ending a move on it splashes it with blood and breaks it.
   altar: { name: '法壇', en: 'Altar', cost: { foot: 1, horse: 2 }, def: 0.1, fire: 1 },
   brokenaltar: { name: '破壇', en: 'Broken Altar', cost: { foot: 1, horse: 1 }, def: 0.05, fire: 1 },
+  // A river dike (scenario.flood): one of ours ending a move on it breaks it, and the water comes in.
+  dike: { name: '堤防', en: 'Dike', cost: { foot: 1, horse: 1 }, def: 0.1, fire: 1, high: true },
+  breach: { name: '決口', en: 'Breach', cost: { foot: 2, horse: 3, hare: 1 }, def: -0.1, fire: 0.5, wet: true },
+  // Ground the flood has taken. Whoever stands in it is soaked at every enemy
+  // phase (engine/battle.js); the Red Hare (move type 'hare') crosses it like a road.
+  flood: { name: '洪水', en: 'Flood', cost: { foot: 2, horse: 3, hare: 1 }, def: -0.1, fire: 0.5, wet: true },
+  // A house up to its eaves in the flood: the roof stays dry.
+  roof: { name: '屋頂', en: 'Rooftop', cost: { foot: 2, horse: 3, hare: 2 }, def: 0.1, fire: 0.7 },
 };
 
 // One character per tile in a scenario's map rows.
@@ -38,6 +46,7 @@ export const MAP_KEYS = {
   '.': 'plain', '=': 'road', f: 'forest', h: 'hill', m: 'mountain', '~': 'river', _: 'ford',
   b: 'bridge', v: 'village', r: 'ruins', c: 'camp', T: 'bigtree', W: 'wall', G: 'gate', S: 'shut',
   g: 'grass', '*': 'blaze', a: 'ashes', A: 'altar', x: 'brokenaltar', Y: 'yurt',
+  D: 'dike', w: 'flood', R: 'roof',
 };
 
 // `kind` drives the advantage triangle: horse beats foot, foot beats bow,

@@ -2,7 +2,7 @@
 // one (the input is never changed) with `fx` listing what happened, in
 // order, for the screen to animate. Scenario scripts (events, objectives)
 // live in data/scenarios.js and are looked up by the battle's id.
-import { CLASSES } from '../data/classes.js';
+import { CLASSES, TERRAIN } from '../data/classes.js';
 import { SCENARIOS } from '../data/scenarios.js';
 import { EQUIPS, ITEMS, SPELLS } from '../data/spells.js';
 import { MOMENTUM, MOMENTUM_MAX, TACTIC_LEVELS, tacticFor, tacticOf } from '../data/tactics.js';
@@ -13,7 +13,7 @@ import { weaponsForBattle } from '../data/weapons.js';
 import { issuedKit, kitFor, trainGear } from './gear.js';
 import { collectTreasures } from './treasures.js';
 import { burnable, firesArrows, spreadTargets } from './fire.js';
-import { DIFFICULTY, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, effective, expFor, flankers, inRange, rollDamage, skybookGuards, spellAmount, thunderDamage, thunderSplash, weaponOf } from './combat.js';
+import { DIFFICULTY, FLOOD, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, effective, expFor, flankers, inRange, rollDamage, skybookGuards, spellAmount, thunderDamage, thunderSplash, weaponOf, wet } from './combat.js';
 import { escapeField, planAlly, planTurn, threatMap } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, tilesWithin, unitAt } from './grid.js';
 
@@ -45,7 +45,7 @@ export function createBattle(scenario, {
     outcome: null, reason: '', bonus: [], undo: DIFFICULTY[difficulty]?.undo ?? 3, marks: { ...marks }, loot: [],
     stats: {
       retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, lured: 0,
-      struckEarly: false, alliesBurned: 0, altarsDown: null, mvp: {}, fled: [], cornered: 0, tactics: 0,
+      struckEarly: false, alliesBurned: 0, altarsDown: null, mvp: {}, fled: [], cornered: 0, tactics: 0, turned: [],
     },
     treasure: scenario.treasure ? { ...scenario.treasure, found: false } : null,
     // `tiles` maps each blazing tile to how many ticks it has left and who lit it;
@@ -55,6 +55,12 @@ export function createBattle(scenario, {
     altars: scenario.sorcery ? scenario.sorcery.altars.map(spot => ({ x: spot.x, y: spot.y, broken: false })) : null,
     // The gap left open for fleeing rebels (ai type 'flee'): they leave the field there.
     escape: scenario.escape ? scenario.escape.map(spot => ({ x: spot.x, y: spot.y })) : null,
+    // A river held back by a dike (scenario.flood): `open` is the turn it broke,
+    // `by` who broke it (null when the order came from outside), `raised` the
+    // turn the water last rose.
+    flood: scenario.flood ? { level: 0, max: scenario.flood.max || 3, open: null, by: null, raised: 0 } : null,
+    // Lü Bu's men leave the townsfolk alone (scenario.spareCivilians).
+    ...(scenario.spareCivilians ? { spareCivilians: true } : {}),
     campaign: { ...campaign },
     nextUid: 1,
   };
@@ -121,6 +127,8 @@ function addUnit(state, entry) {
     // `wounded` starts a unit with that share of its troops (a routed general).
     stats, hp: entry.wounded ? Math.max(1, Math.round(stats.maxHp * entry.wounded)) : stats.maxHp, sp: stats.maxSp, x: spot.x, y: spot.y,
     ...(entry.ward ? { ward: true } : {}), ...(entry.bound != null ? { bound: entry.bound } : {}),
+    // An officer who may yet change sides: our allies leave him for us to talk round.
+    ...(entry.side === 'enemy' && scenarioOf(state)?.turncoats?.[entry.id] ? { turncoat: true } : {}),
     moved: false, acted: false, moveDist: 0, from: null,
     ai: entry.side === 'enemy' || ally ? { type: 'charge', ...(ally || {}), ...(entry.ai || {}), post: { x: spot.x, y: spot.y } } : null,
     ...(ally ? { ally: true } : {}),
@@ -170,6 +178,8 @@ function matches(state, when, trigger) {
   if (when.broken != null) return trigger.broken === when.broken;
   if (when.barred) return Boolean(trigger.barred);
   if (when.sobered) return trigger.sobered === when.sobered;
+  if (when.flooded) return Boolean(trigger.flooded);
+  if (when.turned) return when.turned === true ? Boolean(trigger.turned) : trigger.turned === when.turned;
   return false;
 }
 
@@ -230,6 +240,49 @@ function applyStep(state, step) {
     for (const spot of opened) state.map.tiles[spot.y][spot.x] = 'gate';
     if (opened.length) state.fx.push({ type: 'open', tiles: opened.map(({ x, y }) => ({ x, y })) });
   }
+  // A cold arrow from `by` at `at`, taking `share` of its troops but never the last of them.
+  if (step.shot) {
+    const by = living(state).find(unit => unit.id === step.shot.by || unit.tag === step.shot.by);
+    const at = living(state).find(unit => unit.id === step.shot.at || unit.tag === step.shot.at);
+    if (by && at) {
+      const dmg = Math.max(0, Math.min(at.hp - 1, Math.round(at.stats.maxHp * (step.shot.share || 0.3))));
+      at.hp -= dmg;
+      state.fx.push({ type: 'shot', uid: by.uid, target: at.uid, dmg });
+    }
+  }
+  // Puts a buff on whoever `who` names: { buff: { who, type, amount, turns } }.
+  if (step.buff) {
+    const { who, ...buff } = step.buff;
+    for (const unit of living(state).filter(other => other.id === who || other.tag === who)) {
+      unit.buffs = unit.buffs.filter(other => other.type !== buff.type).concat({ ...buff });
+      state.fx.push({ type: 'buff', uid: unit.uid, buff: { ...buff } });
+    }
+  }
+  // Changes how a unit fights: { order: { who, ai } } is laid over its ai.
+  if (step.order) {
+    for (const unit of living(state).filter(other => other.id === step.order.who || other.tag === step.order.who)) {
+      unit.ai = { ...(unit.ai || {}), ...step.order.ai };
+    }
+  }
+  // Takes Lü Bu's Red Hare away: he fights on foot, slower.
+  if (step.unhorse) {
+    for (const unit of living(state).filter(other => other.id === step.unhorse)) {
+      unit.move = 'foot';
+      unit.buffs = unit.buffs.filter(buff => buff.type !== 'unhorsed').concat({ type: 'unhorsed', turns: 999 });
+      state.fx.push({ type: 'unhorse', uid: unit.uid });
+    }
+  }
+  // Officers who pull their men out of the fight and leave the field.
+  if (step.withdraw) {
+    for (const unit of living(state).filter(other => other.id === step.withdraw || other.tag === step.withdraw)) {
+      unit.out = true;
+      unit.withdrew = true;
+      unit.buffs = [];
+      state.fx.push({ type: 'flee', uid: unit.uid, text: '收兵' });
+    }
+  }
+  // The order to break the dike, when nobody of ours has done it yet.
+  if (step.flood) openDam(state, null);
   if (step.flag) { state.flags[step.flag] = true; runEvents(state, { flag: step.flag }); }
   if (step.win) setOutcome(state, 'victory', step.win === true ? '' : step.win);
   if (step.lose) setOutcome(state, 'defeat', step.lose === true ? '' : step.lose);
@@ -274,7 +327,8 @@ function knockOut(state, unit, by) {
   if (unit.side === 'enemy') seize(state, unit);
   const trait = CLASSES[unit.cls].trait;
   if (trait === 'evacuate') state.stats.civiliansDown += 1;
-  else if (unit.side === 'player') state.stats.retreated.push(unit.id);
+  // Named allies fight under their own banners: their fall is no mark against us.
+  else if (unit.side === 'player') { if (!unit.ally || UNITS[unit.id]?.generic) state.stats.retreated.push(unit.id); }
   else if (trait === 'surrender') state.stats.refugeesDown += 1;
   else state.stats.defeated += 1;
   if (by?.side === 'player') state.stats.mvp[by.id] = (state.stats.mvp[by.id] || 0) + (unit.boss ? 5 : unit.general ? 3 : 1);
@@ -613,6 +667,97 @@ function barGate(state, unit) {
   runEvents(state, { barred: true });
 }
 
+// ─── Flood ─────────────────────────────────────────────────────────────────
+// A river held back by a dike (scenario.flood = { dam, height, max }). One of
+// ours ending a move on the dike breaks it, or an event step { flood: true }
+// does: the water comes in at once and rises a level at the start of every
+// enemy phase after that, up to `max`. `height` rows give, for every tile,
+// the level that drowns it (a digit; '.' for never). Walls, gates and high
+// ground stay dry; a village keeps its roof above the water. Whoever stands
+// in the water when an enemy phase starts is soaked (FLOOD in combat.js).
+
+export const floodHeight = (state, x, y) => {
+  const mark = scenarioOf(state)?.flood?.height?.[y]?.[x];
+  const level = Number(mark);
+  return mark && mark !== '.' && level > 0 ? level : Infinity;
+};
+
+const STAYS_DRY = new Set(['wall', 'gate', 'shut', 'river', 'flood', 'roof', 'breach', 'dike']);
+// What a tile turns into when the water reaches it (null: it stays as it is).
+export const drownsAs = terrain => (terrain === 'village' ? 'roof' : STAYS_DRY.has(terrain) || TERRAIN[terrain]?.high ? null : 'flood');
+
+export const damOpen = state => Boolean(state.flood?.open);
+// The dike tiles that would break under one of ours, while it still holds.
+export const damSpots = state => (state.flood && !state.flood.open ? scenarioOf(state).flood.dam : []);
+
+// The tiles the water takes when it next rises, once the dike is broken (a
+// village is not among them: its roof stays above the water).
+export function floodDanger(state) {
+  const flood = state.flood;
+  const out = new Set();
+  if (!flood?.open || flood.level >= flood.max) return out;
+  state.map.tiles.forEach((row, y) => row.forEach((terrain, x) => {
+    if (floodHeight(state, x, y) <= flood.level + 1 && drownsAs(terrain) === 'flood') out.add(key(x, y));
+  }));
+  return out;
+}
+
+function raiseWater(state) {
+  const flood = state.flood;
+  if (flood.level >= flood.max) return;
+  flood.level += 1;
+  flood.raised = state.turn;
+  const tiles = [];
+  state.map.tiles.forEach((row, y) => row.forEach((terrain, x) => {
+    const to = floodHeight(state, x, y) <= flood.level ? drownsAs(terrain) : null;
+    if (!to) return;
+    row[x] = to;
+    tiles.push({ x, y, to });
+  }));
+  state.fx.push({ type: 'flood', level: flood.level, max: flood.max, tiles });
+}
+
+function openDam(state, unit = null) {
+  if (!state.flood || state.flood.open) return;
+  const { dam } = scenarioOf(state).flood;
+  state.flood.open = state.turn;
+  state.flood.by = unit?.id || null;
+  for (const spot of dam) state.map.tiles[spot.y][spot.x] = 'breach';
+  state.fx.push({ type: 'dam', uid: unit?.uid || null, tiles: dam.map(({ x, y }) => ({ x, y })) });
+  if (unit) giveExp(state, unit, 20);
+  raiseWater(state);
+  runEvents(state, { flooded: true });
+}
+
+function breakDike(state, unit) {
+  if (damSpots(state).some(spot => spot.x === unit.x && spot.y === unit.y)) openDam(state, unit);
+}
+
+// Troops standing in the water lose a share of their strength, never below
+// FLOOD.floor of it; villagers are swept away.
+function soak(state, unit) {
+  const max = unit.stats.maxHp;
+  const dmg = CLASSES[unit.cls].kind === 'civ' ? Math.min(unit.hp, Math.round(max * FLOOD.swept))
+    : Math.min(Math.round(max * FLOOD.soak), unit.hp - Math.ceil(max * FLOOD.floor));
+  if (dmg <= 0) return;
+  unit.hp -= dmg;
+  state.fx.push({ type: 'soak', uid: unit.uid, dmg });
+  if (unit.hp <= 0) knockOut(state, unit, null);
+  else runEvents(state, { damaged: true });
+}
+
+// At the start of each enemy phase after the dike broke the water rises (not
+// in the turn it broke), and everyone standing in it is soaked.
+function floodTick(state) {
+  const flood = state.flood;
+  if (!flood?.open) return;
+  if (flood.raised < state.turn) raiseWater(state);
+  for (const unit of living(state).filter(other => wet(state, other))) {
+    if (state.outcome) break;
+    soak(state, unit);
+  }
+}
+
 function finishAction(state, unit) {
   unit.acted = true;
   unit.moved = true;
@@ -631,6 +776,7 @@ function finishAction(state, unit) {
   }
   if (unit.side === 'player') breakAltar(state, unit);
   if (unit.side === 'player' && !unit.out && CLASSES[unit.cls].kind !== 'civ') barGate(state, unit);
+  if (commandable(unit) && !unit.out && CLASSES[unit.cls].kind !== 'civ') breakDike(state, unit);
   if (unit.side === 'player') runEvents(state, { acted: true });
   checkOutcome(state);
 }
@@ -837,16 +983,54 @@ export function useItem(input, uid, itemId, targetUid) {
   return state;
 }
 
-// Liu Bei or the strategist can talk a famine refugee into laying down arms.
-export const recruitTargets = (state, unit) => (unit && (unit.id === 'liubei' || unit.trait === 'skybook' || unit.trait === 'eloquence')
-  ? living(state).filter(other => other.side !== unit.side && CLASSES[other.cls].trait === 'surrender' && manhattan(other, unit) === 1)
+// An enemy officer with a grudge (scenario.turncoats[id] = { willing, ai,
+// leaves }): once `willing(state)` holds, Liu Bei, Jian Yong or the
+// strategist standing beside him can talk him over to our side. He then
+// fights as our ally with `ai`, or, given `leaves`, rides off the field.
+export const turncoatOf = (state, unit) => (unit?.side === 'enemy' ? scenarioOf(state)?.turncoats?.[unit.id] || null : null);
+export const willing = (state, unit) => {
+  const turncoat = turncoatOf(state, unit);
+  return Boolean(turncoat && (!turncoat.willing || turncoat.willing(state)));
+};
+const persuades = unit => Boolean(unit && (unit.id === 'liubei' || unit.trait === 'skybook' || unit.trait === 'eloquence'));
+
+// Liu Bei or the strategist can talk a famine refugee into laying down arms,
+// or a willing turncoat into changing sides.
+export const recruitTargets = (state, unit) => (persuades(unit)
+  ? living(state).filter(other => other.side !== unit.side && manhattan(other, unit) === 1
+    && (CLASSES[other.cls].trait === 'surrender' || willing(state, other)))
   : []);
+
+function defect(state, unit, by) {
+  const turncoat = turncoatOf(state, unit);
+  unit.side = 'player';
+  unit.ally = true;
+  unit.turncoat = false;
+  unit.buffs = unit.buffs.filter(buff => buff.type === 'rally');
+  unit.ai = { type: 'charge', ...(turncoat.ai || {}) };
+  unit.acted = true;
+  unit.moved = true;
+  state.stats.turned = [...(state.stats.turned || []), unit.id];
+  state.fx.push({ type: 'defect', uid: unit.uid, by: by?.uid || null });
+  if (by) giveExp(state, by, 25);
+  if (turncoat.leaves) {
+    unit.out = true;
+    unit.safe = true;
+    state.fx.push({ type: 'flee', uid: unit.uid, text: turncoat.leaves });
+  }
+  runEvents(state, { turned: unit.id });
+}
 
 export function recruitUnit(input, uid, targetUid) {
   const state = clone(input);
   state.fx = [];
   const unit = byUid(state, uid), target = byUid(state, targetUid);
   if (!canAct(state, unit) || !recruitTargets(state, unit).some(other => other.uid === targetUid)) return input;
+  if (turncoatOf(state, target)) {
+    defect(state, target, unit);
+    finishAction(state, unit);
+    return state;
+  }
   target.out = true;
   target.surrendered = true;
   state.stats.recruited += 1;
@@ -982,6 +1166,8 @@ function startEnemyPhase(state) {
   tickBuffs(state, 'enemy');
   fireTick(state);
   if (state.outcome) return state;
+  floodTick(state);
+  if (state.outcome) return state;
   conjure(state);
   runEvents(state, { turn: state.turn, phase: 'enemy' });
   state.queue = enemyOrder(state);
@@ -1051,6 +1237,7 @@ export function allyStep(input) {
     escort: escorted(state, unit),
     exits: scenario.exits || [],
     signals: (scenario.signals || []).filter(signal => signal.who === unit.id && !signal.until?.some(id => state.fired.includes(id))),
+    rising: state.flood?.open ? floodDanger(state) : null,
   });
   walk(state, unit, plan.to);
   const act = plan.act;
@@ -1151,6 +1338,10 @@ function startPlayerTurn(state) {
   phaseHeals(state, 'player');
   tickBuffs(state, 'player');
   for (const unit of living(state).filter(other => other.side === 'player')) gainMomentum(state, unit, MOMENTUM.turn);
+  // Zhang Liang's book (a treasure) lifts everyone near its bearer.
+  for (const bearer of living(state).filter(other => other.side === 'player' && EQUIPS[other.equip]?.rouse)) {
+    for (const unit of living(state).filter(other => other.side === 'player' && manhattan(other, bearer) <= 2)) gainMomentum(state, unit, EQUIPS[bearer.equip].rouse);
+  }
   runEvents(state, { turn: state.turn, phase: 'player' });
   return state;
 }

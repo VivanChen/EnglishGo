@@ -97,7 +97,7 @@ export function RangePicker({ unit, view, onView, reach, targets, actionable, on
   </section>;
 }
 
-export function MapLegend({ move, inspect, attack, target, friendly, enemy, hasTargets, threat, smoke }) {
+export function MapLegend({ move, inspect, attack, target, friendly, enemy, hasTargets, threat, smoke, rising }) {
   const labels = [];
   if (move) labels.push([inspect ? 'scan' : 'move', '可移動']);
   if (attack) labels.push(['reach', '移動後可攻擊']);
@@ -108,6 +108,7 @@ export function MapLegend({ move, inspect, attack, target, friendly, enemy, hasT
   }
   if (threat) labels.push(['danger', '敵軍威脅']);
   if (smoke) labels.push(['smoke', '即將起火']);
+  if (rising) labels.push(['rising', '水位上漲時淹沒']);
   // The strip keeps its place with nothing selected, so picking a unit never
   // resizes the map under the player's finger.
   if (!labels.length) return <div className="sb-map-legend is-hint">點我軍選擇部隊・點其他部隊可隨時改選</div>;

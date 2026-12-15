@@ -9,9 +9,9 @@ import { enemyMoveRange, isAwake, tauntedBy, threatMap } from '../engine/ai.js';
 import {
   aiStep, attackUnit, canAct, canEvacuate, cancelMove, castSpell, commandable, duelEntry, duelFor, endPlayerPhase, escorted, evacuateUnit,
   itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, strikeSpot,
-  openWinches, tacticReady, tacticTargets, useItem, useTactic, waitUnit,
+  openWinches, tacticReady, tacticTargets, useItem, useTactic, waitUnit, damSpots, floodDanger, turncoatOf, willing,
 } from '../engine/battle.js';
-import { DESPERATE, DRUNK, FLANK, LEVEL_EXP, PANIC, PEERLESS, WARD, canCast, effective, inRange, previewAttack, spellAmount, thunderSplash, warded } from '../engine/combat.js';
+import { DESPERATE, DRUNK, FLANK, FLOOD, LEVEL_EXP, PANIC, RED_HARE, UNHORSED, WARD, bogged, peerlessShare, canCast, effective, inRange, previewAttack, spellAmount, thunderSplash, warded } from '../engine/combat.js';
 import { key, living, terrainAt, terrainKey, tilesWithin, unitAt } from '../engine/grid.js';
 import { HEADING, WIND_ARROWS, WIND_NAMES, burnable, fireDanger, firesArrows } from '../engine/fire.js';
 import { play } from '../sound.js';
@@ -25,7 +25,7 @@ import WordPrompt from './WordPrompt.jsx';
 import { DockBar, MapLegend, RangePicker, TroopArt, TroopList } from './BattleOrders.jsx';
 import { IMG, Portrait, UnitAbilities, bannerOf, fill, portraitOf, rangeText, speakerOf, spriteOf, unitName, useTypewriter } from './common.jsx';
 
-const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'yurt', 'bigtree', 'wall', 'gate', 'shut', 'grass', 'blaze', 'altar', 'brokenaltar']);
+const DECOR = new Set(['forest', 'hill', 'mountain', 'village', 'ruins', 'camp', 'yurt', 'bigtree', 'wall', 'gate', 'shut', 'grass', 'blaze', 'altar', 'brokenaltar', 'roof', 'dike']);
 const KIND_NAME = { foot: '步兵', horse: '騎兵', bow: '弓兵' };
 const byUid = (state, uid) => state.units.find(unit => unit.uid === uid) || null;
 
@@ -397,7 +397,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         case 'flee':
           if (!unit) break;
           focus(unit);
-          float(unit, '逃走了', 'debuff');
+          float(unit, fx.text || '逃走了', 'debuff');
           unit.fading = true;
           push();
           play('retreat');
@@ -443,6 +443,94 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           setBanner({ title: '城門關上了', sub: '城外的敵軍再也進不來了', side: 'player' });
           await wait(1300);
           setBanner(null);
+          break;
+        // A cold arrow out of hiding (an event): it never takes the last of the target's troops.
+        case 'shot':
+          if (!unit || !target) break;
+          focus(target);
+          face(unit.uid, target.x - unit.x);
+          setMotion({ [unit.uid]: { lunge: [Math.sign(target.x - unit.x), Math.sign(target.y - unit.y)] } });
+          play('hit');
+          await wait(260);
+          target.hp = Math.max(1, target.hp - fx.dmg);
+          push();
+          setMotion({ [target.uid]: { hurt: true } });
+          burst(target.x, target.y, 'slash');
+          float(target, `${fx.dmg}!`, 'crit');
+          play('crit');
+          await wait(650);
+          setMotion({});
+          break;
+        case 'buff':
+          if (!unit) break;
+          focus(unit);
+          unit.buffs = [...(unit.buffs || []).filter(buff => buff.type !== fx.buff.type), fx.buff];
+          push();
+          burst(unit.x, unit.y, 'rally');
+          float(unit, fx.buff.type === 'rally' ? `怒氣 +${Math.round(fx.buff.amount * 100)}%` : '振奮', 'buff');
+          play('rally');
+          await wait(700);
+          break;
+        // Hou Cheng has led the Red Hare away.
+        case 'unhorse':
+          if (!unit) break;
+          focus(unit);
+          unit.move = 'foot';
+          unit.buffs = [...(unit.buffs || []).filter(buff => buff.type !== 'unhorsed'), { type: 'unhorsed', turns: 999 }];
+          push();
+          burst(unit.x, unit.y, 'smoke');
+          float(unit, '失去赤兔馬', 'debuff');
+          play('retreat');
+          await wait(900);
+          break;
+        // An officer talked over to our side.
+        case 'defect':
+          if (!unit) break;
+          focus(unit);
+          if (fx.by) face(fx.by, unit.x - (find(fx.by)?.x ?? unit.x));
+          float(unit, '倒戈！', 'buff');
+          burst(unit.x, unit.y, 'primed');
+          push();
+          play('flag');
+          await wait(800);
+          Object.assign(unit, { side: 'player', ally: true, turncoat: false, acted: true });
+          push();
+          await wait(250);
+          break;
+        // The dike breaks and the river comes in.
+        case 'dam':
+          focus(fx.tiles[0]);
+          paint(fx.tiles, 'breach');
+          for (const spot of fx.tiles) burst(spot.x, spot.y, 'splash');
+          if (unit) float(unit, '決堤！', 'buff');
+          play('gong');
+          setBanner({ title: '決堤了', sub: '大水灌進城裡，水位每回合上漲', side: 'flood' });
+          await wait(1400);
+          setBanner(null);
+          break;
+        case 'flood': {
+          for (const to of ['flood', 'roof']) {
+            const spots = fx.tiles.filter(spot => spot.to === to);
+            if (spots.length) paint(spots, to);
+          }
+          const mid = fx.tiles[Math.floor(fx.tiles.length / 2)];
+          if (mid) focus(mid);
+          for (const spot of fx.tiles.filter((_, i) => i % 4 === 0)) burst(spot.x, spot.y, 'splash');
+          play('wind');
+          setBanner({ title: `水位 ${fx.level}／${fx.max}`, sub: fx.level >= fx.max ? '大水漲到最高了' : '站在水裡的部隊會損失兵力，百姓會被沖走', side: 'flood' });
+          await wait(1200);
+          setBanner(null);
+          break;
+        }
+        case 'soak':
+          if (!unit) break;
+          unit.hp = Math.max(0, unit.hp - fx.dmg);
+          setMotion({ [unit.uid]: { hurt: true } });
+          burst(unit.x, unit.y, 'splash');
+          float(unit, `${fx.dmg}`, 'dmg');
+          push();
+          await wait(380);
+          setMotion({});
           break;
         case 'sober':
           if (!unit) break;
@@ -808,6 +896,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const threat = useMemo(() => (showThreat && !shown ? threatMap(state) : null), [showThreat, state, shown]);
   // Smoking tiles catch fire at the next spread.
   const smoke = useMemo(() => (state.fire?.wind && !shown ? [...fireDanger(state)] : []), [state, shown]);
+  // Tiles the water takes when it next rises.
+  const rising = useMemo(() => (state.flood?.open && !shown ? [...floodDanger(state)] : []), [state, shown]);
 
   const rangeSpell = planning ? (SPELLS[rangeView] ? rangeView : null) : spellId;
   const menuAttack = mode === 'menu' && !sub && selected && CLASSES[selected.cls].range[1] > 0;
@@ -967,6 +1057,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   };
 
   // ─── Action menu ────────────────────────────────────────────────────────
+  // Talking a turncoat over is 勸降; a famine refugee laying down arms, 招降.
+  const recruitWord = selected && recruitTargets(state, selected).some(other => turncoatOf(state, other)) ? '勸降' : '招降';
   const menu = useMemo(() => {
     if (mode !== 'menu' || !selected) return [];
     const cls = CLASSES[selected.cls];
@@ -982,11 +1074,11 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     }
     if (selected.trait === 'skybook') list.push({ id: 'book', label: '天書策略' });
     if (cls.kind !== 'civ' && Object.values(state.items).some(count => count > 0)) list.push({ id: 'item', label: '道具' });
-    if (recruitTargets(state, selected).length) list.push({ id: 'recruit', label: '招降', hot: true });
+    if (recruitTargets(state, selected).length) list.push({ id: 'recruit', label: recruitWord, hot: true });
     if (canEvacuate(state, selected)) list.push({ id: 'evac', label: '撤離', hot: true });
     list.push({ id: 'wait', label: '待命' });
     return list;
-  }, [mode, selected, state]);
+  }, [mode, selected, state, recruitWord]);
 
   const pickAction = id => {
     play('pick');
@@ -1015,7 +1107,9 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   const signals = (scenario.signals || []).filter(signal => !signal.until?.some(id => state.fired.includes(id)));
   // The winches beside a gate held open, read from the drawn tiles like the altars.
   const winches = scenario.bar && tiles[scenario.bar.gate.y]?.[scenario.bar.gate.x] === 'gate' ? scenario.bar.winches : [];
-  const rangeLabel = rangeSpell ? SPELLS[rangeSpell].name + '範圍' : mode === 'item' ? '道具範圍' : mode === 'recruit' ? '招降範圍'
+  // The dike, while it holds.
+  const dikes = damSpots(state).filter(spot => tiles[spot.y]?.[spot.x] === 'dike');
+  const rangeLabel = rangeSpell ? SPELLS[rangeSpell].name + '範圍' : mode === 'item' ? '道具範圍' : mode === 'recruit' ? `${recruitWord}範圍`
     : tactic ? `${tactic.name}範圍` : '原地攻擊範圍';
   const goals = scenario.bonus || [];
   const undoLabel = state.undo === Infinity ? '∞' : state.undo;
@@ -1052,6 +1146,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         {state.fire.wind ? <><b aria-hidden="true">{WIND_ARROWS[state.fire.wind]}</b>{WIND_NAMES[state.fire.wind]}</> : '無風'}</div>}
       {state.altars && <div className={`sb-hud-wind is-sorcery ${altarsLeft.length ? 'is-on' : ''}`} title="法壇立著，張寶就有妖術護體，每回合還會變出紙人兵">
         {altarsLeft.length ? <><b aria-hidden="true">壇</b>法壇 {altarsLeft.length}</> : '妖術已破'}</div>}
+      {state.flood && <div className={`sb-hud-wind is-flood ${state.flood.open ? 'is-on' : ''}`} title="決堤以後，每回合敵軍行動前水位上漲一格">
+        {state.flood.open ? <><b aria-hidden="true">水</b>水位 {state.flood.level}／{state.flood.max}</> : <><b aria-hidden="true">堤</b>堤防未決</>}</div>}
       <div className="sb-hud-actions">
         <button type="button" className={`sb-chip ${zoomed ? 'is-on' : ''}`} aria-pressed={zoomed} onClick={() => setZoomed(value => !value)}>{zoomed ? '全圖' : '放大棋盤'}</button>
         <button type="button" className={`sb-chip ${showThreat ? 'is-on' : ''}`} onClick={() => { play('select'); setShowThreat(value => !value); }} aria-pressed={showThreat}>敵軍範圍</button>
@@ -1082,6 +1178,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           {showTreasure && <div className="sb-mark is-treasure" style={tileStyle(state.treasure.x, state.treasure.y)}><span>寶</span></div>}
           {signals.map(signal => <div key={`s${signal.x},${signal.y}`} className="sb-mark is-signal" style={tileStyle(signal.x, signal.y)}><span>{signal.label}</span></div>)}
           {winches.map(spot => <div key={`w${spot.x},${spot.y}`} className="sb-mark is-signal" style={tileStyle(spot.x, spot.y)}><span>關門</span></div>)}
+          {dikes.map(spot => <div key={`k${spot.x},${spot.y}`} className="sb-mark is-dike" style={tileStyle(spot.x, spot.y)}><span>決堤</span></div>)}
+          {rising.map(spot => { const [x, y] = spot.split(',').map(Number); return <div key={`r${spot}`} className="sb-ov is-rising" style={tileStyle(x, y)}/>; })}
           {smoke.map(spot => { const [x, y] = spot.split(',').map(Number); return <div key={`f${spot}`} className="sb-ov is-smoke" style={tileStyle(x, y)}/>; })}
 
           {threat && [...threat.entries()].map(([spot, count]) => { const [x, y] = spot.split(',').map(Number); return <div key={`h${spot}`} className="sb-ov is-threat" style={tileStyle(x, y, { '--n': Math.min(count, 4) })}/>; })}
@@ -1125,6 +1223,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
                   ? <span className="sb-unit-buff is-bind" title="定身：不能移動">鎖</span>
                   : <span className="sb-unit-buff is-bind" title={`被拖住：移動 −${BIND_SLOW}`}>緩</span>)}
                 {warded(state, unit) && <span className="sb-unit-buff is-ward" title="妖術護體">護</span>}
+                {unit.buffs?.some(buff => buff.type === 'unhorsed') && <span className="sb-unit-buff is-down" title="失去赤兔馬：移動下降，站在水裡無雙失效">徒</span>}
+                {unit.side === 'enemy' && willing(state, unit) && <span className="sb-unit-buff is-turn" title="願意倒戈：讓劉備、簡雍或軍師站到身邊勸降">倒</span>}
               </span>
               <span className="sb-unit-hp"><i style={{ width: `${pct}%` }} className={pct < 35 ? 'is-low' : ''}/></span>
             </div>;
@@ -1137,7 +1237,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       </div>
       <MapLegend move={Boolean(reach)} inspect={mode === 'inspect'} attack={Boolean(area?.size)}
         target={targetTiles && rangeLabel} friendly={friendly} enemy={selected?.side === 'enemy'} hasTargets={targets.length > 0} threat={Boolean(threat)}
-        smoke={smoke.length > 0}/>
+        smoke={smoke.length > 0} rising={rising.length > 0}/>
       </div>
       <aside className={`sb-side${docked ? ' is-docked' : ''}`} aria-label="部隊與指令">
         {docked && <DockBar units={ours} allies={allies} selected={selected} hint={dockHint}
@@ -1158,7 +1258,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           {['attack', 'spell', 'item', 'recruit'].includes(mode) && !busy && !modal && (
             aimUnit && (mode === 'attack' || mode === 'spell') ? <Forecast state={state} unit={selected} target={aimUnit} mode={mode} spellId={spellId} profile={profile}
               onAttack={() => attack(aimUnit)} onDuel={() => startDuel(aimUnit)} onCast={() => castOn(aimUnit)} onCancel={() => setAim(null)}/> :
-            <section className="sb-orders"><header><h4>{rangeSpell ? SPELLS[rangeSpell].name : mode === 'item' ? ITEMS[sub].name : mode === 'recruit' ? '招降' : '攻擊'} · 選擇目標</h4>
+            <section className="sb-orders"><header><h4>{rangeSpell ? SPELLS[rangeSpell].name : mode === 'item' ? ITEMS[sub].name : mode === 'recruit' ? recruitWord : '攻擊'} · 選擇目標</h4>
               <button type="button" className="sb-order-back" onClick={back}>返回</button></header>
               {rangeSpell && <p className="sb-card-line">{SPELLS[rangeSpell].text} 天書 {SPELLS[rangeSpell].cost} · {rangeText(SPELLS[rangeSpell].range)}</p>}
               {!targets.length && <p className="sb-card-line">範圍內沒有目標。</p>}
@@ -1328,7 +1428,9 @@ function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDue
       {adv && <span className={`is-${adv}`}>{adv === 'up' ? '▲ 兵種有利' : '▼ 兵種不利'}</span>}
       {preview.flank > 0 && <span className="is-up" title="攻擊目標身旁每多一名我方部隊，傷害 +10%">圍攻 +{Math.round(preview.flank * FLANK * 100)}%</span>}
       {tEffect.terrain.def > 0 && <span>地形防禦 {Math.round(tEffect.terrain.def * 100)}%</span>}
-      {target.trait === 'peerless' && <span className={PEERLESS[preview.flank] < 1 ? 'is-down' : 'is-up'} title="呂布無雙：只有一人打他時傷害減半，兩人以上包夾才能正常傷到他">{PEERLESS[preview.flank] < 1 ? `無雙 ×${Math.round(PEERLESS[preview.flank] * 100)}%` : '無雙已破'}</span>}
+      {target.trait === 'peerless' && (bogged(state, target)
+        ? <span className="is-up" title="呂布陷在水裡，無雙失效">無雙失效・陷在水裡</span>
+        : <span className={peerlessShare(state, target, preview.flank) < 1 ? 'is-down' : 'is-up'} title={target.move === 'hare' ? `呂布騎著赤兔馬：包夾再多人，最多也只能打出 ${Math.round(RED_HARE * 100)}% 傷害` : '呂布無雙：只有一人打他時傷害減半，兩人以上包夾才能正常傷到他'}>{peerlessShare(state, target, preview.flank) < 1 ? `無雙 ×${Math.round(peerlessShare(state, target, preview.flank) * 100)}%` : '無雙已破'}</span>)}
       {preview.shield > 0 && <span className="is-down">護陣 −{Math.round(preview.shield * 100)}%</span>}
       <span>暴擊 {Math.round(preview.crit * 100)}%</span>
       {preview.follow && <span className="is-up">{GEAR[unit.weapon?.item]?.name}・連斬兩次</span>}
@@ -1351,6 +1453,7 @@ function buffText(buff, state, profile) {
   if (buff.type === 'rally') return `鼓舞・攻擊 +${Math.round(buff.amount * 100)}%`;
   if (buff.type === 'panic') return `混亂・攻擊、防禦 −${Math.round(PANIC * 100)}%`;
   if (buff.type === 'drunk') return `醉酒・攻擊 +${Math.round(DRUNK.atk * 100)}%，防禦 −${Math.round(DRUNK.def * 100)}%，移動 −${DRUNK.mov}（還有 ${buff.turns} 回合，「回春」可以醒酒）`;
+  if (buff.type === 'unhorsed') return `失去赤兔馬・移動 −${UNHORSED}；兩人包夾就能破他的無雙，站在水裡時無雙完全失效`;
   if (buff.type === 'desperate') return `死戰・退路被堵死，攻擊 +${Math.round(DESPERATE * 100)}%`;
   if (buff.type === 'shield') return `天書護陣・受到的傷害 −${Math.round(buff.amount * 100)}%，到下個我方回合`;
   if (buff.type === 'bind') return buff.hold === 'root' ? '定身・被天書鎖鏈纏住，不能移動' : `定身・被天書鎖鏈拖住，移動 −${BIND_SLOW}`;
@@ -1420,7 +1523,9 @@ function UnitCard({ unit, state, profile, onBack, children }) {
     {!unit.ally && cls.kind !== 'civ' && state.outcome == null && escorted(state, unit) && <p className="sb-card-line is-vital">護送中：走到發光的「撤離」處，選「撤離」就能平安脫身</p>}
     {warded(state, unit) && <p className="sb-card-line is-buff">妖術護體：法壇還立著，受到的傷害只剩約 {Math.round(WARD * 100)}%</p>}
     {unit.trait === 'paper' && <p className="sb-card-line is-buff">紙人：召喚它的法壇一破，就會變回廢紙</p>}
-    {unit.trait === 'peerless' && <p className="sb-card-line is-buff">無雙：單打獨鬥只能打出一半傷害；兩名以上我軍貼身包夾，才能正常傷到他</p>}
+    {unit.trait === 'peerless' && <p className="sb-card-line is-buff">無雙：單打獨鬥只能打出一半傷害；兩名以上我軍貼身包夾，才能正常傷到他{bogged(state, unit) && unit.buffs?.some(buff => buff.type === 'unhorsed') ? '（現在陷在水裡，無雙失效！）' : ''}</p>}
+    {unit.move === 'hare' && <p className="sb-card-line is-buff">赤兔馬：渡過洪水如走平地；包夾再多人，最多也只能打出 {Math.round(RED_HARE * 100)}% 傷害</p>}
+    {turncoatOf(state, unit) && <p className="sb-card-line is-buff">{willing(state, unit) ? '願意倒戈：讓劉備、簡雍或軍師站到他身邊，選「勸降」' : turncoatOf(state, unit).hint || '對主公心懷不滿，時機到了就會倒戈'}</p>}
     {unit.side === 'enemy' && unit.ai?.type === 'flee' && !asleep && <p className="sb-card-line is-buff">{unit.cornered ? '退路被堵死，只能拚命了' : '正往發紅光的「退路」逃走，走到那裡就會離開戰場'}</p>}
     {['weapon', 'armor'].map(slot => <GearCardLine key={slot} unit={unit} slot={slot}/>)}
     {children}
@@ -1470,6 +1575,11 @@ function TerrainCard({ state, spot, threat, onClose }) {
     {terrainKey(state.map, spot.x, spot.y) === 'brokenaltar' && <p>被狗血潑過的法壇，妖術已經失效了</p>}
     {terrainKey(state.map, spot.x, spot.y) === 'shut' && <p className="is-warn">{scenarioOf(state)?.bar ? '城門關上了，城外的敵軍進不來。' : '城門緊閉，誰都過不去。要有人從城頭上把它打開。'}</p>}
     {openWinches(state).some(spot2 => spot2.x === spot.x && spot2.y === spot.y) && <p className="is-warn">城門絞盤：我軍在這裡結束行動（門洞裡沒有人），就能把城門關上！</p>}
+    {damSpots(state).some(spot2 => spot2.x === spot.x && spot2.y === spot.y) && <p className="is-warn">河堤：我軍武將在這裡結束行動，就會決堤，大水灌進城裡！</p>}
+    {t.cost.hare != null && <p>赤兔馬渡水如走平地（移動消耗 {t.cost.hare}）</p>}
+    {t.wet && <p className="is-warn">泡在水裡：每回合敵軍行動前損失 {Math.round(FLOOD.soak * 100)}% 兵力（最多降到一半）；百姓會被沖走！</p>}
+    {terrainKey(state.map, spot.x, spot.y) === 'roof' && <p>大水淹到屋簷，屋頂上還是乾的：百姓可以在這裡躲水</p>}
+    {state.flood?.open && floodDanger(state).has(key(spot.x, spot.y)) && <p className="is-warn">水位上漲時，這裡會被淹沒！</p>}
     {terrainKey(state.map, spot.x, spot.y) === 'wall' && t.cost.climb != null && <p>只有具備「先登」的部隊能攀上城牆，站在城頭上弓兵射程 +1</p>}
     {state.escape?.some(exit => exit.x === spot.x && exit.y === spot.y) && <p className="is-warn">退路：逃跑的敵軍走到這裡，就會離開戰場</p>}
     {threat && <p>可威脅此格的敵軍 · {threat.get(key(spot.x, spot.y)) || 0} 隊</p>}

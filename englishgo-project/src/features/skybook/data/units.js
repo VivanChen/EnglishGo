@@ -500,6 +500,42 @@ export const UNITS = {
     abilities: { strength: 54, leadership: 42, intelligence: 34 },
     sprite: 'dy_archer', portrait: 'dy_soldier',
   },
+  // Chapter 9: Lü Bu's last year. Cao Xing, the archer who shoots Xiahou Dun
+  // in the eye unless we find him first; and the three officers Lü Bu has
+  // wronged once too often, who can be talked over to our side
+  // (scenario.turncoats).
+  caoxing: {
+    name: '曹性', title: '呂布部將', cls: 'archer', lv: 23, general: true, hpBonus: 10,
+    abilities: { strength: 70, leadership: 56, intelligence: 46 },
+    sprite: 'caoxing', portrait: 'caoxing',
+  },
+  bz_archer: {
+    name: '并州弓手', title: '弓兵', generic: true, cls: 'archer', hpBonus: -4,
+    abilities: { strength: 56, leadership: 44, intelligence: 34 },
+    sprite: 'bz_archer', portrait: 'bz_soldier',
+  },
+  houcheng: {
+    name: '侯成', title: '呂布部將', cls: 'cavalry', lv: 23, general: true, hpBonus: 14,
+    abilities: { strength: 72, leadership: 58, intelligence: 44 },
+    sprite: 'houcheng', portrait: 'houcheng',
+  },
+  songxian: {
+    name: '宋憲', title: '呂布部將', cls: 'infantry', lv: 23, general: true, hpBonus: 14,
+    abilities: { strength: 70, leadership: 56, intelligence: 40 },
+    sprite: 'songxian', portrait: 'songxian',
+  },
+  weixu: {
+    name: '魏續', title: '呂布部將', cls: 'infantry', lv: 23, general: true, hpBonus: 14,
+    abilities: { strength: 68, leadership: 54, intelligence: 42 },
+    sprite: 'weixu', portrait: 'weixu',
+  },
+  // Lü Bu in Xiapi, still on the Red Hare: it carries him over a flood like
+  // dry ground (move 'hare'). Hou Cheng can lead it away (step 'unhorse').
+  lubu_xp: {
+    name: '呂布', zi: '奉先', title: '溫侯', cls: 'cavalry', trait: 'peerless', move: 'hare', lv: 26, general: true, boss: true, hpBonus: 150,
+    abilities: { strength: 100, leadership: 82, intelligence: 30 },
+    sprite: 'lubu', portrait: 'lubu',
+  },
   // Conjured at Zhang Bao's altars; they fall back into paper when their altar breaks.
   paper_soldier: {
     name: '紙人兵', title: '妖術', cls: 'infantry', trait: 'paper', hpBonus: -34,
@@ -535,4 +571,5 @@ export const SPEAKERS = {
   chengong: { name: '陳宮', portrait: 'chengong' },
   hnscout: { name: '淮南探馬', portrait: 'hn_soldier' },
   danyang: { name: '丹陽兵', portrait: 'dy_soldier' },
+  guojia: { name: '郭嘉', portrait: 'guojia' },
 };

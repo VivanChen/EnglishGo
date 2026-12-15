@@ -22,11 +22,12 @@ const STEP_LABEL = {
     panhe: '第六章・磐河對峙', zilong: '第六章・常山趙子龍', farewell: '第六章・界橋之後',
     beihai: '第七章・太史慈求救', kongrong: '第七章・徐州告急', xiaopei: '第七章・一讓徐州',
     sanrang: '第八章・三讓徐州', wine: '第八章・張飛醉酒', dawn: '第八章・徐州不落',
+    yuanmen: '第九章・轅門射戟', floodplan: '第九章・水淹之計', baimen: '第九章・白門樓',
   }[id] || '劇情'),
   battle: id => `${SCENARIOS[id]?.chapter || ''}・${SCENARIOS[id]?.title || ''}`,
   camp: () => '序章・營中夜談',
   briefing: id => `${SCENARIOS[id]?.chapter || ''}・出陣準備`,
-  end: () => '第八章・完',
+  end: () => '第九章・完',
 };
 // Every battle so far, in campaign order, for the records on the end screen.
 const BATTLES = CAMPAIGN.filter(entry => entry.type === 'battle').map(entry => entry.id);
@@ -50,7 +51,7 @@ export function TitleScreen({ save, onContinue, onNew, onLoad, onBack, settings,
       {started && <button type="button" className="sb-btn is-primary is-wide" onClick={() => { play('pick'); onContinue(); }}>
         <span>繼續征途</span><small>{stepLabel(save.step)}{save.suspended ? '（戰鬥中）' : ''}・{DIFFICULTY[save.difficulty]?.name}</small>
       </button>}
-      <button type="button" className={`sb-btn is-wide ${started ? '' : 'is-primary'}`} onClick={() => { play('pick'); onNew(); }}><span>{started ? '重新開始' : '開始新的征途'}</span><small>序章～第八章・從黃巾之亂到三讓徐州</small></button>
+      <button type="button" className={`sb-btn is-wide ${started ? '' : 'is-primary'}`} onClick={() => { play('pick'); onNew(); }}><span>{started ? '重新開始' : '開始新的征途'}</span><small>序章～第九章・從黃巾之亂到白門樓</small></button>
       <div className="sb-row">
         {onLoad && <button type="button" className="sb-btn" onClick={() => { play('pick'); onLoad(); }}>讀取進度</button>}
         <button type="button" className="sb-btn" onClick={() => setPanel('help')}>兵法要略</button>
@@ -114,12 +115,12 @@ export function EndScreen({ save, onEquip, onArm, onSmelt, onTitle }) {
   const heroStage = heroStageAt(save.step);
   const heroLevel = save.roster?.hero?.lv || 1;
   const lit = sealsLitAt(save.step);
-  const story = '陶謙三讓徐州，玄德公終於收下了牌印，卻也把無處可去的呂布安頓在小沛。盱眙城下，關雲長擋住了紀靈；下邳城裡，張飛醉了酒，曹豹在四更天打開了北門。可是這一次，北門又關了回去，兩位夫人毫髮無傷，張飛摔碎了最後一罈酒。第二道印記「徐州不落」亮了起來。許都詔書裡夾著的符紙上，寫著 NEAR。';
-  return <div className="sb-end" style={{ backgroundImage: `url(${IMG}/scenes/xiapi.webp)` }}>
+  const story = '呂布在轅門一箭射中了戟上的小枝，卻還是又一次翻了臉。彭城外，天書搶在那支冷箭之前找到了樹林裡的曹性；小沛城外，泗水的大水灌進城裡，侯成牽走了赤兔馬。下邳白門樓上，陳宮自己走下了城樓，張遼被曹操親手鬆綁，玄德公說出了那一句話，呂布的故事畫上了句點。許都使者袖子裡飄出的符紙上，寫著 BELT。';
+  return <div className="sb-end" style={{ backgroundImage: `url(${IMG}/scenes/baimen.webp)` }}>
     <div className="sb-title-shade"/>
     <div className="sb-sheet sb-end-sheet">
-      <header><small>第八章　三讓徐州</small><h3>完</h3></header>
-      <p>陶謙三讓徐州，玄德公終於收下了牌印，卻也把無處可去的呂布安頓在小沛。盱眙城下，關雲長擋住了紀靈；下邳城裡，張飛醉了酒，曹豹在四更天打開了北門。可是這一次，北門又關了回去，兩位夫人毫髮無傷，張飛摔碎了最後一罈酒。第二道印記「徐州不落」亮了起來。許都詔書裡夾著的符紙上，寫著 <b lang="en">NEAR</b>。</p>
+      <header><small>第九章　白門樓</small><h3>完</h3></header>
+      <p>呂布在轅門一箭射中了戟上的小枝，卻還是又一次翻了臉。彭城外，天書搶在那支冷箭之前找到了樹林裡的曹性；小沛城外，泗水的大水灌進城裡，侯成牽走了赤兔馬。下邳白門樓上，陳宮自己走下了城樓，張遼被曹操親手鬆綁，玄德公說出了那一句話，呂布的故事畫上了句點。許都使者袖子裡飄出的符紙上，寫著 <b lang="en">BELT</b>。</p>
       <ReadLine text={story}/>
       <div className="sb-end-records">{BATTLES.map(id => <div key={id}><small>{SCENARIOS[id].chapter}</small><b>{SCENARIOS[id].title}</b><span className={`sb-rank r-${records[id]?.rank || 'none'}`}>{records[id]?.rank || '—'}</span><em>{records[id] ? `${records[id].turns} 回合` : ''}</em></div>)}</div>
       <section className="sb-hero-record">
@@ -130,7 +131,7 @@ export function EndScreen({ save, onEquip, onArm, onSmelt, onTitle }) {
       {onArm && <Armory save={save} onArm={onArm} onEquip={onEquip} onSmelt={onSmelt}/>}
       <Treasury save={save}/>
       <SealsPage lit={lit}/>
-      <p className="sb-muted">逆命印記 {lit.length}／{SEALS.length}。下一章「白門樓」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
+      <p className="sb-muted">逆命印記 {lit.length}／{SEALS.length}。下一章「煮酒論英雄」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
       <button type="button" className="sb-btn is-primary" onClick={onTitle}>回到標題</button>
     </div>
   </div>;

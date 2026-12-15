@@ -18,11 +18,15 @@ export const inside = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
 export const terrainKey = (map, x, y) => map.tiles[y]?.[x] || 'plain';
 export const terrainAt = (map, x, y) => TERRAIN[terrainKey(map, x, y)] || TERRAIN.plain;
 
-// A climber walks like foot troops, and can also scale what lists a `climb` cost.
+// A climber walks like foot troops, and can also scale what lists a `climb`
+// cost. The Red Hare (move 'hare') rides like any horse, except where a
+// terrain lists a `hare` cost of its own: it crosses a flood like a road.
 export function stepCost(map, x, y, move) {
   if (!inside(map, x, y)) return null;
   const { cost } = terrainAt(map, x, y);
-  return (move === 'climb' ? cost.climb ?? cost.foot : cost[move]) ?? null;
+  if (move === 'climb') return cost.climb ?? cost.foot ?? null;
+  if (move === 'hare') return (cost.hare !== undefined ? cost.hare : cost.horse) ?? null;
+  return cost[move] ?? null;
 }
 
 export const living = state => state.units.filter(unit => !unit.out);

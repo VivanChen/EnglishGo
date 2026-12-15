@@ -2,9 +2,9 @@
 // laid on grass: a side that meets different ground pulls in to leave a
 // verge, and a corner between two such sides is rounded, so neighbouring
 // tiles of one kind join into a single path, river or wood.
-const WATER = new Set(['river', 'ford', 'bridge']);
+const WATER = new Set(['river', 'ford', 'bridge', 'flood', 'breach']);
 const ROAD = new Set(['road', 'bridge']);
-const PATCHED = new Set(['road', 'river', 'ford', 'bridge', 'camp', 'yurt', 'mountain', 'forest', 'hill']);
+const PATCHED = new Set(['road', 'river', 'ford', 'bridge', 'camp', 'yurt', 'mountain', 'forest', 'hill', 'flood', 'breach', 'dike']);
 const SIDES = [['n', 0, -1], ['e', 1, 0], ['s', 0, 1], ['w', -1, 0]];
 
 // A bridge is drawn as water with a deck across it, so only water joins it.

@@ -195,6 +195,27 @@ export const GEAR = {
     name: '丹陽鐵甲', en: 'Danyang Iron Mail', kind: 'mail', def: 5, from: 'caobao',
     text: '曹豹的鐵甲。丹陽兵是徐州最能打的兵，可惜跟錯了將軍。',
   },
+  // Chapter 9: Lü Bu's officers at Pengcheng and Xiapi.
+  chuanyunBow: {
+    name: '穿雲弓', en: 'Cloud-piercer Bow', kind: 'bow', atk: 4, crit: 0.1, from: 'caoxing',
+    text: '曹性的硬弓，據說能射穿天上的雲。他總是躲在樹林裡放冷箭。暴擊率 +10%。',
+  },
+  zhuifengSpear: {
+    name: '追風槍', en: 'Wind-chaser Spear', kind: 'spear', atk: 3, crit: 0.1, from: 'houcheng',
+    text: '侯成管著呂布的馬廄，這桿槍掛在赤兔馬的槽頭邊。暴擊率 +10%。',
+  },
+  suoziMail: {
+    name: '鎖子鎧', en: 'Chain Mail', kind: 'mail', def: 6, from: 'songxian',
+    text: '宋憲的鎧甲，一個個小鐵環扣成的，又輕又密。',
+  },
+  yanlingBlade: {
+    name: '雁翎刀', en: 'Goose-feather Sabre', kind: 'blade', atk: 3, crit: 0.05, from: 'weixu',
+    text: '魏續的佩刀，刀身細長，像一根大雁的羽毛。暴擊率 +5%。',
+  },
+  fangtianJi: {
+    name: '方天畫戟', en: 'Sky Piercer', kind: 'spear', atk: 4, crit: 0.15, from: 'lubu_xp',
+    text: '呂布的大戟，戟桿上畫著彩紋。轅門外，他一箭射中的就是這樣一枝戟的小枝。暴擊率 +15%。',
+  },
 };
 
 export const slotOf = item => GEAR_KINDS[GEAR[item]?.kind]?.slot || null;

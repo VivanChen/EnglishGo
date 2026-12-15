@@ -3,14 +3,17 @@
 // keep the leaders safe, walk villagers and guests out, wait for the wind,
 // keep out of the fire's way, break any altar it can reach, chase down a
 // leader who runs for the gap (the leaders stand in it) and send whoever can
-// climb up to the gatehouse, bar a gate held open, sober up a drunk friend",
-// plus a plain use of each officer's tactic once its gauge is full.
+// climb up to the gatehouse, bar a gate held open, sober up a drunk friend,
+// talk round an officer ready to change sides, and break a dike once the
+// villagers are out", plus a plain use of each officer's tactic once its
+// gauge is full.
 import { CLASSES } from '../data/classes.js';
 import { SPELL_POWER } from '../data/spells.js';
 import { TACTICS, tacticOf } from '../data/tactics.js';
 import {
-  aiStep, attackUnit, canEvacuate, castSpell, commandable, createBattle, duelFor, endPlayerPhase, escorted, evacuateUnit, moveRange,
+  aiStep, attackUnit, canEvacuate, castSpell, commandable, createBattle, damSpots, duelFor, endPlayerPhase, escorted, evacuateUnit, moveRange,
   moveUnit, openWinches, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, tacticReady, tacticTargets, useItem, useTactic, waitUnit,
+  willing,
 } from './battle.js';
 import { threatMap } from './ai.js';
 import { canCast, inRange, previewAttack } from './combat.js';
@@ -52,7 +55,7 @@ function stepToward(state, unit, targets, avoid = false) {
 
 function bestStrike(state, unit) {
   const reach = [...moveRange(state, unit).values()].filter(node => !node.blocked);
-  const foes = living(state).filter(other => other.side !== unit.side && CLASSES[other.cls].trait !== 'surrender');
+  const foes = living(state).filter(other => other.side !== unit.side && CLASSES[other.cls].trait !== 'surrender' && !willing(state, other));
   const threat = threatsNow(state);
   const limit = careful(unit) ? 1 : unit.hp > unit.stats.maxHp * 0.6 ? 2 : 1;
   const danger = scorching(state);
@@ -152,6 +155,20 @@ function playTactic(state, unit) {
   return best ? useTactic(best.moved, unit.uid, best.target?.uid) : null;
 }
 
+const persuader = unit => unit.id === 'liubei' || unit.trait === 'skybook' || unit.trait === 'eloquence';
+// A willing turncoat this unit can reach and talk round this turn.
+function reachableTurncoat(state, unit) {
+  if (!persuader(unit)) return null;
+  const turncoats = living(state).filter(other => other.side === 'enemy' && willing(state, other));
+  for (const node of [...moveRange(state, unit).values()].filter(tile => !tile.blocked)) {
+    const target = turncoats.find(other => manhattan(other, node) === 1);
+    if (target) return { tile: node, target };
+  }
+  return null;
+}
+// The villagers are all out of the town (or gone): time to break the dike.
+const townEmpty = state => !living(state).some(other => escorted(state, other) && CLASSES[other.cls].kind === 'civ');
+
 function act(state, unit, seed) {
   const cls = CLASSES[unit.cls];
   const scenario = scenarioOf(state);
@@ -232,6 +249,16 @@ function act(state, unit, seed) {
   // Bar the gate whenever a winch is in reach and the gateway is clear.
   const winch = reachableWinch(state, unit);
   if (winch) return waitUnit(moveTo(state, unit, winch), unit.uid);
+  // Talk round an officer ready to change sides.
+  const turncoat = reachableTurncoat(state, unit);
+  if (turncoat) {
+    const moved = moveTo(state, unit, turncoat.tile);
+    return recruitUnit(moved, unit.uid, turncoat.target.uid);
+  }
+  // Break the dike once the villagers are out.
+  const dam = townEmpty(state) && !careful(unit) ? damSpots(state) : [];
+  const breach = dam.length && [...moveRange(state, unit).values()].find(node => !node.blocked && dam.some(spot => spot.x === node.x && spot.y === node.y));
+  if (breach) return waitUnit(moveTo(state, unit, breach), unit.uid);
 
   // Altars and duels come first; then a tactic if the moment is right.
   const tactic = playTactic(state, unit);
@@ -262,8 +289,11 @@ function act(state, unit, seed) {
   // While altars stand, they are the goal; a leader on the run comes first.
   const fleeing = runner(state);
   // A gate held open draws them to its winches as much as the nearest foe.
+  const turncoats = persuader(unit) ? foes.filter(other => willing(state, other)) : [];
+  const dikes = townEmpty(state) ? damSpots(state) : [];
   const goals = fleeing ? [fleeing] : standingAltars(state).length ? standingAltars(state)
-    : foes.length ? [...openWinches(state), ...foes] : living(state).filter(other => other.side === 'enemy');
+    : turncoats.length ? turncoats
+      : foes.length ? [...openWinches(state), ...dikes, ...foes] : living(state).filter(other => other.side === 'enemy');
   return waitUnit(stepToward(state, unit, goals, !fleeing && unit.hp < unit.stats.maxHp * 0.8), unit.uid);
 }
 

@@ -220,6 +220,24 @@ GANFUREN = ('Lady Gan, a gentle graceful young woman of about twenty-two with fa
 MIFUREN = ('Lady Mi, a bright spirited young woman of about twenty with a round friendly face and lively eyes, black '
            'hair in a high bun with small gold ornaments, a pale gold silk Han-dynasty robe with wide sleeves')
 
+# Chapter 9: the White Gate Tower. Lü Bu's officers in the Bingzhou dark grey
+# iron and crimson; Guo Jia in Cao Cao's dark blue and black.
+CAOXING = ('Cao Xing, a wiry sharp-eyed archer officer of Lu Bu in his early thirties with a narrow face, a thin '
+           'moustache and a sly confident half-smile, dark grey iron lamellar armor laced with crimson cords over a '
+           'dark green hunting tunic, a leather quiver of arrows on his back')
+HOUCHENG = ('Hou Cheng, a weathered horse-master officer of Lu Bu in his forties with a long tired face, a drooping '
+            'moustache, sad resentful eyes and red whip welts on his neck, dark grey iron lamellar armor laced with '
+            'crimson cords under a brown leather horse-keeper\'s apron')
+SONGXIAN = ('Song Xian, a stocky blunt middle-aged gate captain of Lu Bu with a heavy square jaw, a short bristly '
+            'grey-flecked beard and a sullen frown, dark grey iron lamellar armor laced with crimson cords, a dark '
+            'iron helmet')
+WEIXU = ('Wei Xu, Lu Bu\'s nervous brother-in-law, a thin young officer of about twenty-eight with a long face, worried '
+         'darting eyes and a wispy beard, rather too-fine dark grey iron armor with crimson silk cords and a crimson '
+         'sash')
+GUOJIA = ('Guo Jia, Cao Cao\'s brilliant young strategist of about twenty-eight, a pale clever handsome face with a '
+          'playful knowing smile and bright quick eyes, a slightly untidy topknot under a black scholar\'s cap, a '
+          'loose dark blue robe with black trim, holding a small wine gourd')
+
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
     ('portraits', 'guanyu', GUANYU + '.'),
@@ -297,6 +315,11 @@ PORTRAITS = [
     ('portraits', 'chendeng', CHENDENG + '.'),
     ('portraits', 'ganfuren', GANFUREN + '.'),
     ('portraits', 'mifuren', MIFUREN + '.'),
+    ('portraits', 'caoxing', CAOXING + '.'),
+    ('portraits', 'houcheng', HOUCHENG + '.'),
+    ('portraits', 'songxian', SONGXIAN + '.'),
+    ('portraits', 'weixu', WEIXU + '.'),
+    ('portraits', 'guojia', GUOJIA + '.'),
 ]
 
 SPRITES = [
@@ -400,6 +423,11 @@ SPRITES = [
     ('units', 'chendeng', CHENDENG + ', on foot, drawing a longbow.'),
     ('units', 'ganfuren', GANFUREN + ', standing with her hands folded in her sleeves.'),
     ('units', 'mifuren', MIFUREN + ', standing and holding a small lantern.'),
+    ('units', 'caoxing', CAOXING + ', on foot, drawing a long dark recurve bow.'),
+    ('units', 'bz_archer', BZSOLDIER + ', drawing a long recurve bow.'),
+    ('units', 'houcheng', HOUCHENG + ', riding a brown warhorse and holding a long spear.'),
+    ('units', 'songxian', SONGXIAN + ', on foot, holding a broad saber and a round dark iron shield.'),
+    ('units', 'weixu', WEIXU + ', on foot, holding a thin straight saber.'),
 ]
 
 DECOR = [
@@ -429,6 +457,12 @@ DECOR = [
                       'red-painted wooden door, and a pole with a black horse-tail banner beside it.'),
     ('decor', 'brokenaltar', 'A toppled broken small square stone Taoist altar, a knocked-over bronze incense burner, '
                              'snapped poles and torn yellow paper talismans scattered on the ground, no smoke.'),
+    ('decor', 'roof', 'The grey tiled roof and upper eaves of a small Han-dynasty farmhouse sticking up out of muddy '
+                      'blue-brown flood water, gentle ripples around it, a little floating straw, the walls hidden under '
+                      'the water.'),
+    ('decor', 'dike', 'A short straight section of a raised earthen river dike: packed brown earth with a row of '
+                      'wooden stakes and stacked straw sandbags along its top and grass tufts on its slope, wider than '
+                      'it is tall.'),
 ]
 
 SCENES = [
@@ -521,6 +555,18 @@ SCENES = [
                         'wooden gate standing open, fires and orange glow beyond the gate, sparks and smoke drifting '
                         'across a dark blue starry sky, a grand residence with a walled courtyard on the right, no '
                         'close-up people.'),
+    ('scenes', 'pengcheng', 'A broad autumn plain outside a walled city in ancient China: a dusty road running north '
+                            'toward an army camp with dark grey banners trimmed in crimson, dark woods on the left with '
+                            'a faint glint among the trees, a tall earthen terrace with a small pavilion on a hill on '
+                            'the right, dust clouds of cavalry in the distance, no close-up people.'),
+    ('scenes', 'flood', 'A small walled Han-dynasty city half drowned in a muddy flood under a stormy grey sky: brown '
+                        'water pouring through a broken river dike in the upper left and swirling between the streets, '
+                        'tiled roofs sticking out of the water, a tall gate tower, an army camp with black banners on '
+                        'dry high ground in the foreground, no close-up people.'),
+    ('scenes', 'baimen', 'The White Gate Tower of a Han-dynasty city: a tall pale stone gate tower with a dark tiled roof '
+                         'on top of the city wall under a cold clear winter sky, black banners along the battlements, a '
+                         'wide stone stair climbing up to the tower, a lone war drum on the tower platform, no close-up '
+                         'people.'),
 ]
 
 

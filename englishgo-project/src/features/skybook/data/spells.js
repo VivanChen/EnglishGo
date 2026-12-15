@@ -120,6 +120,16 @@ export const EQUIPS = {
     name: '夜明珠', en: 'Night-shining Pearl', text: '呂布送給曹豹的謝禮，在黑夜裡也會發出淡淡的光。策略力 +3、防禦 +1，我方回合開始時多恢復 1 點天書值。',
     source: '在徐州城裡曹豹的宅邸結束行動', int: 3, def: 1, spRegen: 1,
   },
+  // Chapter 9. `gallop`: after a move of 4 tiles or more, an attack hits this share harder.
+  wuzhuiWhip: {
+    name: '烏騅鞭', en: "Xiang Yu's Riding Whip", text: '西楚霸王項羽在戲馬臺上策馬用的鞭子，鞭柄纏著烏黑的馬鬃。攻擊 +2；移動 4 格以上再攻擊，傷害再 +15%。',
+    source: '在彭城東邊的戲馬臺結束行動', atk: 2, gallop: 0.15,
+  },
+  // `rouse`: at the start of our turn the bearer and everyone of ours within 2 tiles gain this much more Momentum.
+  dafengZhu: {
+    name: '歌風筑', en: 'Song of the Great Wind', text: '漢高祖劉邦回到家鄉沛縣，擊筑高唱〈大風歌〉時用的樂器。防禦 +2；我方回合開始時，持有者與身旁 2 格內的我方部隊氣勢 +10。',
+    source: '在小沛城外河邊的歌風臺結束行動', def: 2, rouse: 10,
+  },
 };
 
 export const learnedSpells = lv => Object.entries(SPELLS).filter(([, spell]) => spell.learn <= lv).map(([id]) => id);
