@@ -25,11 +25,13 @@ const STEP_LABEL = {
     yuanmen: '第九章・轅門射戟', floodplan: '第九章・水淹之計', baimen: '第九章・白門樓',
     xudu: '第十章・許田打圍', heroes: '第十章・煮酒論英雄', honey: '第十章・袁術之死', regain: '第十章・重回徐州',
     liudai: '第十一章・劉岱王忠', scatter: '第十一章・兄弟失散', lure: '第十一章・調虎離山', terms: '第十一章・土山約三事',
+    redhare: '第十二章・秉燭達旦', whitehorse: '第十二章・白馬之後', warbanner: '第十二章・漢壽亭侯的大旗',
+    sealgold: '第十三章・掛印封金', ferry: '第十三章・黃河渡口',
   }[id] || '劇情'),
   battle: id => `${SCENARIOS[id]?.chapter || ''}・${SCENARIOS[id]?.title || ''}`,
   camp: () => '序章・營中夜談',
   briefing: id => `${SCENARIOS[id]?.chapter || ''}・出陣準備`,
-  end: () => '第十一章・完',
+  end: () => '第十三章・完',
 };
 // Every battle so far, in campaign order, for the records on the end screen.
 const BATTLES = CAMPAIGN.filter(entry => entry.type === 'battle').map(entry => entry.id);
@@ -53,7 +55,7 @@ export function TitleScreen({ save, onContinue, onNew, onLoad, onBack, settings,
       {started && <button type="button" className="sb-btn is-primary is-wide" onClick={() => { play('pick'); onContinue(); }}>
         <span>繼續征途</span><small>{stepLabel(save.step)}{save.suspended ? '（戰鬥中）' : ''}・{DIFFICULTY[save.difficulty]?.name}</small>
       </button>}
-      <button type="button" className={`sb-btn is-wide ${started ? '' : 'is-primary'}`} onClick={() => { play('pick'); onNew(); }}><span>{started ? '重新開始' : '開始新的征途'}</span><small>序章～第十一章・從黃巾之亂到土山約三事</small></button>
+      <button type="button" className={`sb-btn is-wide ${started ? '' : 'is-primary'}`} onClick={() => { play('pick'); onNew(); }}><span>{started ? '重新開始' : '開始新的征途'}</span><small>序章～第十三章・從黃巾之亂到過五關斬六將</small></button>
       <div className="sb-row">
         {onLoad && <button type="button" className="sb-btn" onClick={() => { play('pick'); onLoad(); }}>讀取進度</button>}
         <button type="button" className="sb-btn" onClick={() => setPanel('help')}>兵法要略</button>
@@ -121,11 +123,11 @@ export function EndScreen({ save, onEquip, onArm, onSmelt, onTitle }) {
   const heroStage = heroStageAt(save.step);
   const heroLevel = save.roster?.hero?.lv || 1;
   const lit = sealsLitAt(save.step);
-  return <div className="sb-end" style={{ backgroundImage: `url(${IMG}/scenes/tushan.webp)` }}>
+  return <div className="sb-end" style={{ backgroundImage: `url(${IMG}/scenes/wuguan.webp)` }}>
     <div className="sb-title-shade"/>
     <div className="sb-sheet sb-end-sheet">
-      <header><small>第十一章　土山約三事</small><h3>完</h3></header>
-      <p>劉岱以為張飛喝醉了，在大路旁埋伏了一整夜，等到的卻是營寨後面燒起來的大火。曹操的大軍一到，三兄弟在一夜之間被打散；土山上，關雲長和軍師撐到了天亮，等來的不是刀槍，而是張文遠和三個條件：降漢不降曹、奉養二位嫂嫂、一知兄長下落便走——曹操全都答應了。寫下三約的老書吏留下一張符紙，上面寫著 <b lang="en">KEEP</b>。爺爺，就在許都。</p>
+      <header><small>第十三章　過五關斬六將</small><h3>完</h3></header>
+      <p>赤兔馬衝開了河北的萬軍，青龍刀在白馬斬了顏良、在延津誅了文醜——關雲長替曹操立下兩件大功，報答了他的恩情。一封家書傳來，雲長掛印封金，在灞陵橋用刀尖挑走了曹操送的錦袍，護著兩位嫂嫂一路北上，過五關、斬六將。老書吏在延津留下 <b lang="en">NORTH</b>，在鎮國寺留下 <b lang="en">TRUST</b>——他一直走在我們前面。黃河的那一頭，是一座小小的古城。</p>
       <div className="sb-end-records">{BATTLES.map(id => <div key={id}><small>{SCENARIOS[id].chapter}</small><b>{SCENARIOS[id].title}</b><span className={`sb-rank r-${records[id]?.rank || 'none'}`}>{records[id]?.rank || '—'}</span><em>{records[id] ? `${records[id].turns} 回合` : ''}</em></div>)}</div>
       <section className="sb-hero-record">
         <h4>{save.profile.name}・{career('sage', heroLevel, heroStage).name}</h4>
@@ -135,7 +137,7 @@ export function EndScreen({ save, onEquip, onArm, onSmelt, onTitle }) {
       {onArm && <Armory save={save} onArm={onArm} onEquip={onEquip} onSmelt={onSmelt}/>}
       <Treasury save={save}/>
       <SealsPage lit={lit}/>
-      <p className="sb-muted">逆命印記 {lit.length}／{SEALS.length}。下一章「斬顏良誅文醜」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
+      <p className="sb-muted">逆命印記 {lit.length}／{SEALS.length}。下一章「古城會」製作中——想重打拿 S 評價，可以重新開始並選擇更高的難度！</p>
       <button type="button" className="sb-btn is-primary" onClick={onTitle}>回到標題</button>
     </div>
   </div>;

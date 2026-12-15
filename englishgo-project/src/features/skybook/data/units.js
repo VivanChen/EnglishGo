@@ -580,6 +580,34 @@ export const UNITS = {
     abilities: { strength: 96, leadership: 64, intelligence: 30 },
     sprite: 'xuchu', portrait: 'xuchu',
   },
+  // Chapter 12: Yuan Shao's great general at the White Horse ferry. (Wen Chou,
+  // his sworn brother-in-arms, comes on at Yanjin.)
+  yanliang: {
+    name: '顏良', title: '河北名將', cls: 'cavalry', lv: 30, general: true, boss: true, hpBonus: 60,
+    abilities: { strength: 93, leadership: 76, intelligence: 40 },
+    sprite: 'yanliang', portrait: 'yanliang',
+  },
+  // Chapter 13: the officers at Cao Cao's passes on Guan Yu's road north.
+  kongxiu: {
+    name: '孔秀', title: '東嶺關守將', cls: 'cavalry', lv: 29, general: true, hpBonus: 26,
+    abilities: { strength: 70, leadership: 58, intelligence: 40 },
+    sprite: 'kongxiu', portrait: 'kongxiu',
+  },
+  hanfu: {
+    name: '韓福', title: '洛陽太守', cls: 'archer', lv: 30, general: true, hpBonus: 24,
+    abilities: { strength: 62, leadership: 66, intelligence: 60 },
+    sprite: 'hanfu', portrait: 'hanfu',
+  },
+  mengtan: {
+    name: '孟坦', title: '洛陽牙將', cls: 'cavalry', lv: 29, general: true, hpBonus: 28,
+    abilities: { strength: 74, leadership: 50, intelligence: 36 },
+    sprite: 'mengtan', portrait: 'mengtan',
+  },
+  bianxi: {
+    name: '卞喜', title: '汜水關守將', cls: 'infantry', lv: 30, general: true, hpBonus: 34,
+    abilities: { strength: 78, leadership: 56, intelligence: 54 },
+    sprite: 'bianxi', portrait: 'bianxi',
+  },
   // Conjured at Zhang Bao's altars; they fall back into paper when their altar breaks.
   paper_soldier: {
     name: '紙人兵', title: '妖術', cls: 'infantry', trait: 'paper', hpBonus: -34,
@@ -621,4 +649,8 @@ export const SPEAKERS = {
   cook: { name: '庖人' },
   wangzhong: { name: '王忠', portrait: 'wangzhong' },
   xunyu: { name: '荀彧', portrait: 'xunyu' },
+  chenzhen: { name: '陳震' },
+  xunyou: { name: '荀攸' },
+  puqing: { name: '普淨', portrait: 'puqing' },
+  huban: { name: '胡班', portrait: 'cc_soldier' },
 };

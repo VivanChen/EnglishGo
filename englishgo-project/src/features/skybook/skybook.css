@@ -285,6 +285,8 @@
 }
 .sb-tile.t-road { --edge: 20%; --round: 50%; --patch: radial-gradient(circle at 40% 40%, #e6d3a2, #cfb47d); }
 .sb-tile.t-road::before { box-shadow: inset 0 0 6px rgba(120, 90, 40, .28); }
+.sb-tile.t-wagon { --edge: 20%; --round: 50%; --patch: radial-gradient(circle at 40% 40%, #e6d3a2, #cfb47d); }
+.sb-tile.t-wagon::before { box-shadow: inset 0 0 6px rgba(120, 90, 40, .28); }
 .sb-tile.t-river, .sb-tile.t-ford { --grass: #c3bb82; --edge: 14%; --round: 48%; background-image: none; }
 .sb-tile.t-river { --patch: repeating-linear-gradient(170deg, #3c8acb 0 8px, #4b98d6 8px 16px); }
 .sb-tile.t-ford { --patch: repeating-linear-gradient(170deg, #7cbfdc 0 8px, #8ccbe4 8px 16px); }
@@ -819,7 +821,7 @@ html[data-eg-calm=true] .sb-banner > div::after, html[data-eg-calm=true] .sb-ban
 .sb-swatch { display: inline-block; width: 14px; height: 14px; margin-right: 6px; border-radius: 3px; vertical-align: -2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
 .sb-swatch.t-plain { background: #95bd60; } .sb-swatch.t-forest { background: #5c8a3c; } .sb-swatch.t-hill { background: #b6c06c; }
 .sb-swatch.t-mountain { background: #8f8b72; } .sb-swatch.t-village { background: #c49a5a; } .sb-swatch.t-camp { background: #cfb07a; } .sb-swatch.t-yurt { background: #b9aa80; }
-.sb-swatch.t-wall { background: #7d796f; } .sb-swatch.t-gate { background: #b59a6a; }
+.sb-swatch.t-wall { background: #7d796f; } .sb-swatch.t-gate { background: #b59a6a; } .sb-swatch.t-wagon { background: #9a6a3a; }
 .sb-swatch.t-ford { background: #8ccbe4; } .sb-swatch.t-river { background: #3c8acb; } .sb-swatch.t-bigtree { background: #3f7a2e; }
 .sb-help-list { display: grid; gap: 4px; font-size: 14px; }
 .sb-help-list li::before { content: '・'; color: var(--sb-red); }
@@ -1378,6 +1380,7 @@ html[data-eg-calm=true] .sb-decor.d-altar { animation: none; }
 .sb-unit-buff.is-drunk { padding: 0 2px; border-radius: 3px; font-family: var(--sb-kai); font-weight: 900; text-shadow: none; background: #a8521c; color: #ffe9c7; box-shadow: 0 0 6px rgba(255, 170, 80, .8); }
 /* Under Cao Cao's borrowed banners at Xiapi (scenario.ruse). */
 .sb-unit-buff.is-spared { padding: 0 2px; border-radius: 3px; font-family: var(--sb-kai); font-weight: 900; text-shadow: none; background: #f3e3b0; color: #6b2a10; box-shadow: 0 0 6px rgba(255, 220, 140, .8); }
+.sb-unit-buff.is-mount { padding: 0 2px; border-radius: 3px; font-family: var(--sb-kai); font-weight: 900; text-shadow: none; background: #b8321f; color: #fff1d6; box-shadow: 0 0 6px rgba(255, 120, 80, .7); }
 .sb-unit-buff.is-disguise { padding: 0 2px; border-radius: 3px; font-family: var(--sb-kai); font-weight: 900; text-shadow: none; background: #1d3f73; color: #e3edff; box-shadow: 0 0 6px rgba(120, 170, 255, .8); }
 .sb-unit.is-primed .sb-unit-base { box-shadow: 0 0 0 2px #ffd56b, 0 0 16px 3px rgba(255, 196, 70, .85); animation: sb-primed 1.2s ease-in-out infinite; }
 .sb-unit.is-primed.is-selected .sb-unit-base { animation: sb-select .9s ease-in-out infinite; }

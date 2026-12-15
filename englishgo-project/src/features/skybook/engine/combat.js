@@ -64,6 +64,8 @@ export const peerlessShare = (state, defender, flank) => (bogged(state, defender
 // Lü Bu without the Red Hare (buff 'unhorsed'): this much less move, and up
 // to his knees in a flood his Peerless is gone (see bogged).
 export const UNHORSED = 2;
+// An officer mounted on the Red Hare (unit.mount, from a scenario's deploy) rides this much further.
+export const MOUNT_MOV = 1;
 // A flood (scenario.flood): whoever stands in its water at the start of an
 // enemy phase loses `soak` of their troops, but never below `floor` of them;
 // villagers caught in it lose `swept` and may be carried off.
@@ -198,7 +200,8 @@ export function effective(state, unit) {
   const bind = unit.buffs?.find(buff => buff.type === 'bind');
   const reeling = unit.buffs?.some(buff => buff.type === 'drunk') ? DRUNK.mov : 0;
   const unhorsed = unit.buffs?.some(buff => buff.type === 'unhorsed') ? UNHORSED : 0;
-  const mov = bind?.hold === 'root' ? 0 : Math.max(0, cls.mov + (equip?.mov || 0) - (bind ? BIND_SLOW : 0) - reeling - unhorsed);
+  const mounted = unit.mount ? MOUNT_MOV : 0;
+  const mov = bind?.hold === 'root' ? 0 : Math.max(0, cls.mov + mounted + (equip?.mov || 0) - (bind ? BIND_SLOW : 0) - reeling - unhorsed);
   return { atk, def, int, mov, range, terrain };
 }
 

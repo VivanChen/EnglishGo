@@ -66,9 +66,14 @@ const scorching = state => (state.fire?.wind ? fireDanger(state) : new Set());
 // Where fire is the plan, sleeping camps are left to the flames: only troops awake count.
 const threatsNow = state => threatMap(state, 'enemy', { assumeAwake: !state.fire });
 
+// The map as it will be once every barred gate is open.
+const opened = map => ({ ...map, tiles: map.tiles.map(row => row.map(terrain => (terrain === 'shut' ? 'gate' : terrain))) });
+
 function stepToward(state, unit, targets, avoid = false) {
   const reach = [...moveRange(state, unit).values()].filter(node => !node.blocked);
-  const field = distanceField(state.map, unit.move, targets);
+  let field = distanceField(state.map, unit.move, targets);
+  // No way through yet (the passes on Guan Yu's road north): close up behind the barred gate.
+  if (!Number.isFinite(field[unit.y][unit.x])) field = distanceField(opened(state.map), unit.move, targets);
   const threat = avoid ? threatsNow(state) : null;
   const danger = scorching(state);
   let best = null;
@@ -387,11 +392,14 @@ function act(state, unit, seed) {
 }
 
 // `extra` passes further createBattle options, such as a roster.
-export function autoPlay(scenario, { difficulty = 'normal', seed = 1, maxSteps = 5000, trace = null, ...extra } = {}) {
+// `wait` turns are let pass untouched first, as a player who follows the
+// plan does at Yanjin: sits on the slope until the bait is taken.
+export function autoPlay(scenario, { difficulty = 'normal', seed = 1, maxSteps = 5000, trace = null, wait = 0, ...extra } = {}) {
   let state = createBattle(scenario, { difficulty, seed, ...extra });
   let steps = 0;
   while (!state.outcome && steps++ < maxSteps) {
     trace?.(state);
+    if (state.phase === 'player' && state.turn <= wait) { state = endPlayerPhase(state); continue; }
     // An ally's duel: the bot wins about two in three, as with its own.
     if (state.pendingDuel) {
       const { hero, foe } = state.pendingDuel;

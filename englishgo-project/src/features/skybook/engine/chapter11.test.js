@@ -32,9 +32,9 @@ const sprung = () => nextTurn(createBattle(TUSHAN, { seed: 1 }));
 describe('chapter 11', () => {
   it('runs from Xuzhou regained through Liu Dai’s camp and the scattering to the hill outside Xiapi', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
-    expect(ids.slice(ids.indexOf('story:regain'))).toEqual([
+    expect(ids.slice(ids.indexOf('story:regain'), ids.indexOf('story:terms') + 1)).toEqual([
       'story:regain', 'story:liudai', 'briefing:liudai', 'battle:liudai', 'story:scatter', 'story:lure',
-      'briefing:tushan', 'battle:tushan', 'story:terms', 'end:chapter11',
+      'briefing:tushan', 'battle:tushan', 'story:terms',
     ]);
   });
 

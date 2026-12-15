@@ -4,7 +4,8 @@
 //             turn `wakeTurn` arrives; then charge
 //   guard   – like hold, but once awake never strays more than `leash`
 //             tiles from its post
-//   plunder – head for villages and burn them; fight whoever blocks the way
+//   plunder – head for villages (or supply wagons) and strip them; fight whoever
+//             blocks the way
 //   flee    – run for the scenario's escape tiles (state.escape) and leave the
 //             field there. On the way, armed rebels hit whoever is in reach of
 //             where they stop, but they have no heart for it (panic). Once
@@ -21,10 +22,11 @@
 // villagers alone: only the flood or the fire can hurt them there. Nor do
 // they strike (or wake for) a unit of ours under their own side's banners
 // (buff 'disguise', scenario.ruse) until the ruse is out, or one they have
-// orders to take unharmed (buff 'spared', scenario.spare).
+// orders to take unharmed (buff 'spared', scenario.spare), or one an officer
+// holds back from himself (ai.spare).
 // Allies (our side, unit.ally) are planned by planAlly at the end of the file.
 import { rnd } from '../../doodle-brawl/engine/rng.js';
-import { CLASSES } from '../data/classes.js';
+import { CLASSES, TERRAIN } from '../data/classes.js';
 import { disguised, effective, inRange, previewAttack, spared } from './combat.js';
 import { distanceField, key, living, manhattan, reachable, terrainAt, terrainKey } from './grid.js';
 import { fireDanger } from './fire.js';
@@ -50,6 +52,11 @@ export function tauntedBy(state, unit) {
   return by && !by.out ? by : null;
 }
 
+// An officer can hold back from one of ours (ai.spare, an id or a list of
+// them): he neither strikes him nor wakes for him. Yan Liang at the White
+// Horse ferry takes the red-faced rider for the brother Liu Bei asked him to send over.
+const holdsBack = (unit, other) => Boolean(unit.ai?.spare && [].concat(unit.ai.spare).includes(other.id));
+
 export function isAwake(state, unit) {
   const ai = unit.ai || { type: 'charge' };
   if (ai.awake) return true;
@@ -59,7 +66,7 @@ export function isAwake(state, unit) {
   if (unit.hp < unit.stats.maxHp) return true;
   // Where the townsfolk are spared (scenario.spareCivilians) they rouse nobody.
   if (ai.radius != null && living(state).some(other => other.side !== unit.side && manhattan(other, unit) <= ai.radius
-    && !(state.spareCivilians && CLASSES[other.cls].kind === 'civ') && !disguised(other) && !spared(other))) return true;
+    && !(state.spareCivilians && CLASSES[other.cls].kind === 'civ') && !disguised(other) && !spared(other) && !holdsBack(unit, other))) return true;
   return false;
 }
 
@@ -78,7 +85,7 @@ export function planTurn(state, unit) {
   // Nobody strikes a unit of ours under the enemy's own banners (scenario.ruse),
   // nor one they are ordered to take unharmed (scenario.spare).
   const foes = taunter ? [taunter] : living(state).filter(other => other.side !== unit.side
-    && !(state.spareCivilians && CLASSES[other.cls].kind === 'civ') && !disguised(other) && !spared(other));
+    && !(state.spareCivilians && CLASSES[other.cls].kind === 'civ') && !disguised(other) && !spared(other) && !holdsBack(unit, other));
   if (!foes.length) return { to: null, act: null };
   const awake = isAwake(state, unit);
   if (awake) ai.awake = true;
@@ -196,16 +203,19 @@ function bestHeal(state, unit, tiles, foes, danger = null) {
   return best && { to: best.to, act: best.act };
 }
 
+// Ground worth plundering: villages, and the supply wagons left as bait at Yanjin.
+export const lootable = (map, x, y) => Boolean(TERRAIN[terrainKey(map, x, y)]?.loot);
+
 function villageTiles(state) {
   const out = [];
-  state.map.tiles.forEach((row, y) => row.forEach((terrain, x) => { if (terrain === 'village') out.push({ x, y }); }));
+  state.map.tiles.forEach((row, y) => row.forEach((terrain, x) => { if (TERRAIN[terrain]?.loot) out.push({ x, y }); }));
   return out;
 }
 
 function plunderPlan(state, unit, tiles, foes) {
   const villages = villageTiles(state);
   if (!villages.length) return null;
-  const onVillage = tiles.filter(tile => terrainKey(state.map, tile.x, tile.y) === 'village');
+  const onVillage = tiles.filter(tile => lootable(state.map, tile.x, tile.y));
   if (onVillage.length) {
     const target = onVillage.sort((a, b) => (a.steps || 0) - (b.steps || 0))[0];
     return { to: { x: target.x, y: target.y }, act: { type: 'plunder' } };

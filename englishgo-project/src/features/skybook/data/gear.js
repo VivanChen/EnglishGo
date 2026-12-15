@@ -244,6 +244,28 @@ export const GEAR = {
     name: '虎衛鐵甲', en: "Tiger Guard's Mail", kind: 'mail', def: 7, from: 'xuchu',
     text: '許褚是曹操的貼身護衛，力大如虎，大家都叫他「虎癡」。這副鐵甲又厚又重，只有他穿得動。',
   },
+  // Chapter 12: Yuan Shao's general at the White Horse ferry.
+  shiziMail: {
+    name: '獅子金鎧', en: "Yan Liang's Lion Mail", kind: 'mail', def: 7, from: 'yanliang',
+    text: '顏良的鎧甲，胸前鑄著一個張著大嘴的金獅子。河北的兵都說，穿上它的人，萬軍之中也沒人碰得到。',
+  },
+  // Chapter 13: the officers at the passes who would not let Guan Yu by.
+  donglingSpear: {
+    name: '守關長槍', en: 'Gatekeeper Spear', kind: 'spear', atk: 3, crit: 0.05, from: 'kongxiu',
+    text: '孔秀守東嶺關時用的長槍。他說：「沒有丞相的文書，誰也別想過關。」暴擊率 +5%。',
+  },
+  luoyangBow: {
+    name: '洛陽鵰弓', en: 'Luoyang Eagle Bow', kind: 'bow', atk: 3, crit: 0.15, from: 'hanfu',
+    text: '洛陽太守韓福的弓。他躲在城門邊，用這把弓放了一支冷箭。暴擊率 +15%。',
+  },
+  twinSabres: {
+    name: '孟坦雙刀', en: "Meng Tan's Twin Sabres", kind: 'blade', atk: 3, crit: 0.1, from: 'mengtan',
+    text: '孟坦的一對雙刀。他本來想假裝敗逃，把關羽引到韓福的箭下——沒想到赤兔馬實在太快了。暴擊率 +10%。',
+  },
+  meteorHammer: {
+    name: '流星錘', en: 'Meteor Hammer', kind: 'blade', atk: 3, reach: 2, from: 'bianxi',
+    text: '卞喜的流星錘，鐵錘拴在長長的鏈子上，掄起來呼呼作響，隔一格也打得到人。攻擊範圍 2 格。',
+  },
 };
 
 export const slotOf = item => GEAR_KINDS[GEAR[item]?.kind]?.slot || null;

@@ -275,6 +275,23 @@ XUNYU = ('Xun Yu, Cao Cao\'s wise dignified chief advisor of about thirty-six wi
          'long black beard and thoughtful gentle eyes, a black scholar\'s cap, an elegant dark blue robe with black '
          'trim, holding a jade tablet')
 
+# Chapter 12: Yuan Shao's great general at the White Horse ferry, in Hebei's
+# crimson and gold. Chapter 13: Cao Cao's officers at the passes on Guan Yu's
+# road north, and the old monk of the Zhenguo temple who warns him.
+YANLIANG = ('Yan Liang, a towering proud Hebei general of about forty with a fierce broad face, a thick curly black '
+            'beard and haughty narrow eyes, ornate golden lamellar armor with a roaring golden lion face on the chest '
+            'over a deep crimson robe, a golden helmet with a tall red plume')
+KONGXIU = ('Kong Xiu, a stubborn officious pass commander in his forties with a long thin face, a sparse pointed black '
+           'beard and suspicious narrowed eyes, black lacquered lamellar armor with dark blue trim, a black iron helmet')
+HANFU = ('Han Fu, a crafty grey-haired city governor of about fifty with a lean shrewd face, a neat grey goatee and sly '
+         'eyes, a dark blue official robe under a black lacquered breastplate, a black official\'s cap')
+MENGTAN = ('Meng Tan, a brash wiry Cao Cao officer of about thirty with a sharp grinning face, a short black mustache and '
+           'restless eyes, light black leather lamellar armor with dark blue trim, a dark blue headscarf')
+BIANXI = ('Bian Xi, a smooth-talking cunning pass commander in his late thirties with a smiling round face that hides '
+          'cold eyes, a trim black mustache, black iron scale armor over a dark blue robe, a black iron helmet')
+PUQING = ('Pujing, a kind wise elderly Buddhist monk of about seventy with a shaved head, long white eyebrows, a gentle '
+          'wrinkled smiling face, a plain saffron-brown monk\'s robe and a long string of dark wooden prayer beads')
+
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
     ('portraits', 'guanyu', GUANYU + '.'),
@@ -366,6 +383,12 @@ PORTRAITS = [
     ('portraits', 'xuhuang', XUHUANG + '.'),
     ('portraits', 'xuchu', XUCHU + '.'),
     ('portraits', 'xunyu', XUNYU + '.'),
+    ('portraits', 'yanliang', YANLIANG + '.'),
+    ('portraits', 'kongxiu', KONGXIU + '.'),
+    ('portraits', 'hanfu', HANFU + '.'),
+    ('portraits', 'mengtan', MENGTAN + '.'),
+    ('portraits', 'bianxi', BIANXI + '.'),
+    ('portraits', 'puqing', PUQING + '.'),
 ]
 
 SPRITES = [
@@ -481,6 +504,11 @@ SPRITES = [
     ('units', 'liudai', LIUDAI + ', riding a brown warhorse and holding a straight sword.'),
     ('units', 'xuhuang', XUHUANG + ', riding a black warhorse and holding a huge long-handled battle axe.'),
     ('units', 'xuchu', XUCHU + ', on foot, holding a huge heavy broad saber.'),
+    ('units', 'yanliang', YANLIANG + ', riding a big dappled grey warhorse and holding a long heavy-bladed glaive.'),
+    ('units', 'kongxiu', KONGXIU + ', riding a brown warhorse and holding a long spear.'),
+    ('units', 'hanfu', HANFU + ', on foot, drawing a dark recurve bow with an arrow nocked.'),
+    ('units', 'mengtan', MENGTAN + ', riding a chestnut warhorse and holding a pair of curved sabers.'),
+    ('units', 'bianxi', BIANXI + ', on foot, swinging a spiked iron meteor hammer on a long chain.'),
 ]
 
 DECOR = [
@@ -516,6 +544,9 @@ DECOR = [
     ('decor', 'dike', 'A short straight section of a raised earthen river dike: packed brown earth with a row of '
                       'wooden stakes and stacked straw sandbags along its top and grass tufts on its slope, wider than '
                       'it is tall.'),
+    ('decor', 'wagon', 'A Han-dynasty two-wheeled wooden supply wagon piled high with grain sacks, small wooden chests '
+                       'and rolled bolts of colored cloth, a little gold glinting from an open chest, its shafts resting on '
+                       'the ground, no horse, wider than it is tall.'),
 ]
 
 SCENES = [
@@ -652,6 +683,25 @@ SCENES = [
                          'the embers of a campfire, the hill ringed at a distance by black banners and tents of a huge '
                          'army, a distant walled city on the horizon with thin smoke rising, a pale golden dawn sky, no '
                          'close-up people.'),
+    ('scenes', 'candle', 'Outside the closed paper-latticed door of a quiet Han-dynasty house at night: a single tall '
+                         'candle burning on a wooden stand and casting warm golden light, a bamboo-slip book lying open '
+                         'on a small low table, a green war robe hung on a peg, a long-handled crescent blade leaning '
+                         'against a red pillar, a deep blue starry night sky over the courtyard, no people.'),
+    ('scenes', 'baimajin', 'The White Horse ferry on the wide muddy Yellow River in spring: a small besieged walled town '
+                           'on the south bank, a vast army camp with crimson and gold Hebei banners spread across the '
+                           'plain in a long wall of shields, on a low hill behind it a great red ceremonial parasol over '
+                           'the commander\'s post, dust rising, no close-up people.'),
+    ('scenes', 'yanjin', 'A ferry crossing on the broad yellow river at Yanjin under a hazy sky: a dirt road from the '
+                         'riverbank winding across a plain toward a low grassy slope in the foreground, abandoned wooden '
+                         'supply wagons piled with sacks and chests standing along the road, unsaddled horses grazing '
+                         'on the slope, crimson banners on the far bank, no close-up people.'),
+    ('scenes', 'baling', 'Baling Bridge: an old arched stone bridge over a quiet clear river lined with weeping willows '
+                         'in early autumn, a single red brocade robe fluttering on the bridge railing in the wind, a road '
+                         'beyond the bridge leading north into misty blue hills, golden afternoon light, no people.'),
+    ('scenes', 'wuguan', 'A narrow mountain pass in northern China: a fortified Han-dynasty pass gate with a dark tiled '
+                         'gate tower set between steep rocky cliffs, the heavy wooden gate shut, black banners on the '
+                         'walls, a dusty road winding up to it, and further pass gates along the road in the far '
+                         'distance, dramatic clouds, no close-up people.'),
 ]
 
 

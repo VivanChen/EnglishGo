@@ -14,7 +14,8 @@ export const TERRAIN = {
   river: { name: '河流', en: 'River', cost: { foot: null, horse: null }, def: 0, fire: 0.6 },
   ford: { name: '淺灘', en: 'Shallows', cost: { foot: 3, horse: 2 }, def: -0.1, fire: 0.6 },
   bridge: { name: '木橋', en: 'Bridge', cost: { foot: 1, horse: 1 }, def: 0, fire: 0.8 },
-  village: { name: '村莊', en: 'Village', cost: { foot: 1, horse: 1 }, def: 0.1, fire: 1, heal: 0.15 },
+  // Raiders (ai 'plunder') go for any ground with `loot`, and leave it as that terrain.
+  village: { name: '村莊', en: 'Village', cost: { foot: 1, horse: 1 }, def: 0.1, fire: 1, heal: 0.15, loot: 'ruins' },
   ruins: { name: '廢墟', en: 'Ruins', cost: { foot: 1, horse: 1 }, def: 0.05, fire: 1 },
   camp: { name: '營寨', en: 'Camp', cost: { foot: 1, horse: 1 }, def: 0.2, fire: 1, heal: 0.15, burn: true },
   // The felt tents of a steppe camp (the Wuhuan at Yuyang): a camp by another look.
@@ -39,6 +40,8 @@ export const TERRAIN = {
   flood: { name: '洪水', en: 'Flood', cost: { foot: 2, horse: 3, hare: 1 }, def: -0.1, fire: 0.5, wet: true },
   // A house up to its eaves in the flood: the roof stays dry.
   roof: { name: '屋頂', en: 'Rooftop', cost: { foot: 2, horse: 3, hare: 2 }, def: 0.1, fire: 0.7 },
+  // A supply wagon left on the road (Yanjin): raiders strip it bare and leave the road.
+  wagon: { name: '輜重車', en: 'Supply Wagon', cost: { foot: 2, horse: 2 }, def: 0.15, fire: 1.2, loot: 'road' },
 };
 
 // One character per tile in a scenario's map rows.
@@ -46,7 +49,7 @@ export const MAP_KEYS = {
   '.': 'plain', '=': 'road', f: 'forest', h: 'hill', m: 'mountain', '~': 'river', _: 'ford',
   b: 'bridge', v: 'village', r: 'ruins', c: 'camp', T: 'bigtree', W: 'wall', G: 'gate', S: 'shut',
   g: 'grass', '*': 'blaze', a: 'ashes', A: 'altar', x: 'brokenaltar', Y: 'yurt',
-  D: 'dike', w: 'flood', R: 'roof',
+  D: 'dike', w: 'flood', R: 'roof', C: 'wagon',
 };
 
 // `kind` drives the advantage triangle: horse beats foot, foot beats bow,

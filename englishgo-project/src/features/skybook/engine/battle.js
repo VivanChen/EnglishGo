@@ -129,7 +129,9 @@ function addUnit(state, entry) {
   const spot = unitAt(state, entry.x, entry.y) ? freeTileNear(state, entry.x, entry.y, template.move || cls.move) : { x: entry.x, y: entry.y };
   const unit = {
     uid: `u${state.nextUid++}`, id: entry.id, tag: entry.tag || entry.id, side: entry.side,
-    cls: template.cls, move: template.move || cls.move, trait: template.trait || null, heroStage,
+    // `mount` puts an officer on a horse of note: the Red Hare, which Cao Cao gave Guan Yu.
+    cls: template.cls, move: entry.mount ? 'hare' : template.move || cls.move, trait: template.trait || null, heroStage,
+    ...(entry.mount ? { mount: entry.mount } : {}),
     name: template.name, title: template.title || cls.name, lv, exp: entry.exp || 0,
     // `wounded` starts a unit with that share of its troops (a routed general).
     stats, hp: entry.wounded ? Math.max(1, Math.round(stats.maxHp * entry.wounded)) : stats.maxHp, sp: stats.maxSp, x: spot.x, y: spot.y,
@@ -1360,10 +1362,14 @@ export function enemyStep(input) {
     }
   } else if (act?.type === 'flee' && state.escape?.some(spot => spot.x === unit.x && spot.y === unit.y)) {
     escape(state, unit);
-  } else if (act?.type === 'plunder' && terrainKey(state.map, unit.x, unit.y) === 'village') {
-    state.map.tiles[unit.y][unit.x] = 'ruins';
+  } else if (act?.type === 'plunder' && TERRAIN[terrainKey(state.map, unit.x, unit.y)]?.loot) {
+    const terrain = terrainKey(state.map, unit.x, unit.y);
+    state.map.tiles[unit.y][unit.x] = TERRAIN[terrain].loot;
     state.stats.plundered += 1;
-    state.fx.push({ type: 'plunder', uid: unit.uid, x: unit.x, y: unit.y });
+    // Laden with spoils (scenario.spoils), the raider has no heart left for a fight.
+    const spoils = scenarioOf(state).spoils;
+    if (spoils?.panic) unit.buffs = unit.buffs.filter(buff => buff.type !== 'panic').concat({ type: 'panic', turns: spoils.panic });
+    state.fx.push({ type: 'plunder', uid: unit.uid, x: unit.x, y: unit.y, terrain });
     runEvents(state, { plundered: true });
   }
   unit.acted = true;

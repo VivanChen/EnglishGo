@@ -121,7 +121,7 @@ export default function Help({ onClose }) {
             return <tr key={id}><td><i className={`sb-swatch t-${id}`}/>{t.name}</td><td>{t.cost.foot ?? '✕'}</td><td>{t.cost.horse ?? '✕'}</td><td>{t.def ? `${t.def > 0 ? '+' : ''}${Math.round(t.def * 100)}%` : '—'}</td>
               <td>{[t.heal && `回合開始恢復 ${Math.round(t.heal * 100)}%`, t.high && '弓兵射程 +1', t.fire > 1 && '怕火', t.burn && '火攻時會延燒',
                 t.cost.foot == null && (t.cost.climb != null ? `只有先登部隊能攀爬（移動 ${t.cost.climb}）` : '無法通行'), id === 'shut' && '要有人從城頭打開',
-                id === 'blaze' && '燒完變成焦土'].filter(Boolean).join('・')}</td></tr>;
+                id === 'blaze' && '燒完變成焦土', id === 'wagon' && '敵軍會來搶，搶完只剩道路'].filter(Boolean).join('・')}</td></tr>;
           })}</tbody></table>
       </section>}
 
