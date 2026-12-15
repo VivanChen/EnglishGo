@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import Skybook, { battleFor, normalizeSave } from './Skybook.jsx';
 import { DAXING, GUANGZONG, ZHUO } from './data/scenarios.js';
@@ -109,6 +109,34 @@ it('saves the battle in progress from the war tent and loads it back from the ti
   expect(resumed).toMatchObject({ step: 6, difficulty: 'easy' });
   expect(resumed.settings).toMatchObject(QUIET);
 });
+
+it('offers the same battle one difficulty lower after a defeat, and lets the title change it back', async () => {
+  // Liu Bei, worn down beside an awake Lei Hu, with every order given: ending the turn loses.
+  const suspended = createBattle(ZHUO, { difficulty: 'normal', seed: 3 });
+  suspended.turn = 5;
+  for (const unit of suspended.units.filter(other => other.side === 'player')) unit.acted = true;
+  Object.assign(findUnit(suspended, 'liubei'), { x: 4, y: 1, hp: 1 });
+  localStorage.setItem('eg_skybook_save', JSON.stringify({ step: 1, difficulty: 'normal', suspended, settings: { ...QUIET, speed: 3 } }));
+  render(<Skybook/>);
+  fireEvent.click(screen.getByRole('button', { name: /繼續征途/ }));
+  await waitFor(() => expect(screen.getByRole('button', { name: '結束回合' }).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: '結束回合' }));
+  const easier = await screen.findByRole('button', { name: '改用「初陣」再挑戰' }, { timeout: 15000 });
+  expect(screen.getByRole('button', { name: '重新挑戰' })).toBeTruthy();
+  fireEvent.click(easier);
+  // The battle starts over from its first turn, opening words and all.
+  await waitFor(() => expect(document.querySelector('.sb-turn, .sb-hud')?.textContent).toContain('第 1'));
+  expect(JSON.parse(localStorage.getItem('eg_skybook_save')).difficulty).toBe('easy');
+  cleanup();
+
+  // From the title's settings, back up to the standard difficulty for the next battle.
+  render(<Skybook/>);
+  fireEvent.click(screen.getByRole('button', { name: '設定' }));
+  const pick = screen.getByRole('group', { name: '難度' });
+  expect(pick.querySelector('[aria-pressed=true]').textContent).toBe('初陣');
+  fireEvent.click(within(pick).getByRole('button', { name: '標準' }));
+  expect(JSON.parse(localStorage.getItem('eg_skybook_save')).difficulty).toBe('normal');
+}, 30000);
 
 it('arms the units of a battle saved before weapons and armour', () => {
   const suspended = createBattle(DAXING, { seed: 5 });

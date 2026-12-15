@@ -39,13 +39,18 @@ export default function Duel({ hero, foe, party = [], title = null, foeLives = 3
     setLives(previous => ok ? { ...previous, foe: previous.foe - 1 } : { ...previous, hero: previous.hero - 1 });
   };
 
-  // The clock runs only while a question is open.
+  // The clock runs only while a question is open, and stops while the game is
+  // out of sight (another app, a notification, a locked phone): time the
+  // player cannot see is not counted against them.
   useEffect(() => {
     if (picked !== null || over) return undefined;
-    const started = Date.now();
+    let spent = 0, last = Date.now();
     setLeft(rule.time);
     const timer = setInterval(() => {
-      const remaining = rule.time - (Date.now() - started);
+      const now = Date.now();
+      if (!document.hidden) spent += now - last;
+      last = now;
+      const remaining = rule.time - spent;
       setLeft(Math.max(0, remaining));
       if (remaining <= 0) { clearInterval(timer); answer(-1); }
     }, 100);

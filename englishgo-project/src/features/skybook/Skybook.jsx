@@ -163,6 +163,9 @@ export function battleFor(save, id, { resume = true } = {}) {
   return state;
 }
 
+// One difficulty down, offered after a defeat.
+const EASIER = { hard: 'normal', normal: 'easy' };
+
 export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps = {} }) {
   const { V, speak = noop, stopSpeech = noop, loadExtraWords, fetchCloudVocab } = deps;
   const [save, setSave] = useState(loadSave);
@@ -317,6 +320,16 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
     setScreenKey(value => value + 1);
   };
 
+  // After a defeat: the same battle one difficulty lower, and the rest of the
+  // campaign with it (the title's settings can raise it again).
+  const easier = EASIER[save.difficulty] || null;
+  const retryEasier = () => {
+    setSave(previous => ({ ...previous, difficulty: easier }));
+    setResult(null);
+    setBattle(battleFor({ ...save, difficulty: easier }, entry.id, { resume: false }));
+    setScreenKey(value => value + 1);
+  };
+
   const toTitle = () => {
     stopSpeech();
     if (result?.state.outcome === 'victory') keepVictory();
@@ -344,11 +357,13 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
       setSave(previous => ({ ...previous, briefing: { ...previous.briefing, [entry.id]: { marks, undo } }, step: previous.step + 1 }));
     }}/>;
     else if (entry.type === 'battle') {
-      if (result) screen = <Result result={result} profile={save.profile} speak={speak} onContinue={() => { play('pick'); keepVictory(); }} onRetry={retry} onTitle={toTitle}/>;
+      if (result) screen = <Result result={result} profile={save.profile} speak={speak} onContinue={() => { play('pick'); keepVictory(); }} onRetry={retry}
+        onEasier={easier ? retryEasier : null} easierName={DIFFICULTY[easier]?.name} onTitle={toTitle}/>;
       else if (battle) screen = <Battle key={`battle-${screenKey}-${save.step}`} initial={battle} profile={save.profile} pool={pool} settings={settings} onSetting={setSetting} speak={speak} onSuspend={suspend} onEnd={battleEnded} onQuit={leaveBattle} onSlots={openSlots}/>;
       else screen = <div className="sb-loading">佈陣中……</div>;
     } else screen = <EndScreen save={save} onEquip={equip} onArm={arm} onSmelt={smelt} onTitle={() => setView('title')}/>;
   } else screen = <TitleScreen save={save} settings={settings} onSetting={setSetting} onBack={onBack} onNew={() => setView('new')} onContinue={() => { setBattle(null); setView('play'); }}
+    onDifficulty={difficulty => setSave(previous => ({ ...previous, difficulty }))}
     onLoad={() => openSlots('load')}/>;
 
   return <div ref={root} className={`sb-root is-${kind}`}>{screen}

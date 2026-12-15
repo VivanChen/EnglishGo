@@ -36,7 +36,7 @@ export const stepLabel = step => {
   return entry ? STEP_LABEL[entry.type]?.(entry.id) || '' : '';
 };
 
-export function TitleScreen({ save, onContinue, onNew, onLoad, onBack, settings, onSetting }) {
+export function TitleScreen({ save, onContinue, onNew, onLoad, onBack, settings, onSetting, onDifficulty }) {
   const [panel, setPanel] = useState(null);
   const started = save && (save.step > 0 || save.suspended);
   return <div className="sb-title" style={{ backgroundImage: `url(${IMG}/scenes/title.webp)` }}>
@@ -62,6 +62,10 @@ export function TitleScreen({ save, onContinue, onNew, onLoad, onBack, settings,
     {panel === 'help' && <Help onClose={() => setPanel(null)}/>}
     {panel === 'settings' && <div className="sb-modal" onClick={() => setPanel(null)}><div className="sb-sheet is-small" onClick={event => event.stopPropagation()}>
       <h3>設定</h3>
+      {started && onDifficulty && <div className="sb-setting"><span>難度<small>下一場戰鬥起生效</small></span>
+        <div className="sb-seg" role="group" aria-label="難度">{Object.entries(DIFFICULTY).map(([id, diff]) =>
+          <button type="button" key={id} aria-pressed={save.difficulty === id} className={save.difficulty === id ? 'is-on' : ''}
+            onClick={() => { play('select'); onDifficulty(id); }}>{diff.name}</button>)}</div></div>}
       <GameSettings settings={settings} onSetting={onSetting}/>
       <button type="button" className="sb-btn" onClick={() => setPanel(null)}>完成</button>
     </div></div>}

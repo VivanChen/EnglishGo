@@ -1153,7 +1153,7 @@ describe('balance', () => {
   // seventh from 100) it wins Zhuo on easy 17 times, Quyang on normal 13 and
   // Openside on normal 16; each floor sits at or below what these six give.
   const FLOOR = {
-    zhuo: { easy: 4, normal: 4, hard: 0 }, daxing: { easy: 5, normal: 2, hard: 0 }, qingzhou: { easy: 4, normal: 2, hard: 0 },
+    zhuo: { easy: 6, normal: 4, hard: 0 }, daxing: { easy: 5, normal: 2, hard: 0 }, qingzhou: { easy: 4, normal: 2, hard: 0 },
     yingchuan: { easy: 5, normal: 3, hard: 0 }, guangzong: { easy: 5, normal: 4, hard: 0 }, quyang: { easy: 5, normal: 2, hard: 0 },
     openside: { easy: 5, normal: 3, hard: 0 }, wancheng: { easy: 5, normal: 4, hard: 0 },
     anxi: { easy: 4, normal: 2, hard: 0 }, yuyang: { easy: 5, normal: 4, hard: 2 },

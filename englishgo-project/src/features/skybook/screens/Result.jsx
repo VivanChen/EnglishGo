@@ -25,7 +25,7 @@ export function defeatTip(state) {
   return DEFEAT_TIPS[(state.turn + state.stats.defeated) % DEFEAT_TIPS.length];
 }
 
-export default function Result({ result, profile, speak, onContinue, onRetry, onTitle }) {
+export default function Result({ result, profile, speak, onContinue, onRetry, onEasier = null, easierName = '', onTitle }) {
   const { state, log } = result;
   const scenario = scenarioOf(state);
   const won = state.outcome === 'victory';
@@ -74,7 +74,9 @@ export default function Result({ result, profile, speak, onContinue, onRetry, on
         {!won && <small className="sb-muted">敗北時的成長不會保留。</small>}
       </div>}
 
-      {!won && <div className="sb-defeat-tip"><h4>軍師的反省</h4><p>{defeatTip(state)}</p></div>}
+      {!won && <div className="sb-defeat-tip"><h4>軍師的反省</h4><p>{defeatTip(state)}</p>
+        {onEasier && <small className="sb-muted">打不過也沒關係：改用「{easierName}」難度，之後的戰鬥都會照這個難度，在標題畫面的「設定」裡可以隨時調回來。</small>}
+      </div>}
 
       {words.length > 0 && <div className="sb-result-words"><h4>這一戰唸過的單字</h4>
         <ul>{words.map(word => <li key={word.w} className={word.ok ? 'is-ok' : 'is-bad'}>
@@ -88,7 +90,10 @@ export default function Result({ result, profile, speak, onContinue, onRetry, on
         {won ? <>
           <button type="button" className="sb-btn" onClick={onRetry}>重打一次</button>
           <button type="button" className="sb-btn is-primary" onClick={onContinue}>繼續劇情</button>
-        </> : <button type="button" className="sb-btn is-primary" onClick={onRetry}>重新挑戰</button>}
+        </> : <>
+          {onEasier && <button type="button" className="sb-btn" onClick={onEasier}>改用「{easierName}」再挑戰</button>}
+          <button type="button" className="sb-btn is-primary" onClick={onRetry}>重新挑戰</button>
+        </>}
       </div>
     </div>
   </div>;

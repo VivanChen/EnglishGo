@@ -43,7 +43,9 @@ export const ZHUO = {
     // The raiders are busy looting on turn 1, giving the player one calm
     // turn to start the villagers on their way, unless someone walks up.
     { id: 'leihu', x: 4, y: 0, lv: 3, ai: { type: 'hold', radius: 3, wakeTurn: 4 } },
-    { id: 'yt_soldier', x: 3, y: 0, lv: 1, ai: { type: 'hold', radius: 2, wakeTurn: 2 } },
+    // Level 1 raiders cannot be made weaker on easy, so the first battle
+    // thins their camp instead: a newcomer should win it, not lose it.
+    { id: 'yt_soldier', x: 3, y: 0, lv: 1, notEasy: true, ai: { type: 'hold', radius: 2, wakeTurn: 2 } },
     { id: 'yt_soldier', x: 6, y: 0, lv: 1, ai: { type: 'hold', radius: 1, wakeTurn: 2 } },
     { id: 'yt_soldier', x: 8, y: 1, lv: 1, ai: { type: 'hold', radius: 2, wakeTurn: 2 } },
     { id: 'yt_archer', x: 7, y: 0, lv: 1, ai: { type: 'hold', radius: 2, wakeTurn: 2 } },
@@ -1212,6 +1214,8 @@ export const WANCHENG = {
     { id: 'yt_rider', x: 8, y: 7, lv: 11, ai: { type: 'hold', radius: 3, wakeTurn: 2 } },
     { id: 'yt_soldier', x: 3, y: 8, lv: 11, notEasy: true, ai: { type: 'hold', radius: 3, wakeTurn: 2 } },
     { id: 'yt_rider', x: 10, y: 8, lv: 12, hardOnly: true, ai: { type: 'hold', radius: 3, wakeTurn: 2 } },
+    // On hard an archer covers the road to the gate, or Sun Jian's help makes it a stroll.
+    { id: 'yt_archer', x: 4, y: 7, lv: 12, hardOnly: true, ai: { type: 'hold', radius: 3, wakeTurn: 2 } },
   ],
   win: { defeat: 'zhaohong', text: '擊退黃巾渠帥趙弘，收復宛城' },
   lose: ['liubei', 'hero'],
