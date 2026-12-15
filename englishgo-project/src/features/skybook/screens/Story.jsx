@@ -6,7 +6,6 @@ import { UNITS } from '../data/units.js';
 import { WEAPONS } from '../data/weapons.js';
 import { gearStats } from '../data/gear.js';
 import { play } from '../sound.js';
-import { ReadLine, useNarration } from './GameAudio.jsx';
 import { IMG, Portrait, fill, speakerOf, useAdvanceKey, useTypewriter } from './common.jsx';
 
 // Which conditional lines a scene keeps, from what happened in battle.
@@ -30,9 +29,8 @@ export function SealsPage({ lit = [], fresh = [] }) {
 
 // Reading time on auto-play, and how long to wait for a voice that never starts.
 const readTime = length => Math.min(7000, 1500 + length * 110);
-const voiceWait = length => Math.min(15000, 4000 + length * 200);
 
-export default function Story({ id, profile, flags = {}, speak, autoRead, onNarration, autoPlay = false, onAutoPlay, onDone, onSave, paused = false }) {
+export default function Story({ id, profile, flags = {}, speak, autoPlay = false, onAutoPlay, onDone, onSave, paused = false }) {
   const steps = useMemo(() => (STORY[id] || []).filter(step => keep(step, flags)), [id, flags]);
   const [index, setIndex] = useState(0);
   const [bg, setBg] = useState(null);
@@ -46,20 +44,10 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
   const isLine = Boolean(step?.who);
   const speaker = isLine ? speakerOf(step.who, profile) : null;
   const text = isLine ? fill(step.text, profile) : '';
-  // A page in English is read aloud in English; a page in Chinese is narrated.
+  // A page of the skybook in English is read aloud; Chinese is never spoken.
   const english = Boolean(step?.book && /^[A-Za-z][A-Za-z .,'!?-]*$/.test(step.book));
-  const narration = text || (step?.book && !english ? step.book : '') ||
-    (step?.seals ? (seals.fresh.length ? SEALS.filter(seal => seals.fresh.includes(seal.id)).map(seal => `逆命印記「${seal.name}」點亮了。${seal.text}`).join('。')
-      : SEALS.map(seal => seal.name + '。' + seal.text).join('。')) : '') ||
-    forged.map(weapon => `${UNITS[weapon.owner].name}的${weapon.name}。${weapon.text}`).join('') ||
-    (awakening ? `${awakening.event}。${awakening.name}，${awakening.label}永久增加${awakening.gain}點。` : step?.title && fill(step.title, profile));
   const typer = useTypewriter(text);
   const [backlog, setBacklog] = useState(false);
-  const { speaking: voicing = false, spoken = 0, quiet = false } = useNarration();
-  // Lines that start after this page began are its own.
-  const since = useRef({ index: -1, spoken: 0 });
-  if (since.current.index !== index) since.current = { index, spoken };
-  const heardOwn = spoken > since.current.spoken && !voicing;
   const finished = useRef(false);
   const handlers = useRef({ onDone, speak });
   handlers.current = { onDone, speak };
@@ -102,17 +90,13 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
   const advance = useRef(next);
   advance.current = next;
 
-  // Auto-play turns the page once a line has been typed out and read, or
-  // spoken when the narration is on.
-  const voiced = Boolean(autoRead && !quiet && narration && !english);
+  // Auto-play turns the page once a line has been typed out and read.
   useEffect(() => {
     if (!autoPlay || paused || backlog || !step || step.bg || step.fx || (isLine && !typer.done)) return undefined;
-    if (voiced && voicing) return undefined;
-    const length = narration?.length || 0;
-    const delay = voiced ? (heardOwn ? 700 : voiceWait(length)) : isLine ? readTime(length) : 3500;
+    const delay = isLine ? readTime(text.length) : 3500;
     const timer = setTimeout(() => advance.current(), delay);
     return () => clearTimeout(timer);
-  }, [autoPlay, paused, backlog, step, isLine, typer.done, voiced, voicing, heardOwn, narration]);
+  }, [autoPlay, paused, backlog, step, isLine, typer.done, text]);
 
   // What has been said so far in this scene, to read again.
   const said = useMemo(() => steps.slice(0, index + 1).flatMap(line => {
@@ -157,10 +141,7 @@ export default function Story({ id, profile, flags = {}, speak, autoRead, onNarr
       <p>{step.think ? `（${typer.shown}${typer.done ? '）' : ''}` : typer.shown}{typer.done && <i className="sb-next-mark" aria-hidden="true">▼</i>}</p>
     </div>}
 
-    <div className="sb-story-read"><ReadLine text={narration}/>
-      {onNarration && <button type="button" className="sb-read-line" aria-pressed={autoRead} onClick={event => {
-        event.stopPropagation(); onNarration(!autoRead);
-      }}>自動朗讀{autoRead ? '開' : '關'}</button>}
+    <div className="sb-story-read">
       {onAutoPlay && <button type="button" className="sb-read-line" aria-pressed={autoPlay} onClick={event => {
         event.stopPropagation(); play('select'); onAutoPlay(!autoPlay);
       }}>自動播放{autoPlay ? '開' : '關'}</button>}

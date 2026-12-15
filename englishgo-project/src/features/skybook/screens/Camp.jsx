@@ -8,7 +8,6 @@ import { gearBonus, gearLabel } from '../data/gear.js';
 import { kitOf } from '../engine/gear.js';
 import { baseStats } from '../engine/combat.js';
 import { play } from '../sound.js';
-import { ReadLine } from './GameAudio.jsx';
 import { KIND } from './Help.jsx';
 import WordPrompt from './WordPrompt.jsx';
 import Armory from './Armory.jsx';
@@ -85,7 +84,7 @@ export default function Camp({ save, profile, pool, speak, onEquip, onArm, onSme
         <Portrait id="zhangfei"/>
         <div>
           <b>張飛</b>
-          <p>{invitation}</p><ReadLine text={invitation}/>
+          <p>{invitation}</p>
           <div className="sb-row">
             <button type="button" className="sb-btn is-primary" onClick={() => { play('pick'); setStage('quiz'); }}>好，來吧！（{ROUNDS} 題）</button>
             <button type="button" className="sb-btn is-ghost" onClick={leave}>今晚先休息</button>
@@ -99,7 +98,7 @@ export default function Camp({ save, profile, pool, speak, onEquip, onArm, onSme
         <Portrait id="zhangfei"/>
         <div>
           <b>張飛</b>
-          <p>{reply}</p><ReadLine text={reply}/>
+          <p>{reply}</p>
           {score > 0 && <p className="sb-reward">獲得 {ITEMS.herb.name} ×{score}</p>}
           {prize && <p className="sb-reward">獲得{EQUIPS[prize].name}，可在寶物庫裝備。</p>}
           <button type="button" className="sb-btn is-primary" onClick={leave}>出發</button>

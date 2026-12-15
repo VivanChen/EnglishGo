@@ -2,9 +2,6 @@
 // rather than jumping back to the start each pass fades into a fresh copy of
 // itself. Volume runs through Web Audio where it can: iOS ignores the volume
 // of a plain <audio> element, so the score would otherwise play at full blast.
-// How far the score dips under a spoken line.
-const DUCK = 0.35;
-
 let shared = null;
 function context() {
   if (typeof window === 'undefined') return null;
@@ -53,7 +50,6 @@ export class Score {
   constructor(src, { level = 0.1, crossfade = 4 } = {}) {
     this.src = src;
     this.ac = context();
-    this.base = level;
     this.level = level;
     this.overlap = crossfade;
     this.stopped = false;
@@ -139,11 +135,6 @@ export class Score {
 
   pause() {
     this.decks.forEach(deck => deck.el.pause());
-  }
-
-  duck(active) {
-    this.level = active ? this.base * DUCK : this.base;
-    ramp(this.master, this.level, active ? 0.25 : 0.8);
   }
 
   // Fades out, then lets go of both decks.

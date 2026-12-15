@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { battleRank, namedRetreats, scenarioOf } from '../engine/battle.js';
 import { play } from '../sound.js';
-import { ReadLine } from './GameAudio.jsx';
 import { EQUIPS } from '../data/spells.js';
 import { GEAR, gearStats } from '../data/gear.js';
 import { battleGifts } from '../engine/gear.js';
@@ -48,7 +47,7 @@ export default function Result({ result, profile, speak, onContinue, onRetry, on
   return <div className={`sb-result ${won ? 'is-won' : 'is-lost'}`} style={{ backgroundImage: `url(${IMG}/scenes/${scenario.bg || 'daxing'}.webp)` }}>
     <div className="sb-title-shade"/>
     <div className="sb-sheet sb-result-sheet">
-      <header><small>{scenario.chapter}・{scenario.title}</small><h3>{won ? '勝　利' : '敗　北'}</h3><p>{state.reason}</p><ReadLine text={`${won ? '勝利' : '敗北'}。${state.reason}`}/></header>
+      <header><small>{scenario.chapter}・{scenario.title}</small><h3>{won ? '勝　利' : '敗　北'}</h3><p>{state.reason}</p></header>
       {won && battlePrize && <p className="sb-reward">獲得{EQUIPS[battlePrize].name}。{EQUIPS[battlePrize].text}</p>}
       {won && state.treasure?.found && <p className="sb-reward">戰場寶物・{EQUIPS[state.treasure.item]?.name || state.treasure.item}</p>}
       {won && spoils.length > 0 && <div className="sb-result-spoils"><h4>戰利品</h4><ul>{spoils.map(gear => <li key={gear.uid}>

@@ -15,7 +15,7 @@ import { DESPERATE, DRUNK, FLANK, FLOOD, LEVEL_EXP, PANIC, RED_HARE, UNHORSED, W
 import { key, living, terrainAt, terrainKey, tilesWithin, unitAt } from '../engine/grid.js';
 import { HEADING, WIND_ARROWS, WIND_NAMES, burnable, fireDanger, firesArrows } from '../engine/fire.js';
 import { play } from '../sound.js';
-import { GameSettings, ReadLine } from './GameAudio.jsx';
+import { GameSettings } from './GameAudio.jsx';
 import Duel from './Duel.jsx';
 import CombatScene from './CombatScene.jsx';
 import TacticCutin from './TacticCutin.jsx';
@@ -1281,7 +1281,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     {banding && <TacticCutin key={banding.unit.uid} {...banding} profile={profile}/>}
     {dialog && <Dialog lines={dialog.lines} profile={profile} onDone={() => { const { resolve } = dialog; setDialog(null); resolve(); }}/>}
     {tip && <div className="sb-modal is-soft" onClick={() => { const { resolve } = tip; setTip(null); resolve(); }}>
-      <div className={`sb-tip is-${tip.kind}`}><small>{{ treasure: '寶物', loot: '繳獲' }[tip.kind] || '軍師筆記'}</small><p>{tip.text}</p><ReadLine text={tip.text}/><button type="button" className="sb-btn is-small">知道了</button></div>
+      <div className={`sb-tip is-${tip.kind}`}><small>{{ treasure: '寶物', loot: '繳獲' }[tip.kind] || '軍師筆記'}</small><p>{tip.text}</p><button type="button" className="sb-btn is-small">知道了</button></div>
     </div>}
     {levelup && <LevelUp data={levelup} profile={profile} onDone={() => { const { resolve } = levelup; setLevelup(null); resolve(); }}/>}
     {prompt && <WordPrompt pool={pool} holder={holder} recent={recent} speak={speak} autoVoice={settings.voice !== false}
@@ -1607,7 +1607,6 @@ function Dialog({ lines, profile, onDone }) {
       {speaker.portrait && <Portrait id={speaker.portrait} mirrored={speaker.side === 'right'}/>}
       <div className="sb-dialog-box">
         {speaker.name && <span className="sb-story-name">{line.think ? `${speaker.name}（心想）` : speaker.name}</span>}
-        <ReadLine text={fill(line.text, profile)}/>
         <p>{line.think ? `（${typer.shown}${typer.done ? '）' : ''}` : typer.shown}{typer.done && <i className="sb-next-mark" aria-hidden="true">▼</i>}</p>
       </div>
     </div>

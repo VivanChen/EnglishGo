@@ -6,20 +6,22 @@ import { createBattle, findUnit } from './engine/battle.js';
 
 afterEach(() => { cleanup(); localStorage.removeItem('eg_skybook_save'); localStorage.removeItem('eg_skybook_slots'); });
 
-it('sends the full Chinese line to the configured speech provider and replays it without advancing the story', async () => {
+it('never reads the Chinese story or camp aloud', async () => {
+  // An old save may still carry the narration setting: it no longer does anything.
   localStorage.setItem('eg_skybook_save', JSON.stringify({ step: 2, settings: { music: false, narration: true, sfx: false } }));
   const speak = vi.fn(), stopSpeech = vi.fn();
   render(<Skybook deps={{ speak, stopSpeech }}/>);
   fireEvent.click(screen.getByRole('button', { name: /繼續征途/ }));
-  await waitFor(() => expect(speak).toHaveBeenCalled());
-  const [line, lang, rate, options] = speak.mock.calls[0];
-  expect(lang).toBe('zh-TW');
-  expect(rate).toBe(1);
-  expect(options.apiTts).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: '朗讀中文' }));
-  expect(speak.mock.lastCall[0]).toBe(line);
+  const story = document.querySelector('.sb-story');
+  fireEvent.click(story);
+  fireEvent.click(story);
+  expect(screen.queryByRole('button', { name: '朗讀中文' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /自動朗讀/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /跳過劇情/ }));
-  await waitFor(() => expect(speak.mock.lastCall[0]).toContain('三題全對'));
+  await waitFor(() => expect(screen.getByText(/三題全對/)).toBeTruthy());
+  await new Promise(resolve => setTimeout(resolve, 200));
+  expect(screen.queryByRole('button', { name: '朗讀中文' })).toBeNull();
+  expect(speak.mock.calls.filter(([, lang]) => lang === 'zh-TW')).toEqual([]);
   expect(stopSpeech).toHaveBeenCalled();
 });
 

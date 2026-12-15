@@ -20,7 +20,7 @@ import { EndScreen, NewGameScreen, SaveSlots, TitleScreen } from './screens/Menu
 import Result from './screens/Result.jsx';
 import Story from './screens/Story.jsx';
 import { DEFAULT_PROFILE } from './screens/common.jsx';
-import { NarrationProvider, useQuietMode, useScore } from './screens/GameAudio.jsx';
+import { useQuietMode, useScore } from './screens/GameAudio.jsx';
 import './skybook.css';
 
 const SAVE_KEY = 'eg_skybook_save';
@@ -29,7 +29,7 @@ const noop = () => {};
 export const DEFAULT_SAVE = {
   v: 1, profile: DEFAULT_PROFILE, difficulty: 'normal', step: 0,
   roster: {}, items: { herb: 2, tonic: 1 }, treasures: [], armory: {}, records: {}, flags: {}, missed: [], briefing: {}, suspended: null,
-  settings: { sfx: true, speed: 1, voice: true, narration: true, music: true, cinema: true, autoStory: false },
+  settings: { sfx: true, speed: 1, voice: true, music: true, cinema: true, autoStory: false },
 };
 
 // Saves from before Jian Yong joined: the village archer's progress and gear
@@ -179,13 +179,7 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   const entry = CAMPAIGN[save.step] || CAMPAIGN[0];
   const kind = view === 'play' ? (entry.type === 'battle' && result ? 'result' : entry.type) : view;
   const quiet = useQuietMode();
-  const duckMusic = useScore(kind === 'battle' ? 'march' : 'lanterns', settings.music && !quiet);
-  const [voice, setVoice] = useState({ speaking: false, spoken: 0 });
-  const narrate = useCallback(text => {
-    const release = () => { duckMusic(false); setVoice(current => (current.speaking ? { ...current, speaking: false } : current)); };
-    const start = () => { duckMusic(true); setVoice(current => ({ speaking: true, spoken: current.spoken + 1 })); };
-    speak(text, 'zh-TW', 1, { apiTts: true, onstart: start, onend: release, oncancel: release, onerror: release });
-  }, [speak, duckMusic]);
+  useScore(kind === 'battle' ? 'march' : 'lanterns', settings.music && !quiet);
   useEffect(() => () => stopSpeech(), [kind, save.step, stopSpeech]);
 
   useEffect(() => { setSoundEnabled(settings.sfx); }, [settings.sfx]);
@@ -337,7 +331,6 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   if (view === 'new') screen = <NewGameScreen hadSave={save.step > 0 || Boolean(save.suspended)} onStart={startNew} onBack={() => setView('title')}/>;
   else if (view === 'play') {
     if (entry.type === 'story') screen = <Story key={`story-${save.step}-${screenKey}`} id={entry.id} profile={save.profile} flags={save.flags} speak={speak}
-      autoRead={settings.narration} onNarration={value => setSetting('narration', value)}
       autoPlay={Boolean(settings.autoStory)} onAutoPlay={value => setSetting('autoStory', value)} onDone={advance}
       paused={Boolean(slotSheet)} onSave={saveHere}/>;
     else if (entry.type === 'camp') screen = <Camp key={`camp-${save.step}-${screenKey}`} save={save} onEquip={equip} onArm={arm} onSmelt={smelt} onSave={saveHere} onEarnTreasure={earnTreasure} profile={save.profile} pool={pool} speak={speak} onDone={({ herbs, words }) => {
@@ -358,11 +351,9 @@ export default function Skybook({ lv = 'junior', onBack, onXp, trackWeak, deps =
   } else screen = <TitleScreen save={save} settings={settings} onSetting={setSetting} onBack={onBack} onNew={() => setView('new')} onContinue={() => { setBattle(null); setView('play'); }}
     onLoad={() => openSlots('load')}/>;
 
-  return <NarrationProvider value={{ narrate, stop: stopSpeech, autoRead: settings.narration, quiet, speaking: voice.speaking, spoken: voice.spoken }}>
-    <div ref={root} className={`sb-root is-${kind}`}>{screen}
-      {slotSheet && <SaveSlots mode={slotSheet.mode} slots={slots} canSave={slotSheet.canSave}
-        onMode={view === 'play' ? mode => setSlotSheet(sheet => ({ ...sheet, mode })) : null}
-        onSave={saveSlot} onLoad={loadSlot} onClose={() => setSlotSheet(null)}/>}
-    </div>
-  </NarrationProvider>;
+  return <div ref={root} className={`sb-root is-${kind}`}>{screen}
+    {slotSheet && <SaveSlots mode={slotSheet.mode} slots={slots} canSave={slotSheet.canSave}
+      onMode={view === 'play' ? mode => setSlotSheet(sheet => ({ ...sheet, mode })) : null}
+      onSave={saveSlot} onLoad={loadSlot} onClose={() => setSlotSheet(null)}/>}
+  </div>;
 }

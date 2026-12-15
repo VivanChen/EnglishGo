@@ -932,7 +932,6 @@ html[data-eg-calm=true] .sb-banner > div::after, html[data-eg-calm=true] .sb-ban
 .sb-duel-quiz { max-height: calc(100% - 16px); overflow: auto; }
 .sb-read-line { justify-self: start; width: fit-content; padding: 4px 10px; min-height: 34px; border-radius: 6px; border: 1px solid #997d50; background: #33291f; color: #ffebc6; font-size: 13px; cursor: pointer; }
 .sb-story-read { position: absolute; top: 10px; left: 8px; z-index: 5; display: flex; gap: 4px; }
-.sb-dialog-box .sb-read-line { margin-bottom: 5px; }
 .sb-dialog-box { min-width: 0; }
 .sb-tip, .sb-levelup { max-width: 100%; max-height: 100%; overflow: auto; }
 .sb-scroller { padding: 8px; min-width: 0; }

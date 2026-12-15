@@ -4,7 +4,7 @@ import { CAMPAIGN, SEALS, sealsLitAt } from '../data/story.js';
 import { AWAKENINGS, career, heroStageAt } from '../data/progression.js';
 import { DIFFICULTY } from '../engine/combat.js';
 import { play } from '../sound.js';
-import { GameSettings, ReadLine } from './GameAudio.jsx';
+import { GameSettings } from './GameAudio.jsx';
 import Help from './Help.jsx';
 import { SealsPage } from './Story.jsx';
 import Armory from './Armory.jsx';
@@ -115,13 +115,11 @@ export function EndScreen({ save, onEquip, onArm, onSmelt, onTitle }) {
   const heroStage = heroStageAt(save.step);
   const heroLevel = save.roster?.hero?.lv || 1;
   const lit = sealsLitAt(save.step);
-  const story = '呂布在轅門一箭射中了戟上的小枝，卻還是又一次翻了臉。彭城外，天書搶在那支冷箭之前找到了樹林裡的曹性；小沛城外，泗水的大水灌進城裡，侯成牽走了赤兔馬。下邳白門樓上，陳宮自己走下了城樓，張遼被曹操親手鬆綁，玄德公說出了那一句話，呂布的故事畫上了句點。許都使者袖子裡飄出的符紙上，寫著 BELT。';
   return <div className="sb-end" style={{ backgroundImage: `url(${IMG}/scenes/baimen.webp)` }}>
     <div className="sb-title-shade"/>
     <div className="sb-sheet sb-end-sheet">
       <header><small>第九章　白門樓</small><h3>完</h3></header>
       <p>呂布在轅門一箭射中了戟上的小枝，卻還是又一次翻了臉。彭城外，天書搶在那支冷箭之前找到了樹林裡的曹性；小沛城外，泗水的大水灌進城裡，侯成牽走了赤兔馬。下邳白門樓上，陳宮自己走下了城樓，張遼被曹操親手鬆綁，玄德公說出了那一句話，呂布的故事畫上了句點。許都使者袖子裡飄出的符紙上，寫著 <b lang="en">BELT</b>。</p>
-      <ReadLine text={story}/>
       <div className="sb-end-records">{BATTLES.map(id => <div key={id}><small>{SCENARIOS[id].chapter}</small><b>{SCENARIOS[id].title}</b><span className={`sb-rank r-${records[id]?.rank || 'none'}`}>{records[id]?.rank || '—'}</span><em>{records[id] ? `${records[id].turns} 回合` : ''}</em></div>)}</div>
       <section className="sb-hero-record">
         <h4>{save.profile.name}・{career('sage', heroLevel, heroStage).name}</h4>
