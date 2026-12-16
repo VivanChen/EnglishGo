@@ -1443,7 +1443,21 @@ html[data-eg-calm=true] .sb-unit.is-primed .sb-unit-base, html[data-eg-calm=true
 .sb-clash-fighter.side-right.is-forward { transform: translateX(-24cqw); }
 .sb-clash-fighter.side-left.is-forward.style-charge { transform: translateX(27cqw) rotate(-3deg); }
 .sb-clash-fighter.side-right.is-forward.style-charge { transform: translateX(-27cqw) rotate(3deg); }
+.sb-fc-support { margin: 4px 0 0; padding: 5px 8px; border-left: 3px solid #1f8a5b; border-radius: 0 8px 8px 0; background: rgba(31, 138, 91, .12); color: #17603f; font-size: 12.5px; line-height: 1.5; font-weight: 800; }
+.sb-fc-hint { margin: 4px 0 0; color: #7a6440; font-size: 12px; line-height: 1.5; }
 .sb-clash-fighter.is-acting { z-index: 3; }
+/* A sworn brother's support blow: he rides in from the edge as his side's striker steps aside. */
+.sb-clash-fighter.is-aside { opacity: 0; transition: opacity calc(var(--t) * 200), transform calc(var(--t) * 260) ease-in; }
+.sb-clash-fighter.side-right.is-aside { transform: translateX(14cqw); }
+.sb-clash-fighter.side-left.is-aside { transform: translateX(-14cqw); }
+.sb-clash-fighter.is-helper { opacity: 0; transition: opacity calc(var(--t) * 200), transform calc(var(--t) * 280) cubic-bezier(.2, .8, .3, 1); }
+.sb-clash-fighter.is-helper.side-right { transform: translateX(34cqw); }
+.sb-clash-fighter.is-helper.side-left { transform: translateX(-34cqw); }
+.sb-clash-fighter.is-helper.is-onstage { opacity: 1; transform: none; }
+.sb-clash-fighter.is-helper.side-right.is-onstage.is-forward { transform: translateX(-24cqw); }
+.sb-clash-fighter.is-helper.side-left.is-onstage.is-forward { transform: translateX(24cqw); }
+.sb-clash-fighter.is-helper.side-right.is-onstage.is-forward.style-charge { transform: translateX(-27cqw) rotate(3deg); }
+.sb-clash-fighter.is-helper.side-left.is-onstage.is-forward.style-charge { transform: translateX(27cqw) rotate(-3deg); }
 .sb-clash-fig, .sb-clash-ghost { position: absolute; bottom: 0; left: 50%; height: 90%; aspect-ratio: 1; translate: -50% 0; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 10px 6px #000b); animation: sb-clash-idle 1.7s ease-in-out infinite; user-select: none; }
 .side-right .sb-clash-fig, .side-right .sb-clash-ghost { scale: -1 1; }
 .sb-clash-fighter.is-squad .sb-clash-fig { height: 62%; }

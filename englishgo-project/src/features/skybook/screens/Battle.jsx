@@ -12,7 +12,8 @@ import {
   itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, strikeSpot,
   openWinches, tacticReady, tacticTargets, useItem, useTactic, waitUnit, damSpots, floodDanger, turncoatOf, willing,
 } from '../engine/battle.js';
-import { DESPERATE, DRUNK, FLANK, FLOOD, LEVEL_EXP, MOUNT_MOV, PANIC, RED_HARE, UNHORSED, WARD, bogged, peerlessShare, canCast, effective, inRange, previewAttack, spellAmount, thunderSplash, warded } from '../engine/combat.js';
+import { BROTHERS, COMMAND, DESPERATE, DRUNK, FLANK, FLOOD, FURY, LEVEL_EXP, MOUNT_MOV, PANIC, RED_HARE, UNHORSED, WARD, bogged, commandedBy, peerlessShare, canCast, effective, inRange, previewAttack, spellAmount, thunderSplash, warded } from '../engine/combat.js';
+import { UNITS } from '../data/units.js';
 import { key, living, terrainAt, terrainKey, tilesWithin, unitAt } from '../engine/grid.js';
 import { HEADING, WIND_ARROWS, WIND_NAMES, burnable, fireDanger, firesArrows } from '../engine/fire.js';
 import { play } from '../sound.js';
@@ -231,6 +232,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       float(target, fx.crit ? `${fx.dmg}!` : `${fx.dmg}`, fx.crit ? 'crit' : 'dmg');
       if (fx.counter) float(unit, fx.spared ? '手下留情' : '反擊', 'note');
       if (fx.follow) float(unit, '連斬', 'note');
+      else if (fx.support) float(unit, '援護', 'note');
       else if (fx.flank) float(unit, `圍攻 +${Math.round(fx.flank * FLANK * 100)}%`, 'note');
       if (fx.crit || fx.sweep) burst(target.x, target.y, 'slash');
       play(fx.duel || fx.crit ? 'crit' : 'hit');
@@ -288,7 +290,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
               // battle and on every critical hit after that.
               const cutins = fx.beats.map(beat => {
                 const actor = find(beat.uid);
-                const cut = Boolean(actor) && !beat.counter && !beat.follow && artOf(actor).signature
+                const cut = Boolean(actor) && !beat.counter && !beat.follow && !beat.support && artOf(actor).signature
                   && (beat.crit || !introduced.current.has(actor.uid));
                 if (cut) introduced.current.add(actor.uid);
                 return cut;
@@ -296,8 +298,12 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
               // The enemy stands on the left, our side (and our allies) on the right.
               const left = striker.side === 'enemy' ? striker : struck;
               const right = left === striker ? struck : striker;
+              // Sworn brothers joining the blow (the Peach Garden oath) ride in as helpers.
+              const helpers = [...new Set(fx.beats.map(beat => beat.uid))]
+                .filter(uid => uid !== left.uid && uid !== right.uid).map(find).filter(Boolean).map(unit => ({ ...unit }));
+              for (const helper of helpers) face(helper.uid, struck.x - helper.x);
               setCinematic({
-                left: { ...left }, right: { ...right }, beats: fx.beats, cutins, pace: pace(), seed: next.turn || 0,
+                left: { ...left }, right: { ...right }, helpers, beats: fx.beats, cutins, pace: pace(), seed: next.turn || 0,
                 terrain: backdropOf(terrainKey(next.map, struck.x, struck.y)), onDone: done,
               });
             });
@@ -342,6 +348,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           unit.hp = Math.min(unit.stats.maxHp, unit.hp + fx.amount);
           push();
           float(unit, `+${fx.amount}`, 'heal');
+          if (fx.source === 'seal') float(unit, '玉璽', 'note');
           if (fx.source === 'herb') { burst(unit.x, unit.y, 'heal'); play('heal'); await wait(650); } else await wait(140);
           break;
         case 'guard':
@@ -663,6 +670,17 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           await showTip(`${unit ? unitName(unit, profile) : ''}找到了「${(equip || item)?.name || fx.item}」！${detail}`, 'treasure');
           break;
         }
+        case 'fury':
+          // Cao Cao's ambition: another of his men down, another notch on his blade.
+          if (!unit) break;
+          unit.fury = fx.stacks;
+          push();
+          focus(unit);
+          float(unit, `奸雄・攻擊 +${Math.round(fx.stacks * FURY * 100)}%`, 'buff');
+          burst(unit.x, unit.y, 'rally');
+          play('roar');
+          await wait(650);
+          break;
         case 'primed': {
           if (!unit) break;
           unit.momentum = MOMENTUM_MAX;
@@ -1490,7 +1508,12 @@ function Forecast({ state, unit, target, mode, spellId, profile, onAttack, onDue
       {preview.shield > 0 && <span className="is-down">護陣 −{Math.round(preview.shield * 100)}%</span>}
       <span>暴擊 {Math.round(preview.crit * 100)}%</span>
       {preview.follow && <span className="is-up">{GEAR[unit.weapon?.item]?.name}・連斬兩次</span>}
+      {commandedBy(state, unit) && <span className="is-up" title={`${unitName(commandedBy(state, unit), profile)}的統率：君主身旁 2 格內的部隊攻擊 +10%`}>統率 +{Math.round(COMMAND * 100)}%</span>}
+      {target.fury > 0 && <span className="is-down" title="曹操的奸雄：身旁每有一名部下被擊退，攻擊 +10%">奸雄 +{Math.round(target.fury * FURY * 100)}%</span>}
     </p>
+    {preview.support?.length > 0 && <p className="sb-fc-support">桃園之義・援護攻擊：{preview.support.map(help => `${unitName(byUid(state, help.uid), profile)} ${help.min}–${help.max}`).join('、')}（不會被反擊）</p>}
+    {!preview.support?.length && !preview.sure && BROTHERS[UNITS[unit.id]?.bond]?.some(id => state.units.some(other => other.id === id && !other.out && other.side === unit.side))
+      && <p className="sb-fc-hint">桃園之義：讓關羽、張飛站到目標身旁，{unitName(unit, profile)}出手時他們會一起援護攻擊</p>}
     {firesArrows(state, scenarioOf(state), unit) && burnable(state.map, target.x, target.y) && <p className="sb-fc-fire">火箭：會點燃目標所在的{terrainAt(state.map, target.x, target.y).name}，讓敵人陷入混亂</p>}
     {warded(state, target) && <WardNote/>}
     <p className="sb-fc-counter">{preview.counter ? `反擊：${preview.counter.min}–${preview.counter.max}${preview.counter.max >= unit.hp ? '（危險！）' : ''}` : preview.sure ? '' : '對方無法反擊'}</p>
@@ -1557,6 +1580,8 @@ function UnitCard({ unit, state, profile, onBack, children }) {
   const e = effective(state, unit);
   const trait = unit.trait && TRAITS[unit.trait];
   const classTrait = cls.trait && TRAITS[cls.trait] && cls.trait !== unit.trait ? TRAITS[cls.trait] : null;
+  const bond = TRAITS[UNITS[unit.id]?.bond] || null;
+  const lord = commandedBy(state, unit);
   const beats = ADVANTAGE[cls.kind], fears = Object.keys(ADVANTAGE).find(kind => ADVANTAGE[kind] === cls.kind);
   const asleep = unit.side === 'enemy' && !isAwake(state, unit) && cls.trait !== 'surrender';
   const job = career(unit.cls, unit.lv, unit.heroStage, unit.id).name;
@@ -1597,9 +1622,11 @@ function UnitCard({ unit, state, profile, onBack, children }) {
       <div><dt>地形</dt><dd>{e.terrain.name}{e.terrain.def ? ` ${e.terrain.def > 0 ? '+' : ''}${Math.round(e.terrain.def * 100)}%` : ''}</dd></div>
     </dl>}
     {unit.buffs?.map(buff => <p key={buff.type} className="sb-card-line is-buff">{buffText(buff, state, profile)}</p>)}
+    {lord && <p className="sb-card-line is-buff">受{unitName(lord, profile)}統率：攻擊 +{Math.round(COMMAND * 100)}%</p>}
+    {unit.fury > 0 && <p className="sb-card-line is-buff">奸雄：攻擊 +{Math.round(unit.fury * FURY * 100)}%（部下每倒一人再 +10%，最多 +30%）</p>}
     <details className="sb-unit-details"><summary>兵種特性與養成</summary>
     <UnitAbilities id={unit.id} lv={unit.lv} heroStage={unit.heroStage}/>
-    {[trait, classTrait].filter(Boolean).map(item => <p key={item.name} className="sb-card-line"><b>【{item.name}】</b>{item.text}</p>)}
+    {[trait, classTrait, bond].filter(Boolean).map(item => <p key={item.name} className="sb-card-line"><b>【{item.name}】</b>{item.text}</p>)}
     {unit.equip && <p className="sb-card-line"><b>【{EQUIPS[unit.equip].name}】</b>{EQUIPS[unit.equip].text}</p>}
     {cls.kind === 'civ' && <p className="sb-card-line">{cls.blurb}</p>}
     </details>

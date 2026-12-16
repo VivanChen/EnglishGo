@@ -51,6 +51,32 @@ export const WARD = 0.35;
 export const warded = (state, unit) => Boolean(unit?.ward && state.altars?.some(altar => !altar.broken));
 // Each other fighter of the attacker's side next to the target adds this much
 // to a blow (not to a counter), for at most FLANK_MAX of them: ganging up pays.
+// A lord's Command (data/classes.js): troops near their lord hit harder.
+// Yuan Shao's pedigree carries it a tile further.
+export const COMMAND = 0.1;
+export const COMMAND_REACH = 2;
+export const PEDIGREE_REACH = 3;
+export const commandReach = lord => (lord.trait === 'pedigree' ? PEDIGREE_REACH : COMMAND_REACH);
+export function commandedBy(state, unit) {
+  for (const lord of state.units) {
+    if (lord.out || lord.uid === unit.uid || lord.side !== unit.side || CLASSES[lord.cls]?.trait !== 'command') continue;
+    if (manhattan(lord, unit) <= commandReach(lord)) return lord;
+  }
+  return null;
+}
+
+// Cao Cao's ambition: each of his men routed near him adds FURY to his attack.
+export const FURY = 0.1;
+export const FURY_MAX = 3;
+
+// Yuan Shu's seal: he heals this share at the start of each enemy phase.
+export const SEAL = 0.1;
+
+// The Peach Garden oath: when Liu Bei strikes, the brothers standing next to
+// his target each join in with a blow of this share (see supporters).
+export const SUPPORT = 0.5;
+export const BROTHERS = { oath: ['guanyu', 'zhangfei'] };
+
 export const FLANK = 0.1;
 export const FLANK_MAX = 2;
 // Lü Bu's Peerless: the share of a blow that lands on him, by how many of the
@@ -175,6 +201,8 @@ export function effective(state, unit) {
   // Han Xin's river formation (a treasure): fights hardest with its back to the wall.
   if (equip?.lastStand && unit.hp < unit.stats.maxHp / 2) { atkScale += equip.lastStand; defScale += equip.lastStand; }
   if (unit.trait === 'roar' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.25;
+  if (commandedBy(state, unit)) atkScale += COMMAND;
+  if (unit.fury) atkScale += FURY * unit.fury;
   if (unit.trait === 'tyrant' && unit.hp < unit.stats.maxHp / 2) atkScale += 0.15;
   // Zhao Yun's courage: the more foes around him, the harder he fights.
   if (unit.trait === 'dauntless') {
@@ -223,6 +251,15 @@ export function flankers(state, attacker, defender) {
   const count = living(state).filter(other => other.uid !== attacker.uid && other.uid !== defender.uid && other.side === attacker.side
     && CLASSES[other.cls].kind !== 'civ' && CLASSES[other.cls].trait !== 'surrender' && manhattan(other, defender) === 1).length;
   return Math.min(FLANK_MAX, count);
+}
+
+// The sworn brothers who join `attacker`'s blow on `defender`: those standing
+// next to the target who could strike it from there.
+export function supporters(state, attacker, defender) {
+  const brothers = BROTHERS[UNITS[attacker.id]?.bond];
+  if (!brothers) return [];
+  return living(state).filter(other => brothers.includes(other.id) && other.side === attacker.side && other.uid !== attacker.uid
+    && !other.hidden && manhattan(other, defender) === 1 && inRange(state, other, defender));
 }
 
 // The share of harm a Skybook Ward (data/tactics.js) takes off.
@@ -292,8 +329,15 @@ export function previewAttack(state, attacker, defender, from = attacker) {
   const [first, top] = spread(rawDamage(state, placed, defender));
   const share = weaponOf(placed)?.follow;
   const follow = share ? spread(rawDamage(state, placed, defender, { scale: share })) : null;
-  const min = first + (follow && first < defender.hp ? follow[0] : 0);
-  const max = top + (follow && top < defender.hp ? follow[1] : 0);
+  let min = first + (follow && first < defender.hp ? follow[0] : 0);
+  let max = top + (follow && top < defender.hp ? follow[1] : 0);
+  // The brothers' support blows land before any counter.
+  const support = supporters(state, placed, defender).map(brother => {
+    const [low, high] = spread(rawDamage(state, brother, defender, { scale: SUPPORT }));
+    if (min < defender.hp) min += low;
+    if (max < defender.hp) max += high;
+    return { uid: brother.uid, id: brother.id, min: low, max: high };
+  });
   const guarded = skybookGuards(defender);
   const survives = min < defender.hp || guarded;
   let counter = null;
@@ -304,7 +348,7 @@ export function previewAttack(state, attacker, defender, from = attacker) {
   return {
     min, max, kill: max >= defender.hp && !guarded, sure: min >= defender.hp && !guarded, guarded,
     crit: critChance(placed, defender), adv: advantage(placed, defender), counter, follow: Boolean(follow),
-    flank: flankers(state, placed, defender), shield: shielded(defender),
+    flank: flankers(state, placed, defender), shield: shielded(defender), support,
   };
 }
 

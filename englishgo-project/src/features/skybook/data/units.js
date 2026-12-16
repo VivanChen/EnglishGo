@@ -12,7 +12,7 @@ export const UNITS = {
     sprite: 'hero', portrait: 'hero',
   },
   liubei: {
-    name: '劉備', zi: '玄德', cls: 'lord', trait: 'benevolence', lv: 3, hpBonus: 6,
+    name: '劉備', zi: '玄德', cls: 'lord', trait: 'benevolence', bond: 'oath', lv: 3, hpBonus: 6,
     abilities: { strength: 75, leadership: 88, intelligence: 80 },
     promotions: [
       { name: '義勇統帥', gains: { atk: 1, def: 2 } }, { name: '平原相', gains: { def: 1, int: 3 } },
@@ -318,7 +318,7 @@ export const UNITS = {
     sprite: 'quyi', portrait: 'quyi',
   },
   yuanshao: {
-    name: '袁紹', zi: '本初', title: '冀州牧', cls: 'lord', lv: 20, general: true, boss: true, hpBonus: 30,
+    name: '袁紹', zi: '本初', title: '冀州牧', cls: 'lord', trait: 'pedigree', lv: 20, general: true, boss: true, hpBonus: 30,
     abilities: { strength: 70, leadership: 84, intelligence: 72 },
     sprite: 'yuanshao', portrait: 'yuanshao',
   },
@@ -362,7 +362,7 @@ export const UNITS = {
   },
   // Cao Cao's army, in mourning white over black armour for his murdered father.
   caocao_yz: {
-    name: '曹操', zi: '孟德', title: '兗州牧', cls: 'lord', lv: 22, general: true, boss: true, hpBonus: 80,
+    name: '曹操', zi: '孟德', title: '兗州牧', cls: 'lord', trait: 'fury', lv: 22, general: true, boss: true, hpBonus: 80,
     abilities: { strength: 72, leadership: 96, intelligence: 91 },
     sprite: 'caocao', portrait: 'caocao',
   },
@@ -541,7 +541,7 @@ export const UNITS = {
   // who rides with us to keep an eye on Liu Bei for Cao Cao; and Che Zhou,
   // whom Cao Cao leaves to hold Xuzhou, with orders to kill Liu Bei.
   yuanshu_jj: {
-    name: '袁術', zi: '公路', title: '仲家皇帝', cls: 'lord', lv: 26, general: true, boss: true, hpBonus: 70,
+    name: '袁術', zi: '公路', title: '仲家皇帝', cls: 'lord', trait: 'seal', lv: 26, general: true, boss: true, hpBonus: 70,
     abilities: { strength: 60, leadership: 66, intelligence: 62 },
     sprite: 'yuanshu', portrait: 'yuanshu',
   },

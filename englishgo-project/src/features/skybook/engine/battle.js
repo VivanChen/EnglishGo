@@ -13,7 +13,7 @@ import { weaponsForBattle } from '../data/weapons.js';
 import { issuedKit, kitFor, trainGear } from './gear.js';
 import { collectTreasures } from './treasures.js';
 import { burnable, firesArrows, spreadTargets } from './fire.js';
-import { DIFFICULTY, FLOOD, MAX_LEVEL, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, disguised, effective, expFor, flankers, inRange, rollDamage, skybookGuards, spellAmount, thunderDamage, thunderSplash, weaponOf, wet } from './combat.js';
+import { COMMAND_REACH, DIFFICULTY, FLOOD, FURY_MAX, MAX_LEVEL, SEAL, SUPPORT, WORD_EXP, addExp, battleStats, enemyLevel, canCast, canCounter, disguised, effective, expFor, flankers, inRange, rollDamage, skybookGuards, spellAmount, supporters, thunderDamage, thunderSplash, weaponOf, wet } from './combat.js';
 import { escapeField, planAlly, planTurn, threatMap } from './ai.js';
 import { freeTileNear, key, living, manhattan, parseMap, pathTo, reachable, terrainAt, terrainKey, tilesWithin, unitAt } from './grid.js';
 
@@ -358,6 +358,12 @@ function knockOut(state, unit, by) {
   if (by?.side === 'player') state.stats.mvp[by.id] = (state.stats.mvp[by.id] || 0) + (unit.boss ? 5 : unit.general ? 3 : 1);
   // Who brought each officer down, for goals like "Zhang Fei takes the inspector himself".
   if (by && (unit.general || unit.boss)) (state.stats.downedBy ||= {})[unit.id] = by.id;
+  // Cao Cao's ambition feeds on his own men's fall.
+  for (const lord of living(state)) {
+    if (lord.trait !== 'fury' || lord.side !== unit.side || (lord.fury || 0) >= FURY_MAX || manhattan(lord, unit) > COMMAND_REACH) continue;
+    lord.fury = (lord.fury || 0) + 1;
+    state.fx.push({ type: 'fury', uid: lord.uid, stacks: lord.fury });
+  }
   runEvents(state, { defeated: unit.tag });
   if (unit.tag !== unit.id) runEvents(state, { defeated: unit.id });
   checkOutcome(state);
@@ -493,10 +499,11 @@ export function useTactic(input, uid, targetUid = null) {
 
 // `follow` is the share of a weapon's second blow (see WEAPONS.follow);
 // `sweep` is the share each foe takes from a sweeping tactic.
-function strike(state, attacker, defender, { counter = false, follow = 0, sweep = 0 } = {}) {
+// `support` is the share of a sworn brother's blow (see combat.js SUPPORT).
+function strike(state, attacker, defender, { counter = false, follow = 0, sweep = 0, support = 0 } = {}) {
   if (!counter && attacker.side === 'player' && defender.side === 'enemy') unmask(state, 'struck');
   const flank = counter ? 0 : flankers(state, attacker, defender);
-  const { dmg, crit } = rollDamage(state, attacker, defender, { counter, scale: follow || sweep || 1 });
+  const { dmg, crit } = rollDamage(state, attacker, defender, { counter, scale: follow || sweep || support || 1 });
   if (CLASSES[attacker.cls].magic && !counter && attacker.charms > 0) attacker.charms -= 1;
   let dealt = Math.min(defender.hp, dmg);
   // Our soldiers pull their blows when a starving refugee swings at them.
@@ -507,7 +514,8 @@ function strike(state, attacker, defender, { counter = false, follow = 0, sweep 
   defender.hp -= dealt;
   state.fx.push({
     type: 'hit', uid: attacker.uid, target: defender.uid, dmg: spared || guarded ? dealt : dmg, crit, counter,
-    ...(follow ? { follow: true } : {}), ...(sweep ? { sweep: true } : {}), ...(spared ? { spared: true } : {}), ...(flank ? { flank } : {}),
+    ...(follow ? { follow: true } : {}), ...(sweep ? { sweep: true } : {}), ...(support ? { support: true } : {}),
+    ...(spared ? { spared: true } : {}), ...(flank ? { flank } : {}),
   });
   if (guarded) state.fx.push({ type: 'guard', uid: defender.uid });
   const killed = defender.hp <= 0;
@@ -515,9 +523,9 @@ function strike(state, attacker, defender, { counter = false, follow = 0, sweep 
   useGear(state, defender, 'armor', 1);
   // A follow-up blow earns only what finishing the foe adds.
   const exp = follow ? (killed ? expFor(attacker, defender, true) - expFor(attacker, defender, false) : 0)
-    : expFor(attacker, defender, killed) * (counter ? 0.5 : 1);
+    : expFor(attacker, defender, killed) * (counter || support ? 0.5 : 1);
   giveExp(state, attacker, exp);
-  if (!counter && !follow && !sweep) gainMomentum(state, attacker, MOMENTUM.strike);
+  if (!counter && !follow && !sweep && !support) gainMomentum(state, attacker, MOMENTUM.strike);
   if (killed && !counter) gainMomentum(state, attacker, MOMENTUM.kill);
   if (!killed && dealt > 0) gainMomentum(state, defender, MOMENTUM.struck);
   if (killed) knockOut(state, defender, attacker);
@@ -530,6 +538,11 @@ function resolveAttack(state, attacker, defender) {
   let killed = strike(state, attacker, defender);
   const follow = weaponOf(attacker)?.follow;
   if (follow && !killed && !state.outcome && !attacker.out) killed = strike(state, attacker, defender, { follow });
+  // The Peach Garden oath: Guan Yu and Zhang Fei beside the target join Liu Bei's blow.
+  for (const brother of supporters(state, attacker, defender)) {
+    if (killed || state.outcome || attacker.out) break;
+    killed = strike(state, brother, defender, { support: SUPPORT });
+  }
   if (firesArrows(state, scenarioOf(state), attacker) && !state.outcome) kindle(state, spot, attacker, killed ? null : defender);
   if (!killed && !state.outcome && !attacker.out && canCounter(state, defender, attacker)) strike(state, defender, attacker, { counter: true });
 }
@@ -1178,12 +1191,13 @@ function phaseHeals(state, side) {
     const terrain = terrainAt(state.map, unit.x, unit.y);
     let share = terrain.heal || 0;
     if (side === 'player' && unit.id !== 'liubei' && living(state).some(other => other.id === 'liubei' && other.side === side && manhattan(other, unit) === 1)) share += 0.1;
+    if (unit.trait === 'seal') share += SEAL;
     const effect = EQUIPS[unit.equip]?.adjacentHeal;
     const extra = effect && living(state).some(other => other.side === side && manhattan(other, unit) === 1) ? effect : 0;
     const amount = Math.min(Math.round(unit.stats.maxHp * share) + extra, unit.stats.maxHp - unit.hp);
     if (amount > 0) {
       unit.hp += amount;
-      const source = extra ? unit.equip : terrain.heal ? terrainKey(state.map, unit.x, unit.y) : 'benevolence';
+      const source = extra ? unit.equip : unit.trait === 'seal' ? 'seal' : terrain.heal ? terrainKey(state.map, unit.x, unit.y) : 'benevolence';
       state.fx.push({ type: 'heal', uid: unit.uid, amount, source });
     }
     if (side === 'player' && unit.stats.maxSp) unit.sp = Math.min(unit.stats.maxSp, unit.sp + 2 + (EQUIPS[unit.equip]?.spRegen || 0));

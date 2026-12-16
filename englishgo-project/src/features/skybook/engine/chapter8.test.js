@@ -93,8 +93,11 @@ describe('the stand at Xuyi', () => {
     const intoWall = previewAttack(state, guanyu, halberd), intoBare = previewAttack(state, guanyu, bare);
     expect(intoWall.max / intoBare.max).toBeCloseTo(1 - BRACE, 1);
     expect(intoWall.counter.max / intoBare.counter.max).toBeCloseTo(1 + BRACE, 1);
+    // Liu Bei on foot: the wall is nothing to him. (Guan Yu stands aside, or he
+    // would ride in with a support blow, into the wall.)
     const liubei = findUnit(state, 'liubei');
-    expect(previewAttack(state, liubei, halberd, { x: 2, y: 0 }).max).toBe(previewAttack(state, liubei, bare, { x: 2, y: 0 }).max);
+    const alone = { ...state, units: state.units.filter(unit => unit.id !== 'guanyu') };
+    expect(previewAttack(alone, liubei, halberd, { x: 2, y: 0 }).max).toBe(previewAttack(alone, liubei, bare, { x: 2, y: 0 }).max);
   });
 
   it('lets Guan Yu take on Xun Zheng at once, but Ji Ling only once he is worn down', () => {

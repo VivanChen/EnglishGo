@@ -53,6 +53,19 @@ describe('groupExchanges', () => {
     expect(out[2].beats[0].duel).toBe(true);
     expect(out[3].beats).toHaveLength(1);
   });
+
+  it("folds the brothers' support blows into Liu Bei's scene, before the counter", () => {
+    const list = [
+      hit('lb', 'x', 10), { type: 'exp', uid: 'lb', amount: 8 },
+      hit('gy', 'x', 12, { support: true }), { type: 'exp', uid: 'gy', amount: 4 },
+      hit('zf', 'x', 9, { support: true }),
+      hit('x', 'lb', 4, { counter: true }),
+      hit('gy', 'y', 9, { support: true }),
+    ];
+    const out = groupExchanges(list);
+    expect(out.map(fx => fx.type)).toEqual(['exchange', 'exp', 'exp', 'exchange']);
+    expect(out[0].beats.map(beat => beat.uid)).toEqual(['lb', 'gy', 'zf', 'x']);
+  });
 });
 
 describe('the timeline', () => {
@@ -74,6 +87,21 @@ describe('the timeline', () => {
     expect(call.speaker).toBe(guanyu.uid);
     expect(steps.find(step => step.cue === 'strike').hp[rider.uid]).toBe(0);
     expect(steps.find(step => step.cue === 'call').hp[rider.uid]).toBe(30);
+  });
+
+  it("brings a sworn brother on for his support blow, with his own line, and no cut-in", () => {
+    const liubei = findUnit(state, 'liubei'), zhangfei = findUnit(state, 'zhangfei');
+    const steps = buildTimeline({
+      beats: [hit(liubei.uid, rider.uid, 6), hit(guanyu.uid, rider.uid, 8, { support: true }), hit(zhangfei.uid, rider.uid, 7, { support: true })],
+      left: rider, right: liubei, helpers: [guanyu, zhangfei], cutins: [false, false, false],
+    });
+    expect(steps.filter(step => step.cue === 'cutin')).toHaveLength(0);
+    const calls = steps.filter(step => step.cue === 'call');
+    expect(calls.map(step => step.actor)).toEqual([liubei.uid, guanyu.uid, zhangfei.uid]);
+    expect(calls.slice(1).every(step => step.helper && step.from === 'right')).toBe(true);
+    expect(SIGNATURES.關羽.support).toContain(calls[1].line);
+    expect(SIGNATURES.張飛.support).toContain(calls[2].line);
+    expect(steps.find(step => step.cue === 'strike' && step.beat === 2).hp[rider.uid]).toBe(9);
   });
 
   it('lets the rank and file fight without a word', () => {
@@ -141,6 +169,27 @@ describe('the scene', () => {
     expect(scene.querySelector('.sb-clash-cutin').textContent).toContain('Green Dragon Crescent');
     for (let i = 0; i < 20; i += 1) act(() => { vi.advanceTimersByTime(1000); });
     expect(done).toHaveBeenCalled();
+  });
+
+  it("lets Guan Yu ride in for Liu Bei's support blow and wears his plate while he fights", () => {
+    vi.useFakeTimers();
+    const state = createBattle(DAXING, { seed: 7 });
+    const rider = { ...findUnit(state, 'yt_rider'), hp: 30 };
+    const liubei = findUnit(state, 'liubei'), guanyu = findUnit(state, 'guanyu');
+    render(<BattleScene left={rider} right={liubei} helpers={[guanyu]} beats={[hit(liubei.uid, rider.uid, 5), hit(guanyu.uid, rider.uid, 9, { support: true })]}
+      cutins={[false, false]} profile={DEFAULT_PROFILE} onDone={() => {}}/>);
+    const scene = screen.getByRole('dialog', { name: '戰鬥演出' });
+    const helper = () => scene.querySelector('.sb-clash-fighter.is-helper');
+    expect(helper().classList.contains('is-onstage')).toBe(false);
+    let seen = false;
+    for (let i = 0; i < 60 && !seen; i += 1) {
+      act(() => { vi.advanceTimersByTime(100); });
+      seen = helper().classList.contains('is-onstage');
+    }
+    expect(seen).toBe(true);
+    expect(scene.querySelector('.sb-clash-fighter.side-right.is-aside')).not.toBeNull();
+    expect(scene.querySelector('.sb-clash-hud').textContent).toContain('關羽');
+    expect(scene.querySelector('.sb-clash-move small').textContent).toBe('援護攻擊');
   });
 
   it('skips on a tap', () => {

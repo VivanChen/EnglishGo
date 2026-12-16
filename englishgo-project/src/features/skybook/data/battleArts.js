@@ -37,10 +37,12 @@ export const SIGNATURES = {
   關羽: {
     move: '青龍偃月斬', en: 'Green Dragon Crescent', color: '#3fd68f', vfx: ['dragon', 'crescent'], hits: 1, style: 'charge', weight: 'heavy',
     cry: ['關某在此！', '插標賣首之徒，報上名來！'], crit: ['看我青龍偃月刀！'], hurt: ['……區區小傷。'],
+    support: ['大哥，關某來助你！', '兄長退後，此人交給我！'],
   },
   張飛: {
     move: '丈八蛇矛刺', en: 'Serpent Spear Barrage', color: '#ff8a3c', vfx: ['ring', 'thrusts'], hits: 3, style: 'dash', sound: 'roar',
     cry: ['燕人張翼德在此！', '哇呀呀呀——！'], crit: ['誰敢與我決一死戰！'], hurt: ['好小子，有兩下子！'],
+    support: ['大哥閃開，看俺的！', '敢動我大哥？吃俺一矛！'],
   },
   hero: {
     move: '天書・破陣', en: 'Skybook Strike', color: '#8fe3ff', vfx: ['pages'], hits: 1, style: 'cast',
@@ -170,7 +172,7 @@ export function artOf(unit) {
 }
 
 // What the unit says when it strikes (cry), strikes hard (crit), strikes back
-// (counter) or is hurt (hurt). The rank and file say nothing. `seed` picks
+// (counter), joins a brother's blow (support) or is hurt (hurt). The rank and file say nothing. `seed` picks
 // among the lines so the same officer does not repeat himself every blow.
 export function lineFor(unit, kind, seed = 0) {
   if (!isOfficer(unit)) return null;

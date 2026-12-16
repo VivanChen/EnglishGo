@@ -10,8 +10,10 @@ const DEFERRABLE = new Set(['exp', 'gearup', 'guard', 'primed', 'levelup', 'loot
 
 const opens = fx => fx.type === 'hit' && !fx.sweep;
 const same = (a, b) => (a.uid === b.uid && a.target === b.target) || (a.uid === b.target && a.target === b.uid);
-// A duel's blow, a sweep's or a second exchange starts its own scene.
-const continues = (first, fx) => fx.type === 'hit' && !fx.sweep && !fx.duel && same(first, fx) && (fx.follow || fx.counter);
+// A duel's blow, a sweep's or a second exchange starts its own scene. A sworn
+// brother's support blow on the same target belongs to the striker's scene.
+const continues = (first, fx) => fx.type === 'hit' && !fx.sweep && !fx.duel
+  && ((same(first, fx) && (fx.follow || fx.counter)) || (fx.support && fx.target === first.target));
 
 export function groupExchanges(list = []) {
   const out = [];

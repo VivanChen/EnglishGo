@@ -9,6 +9,8 @@ import { IMG, Portrait, bannerOf, portraitOf, spriteOf, unitName } from './commo
 // of the ground the blow lands on. Famous generals open with a portrait
 // cut-in and strike with their own art (data/battleArts.js); the rank and
 // file come on as a squad of three, and lose figures as they lose troops.
+// A sworn brother's support blow (`helpers`) brings him on in the striker's
+// place for his own beat, as in the old mecha tactics games.
 // Tap anywhere, the button, Esc, Enter or Space skips the rest.
 
 // How long each step takes at normal speed (ms).
@@ -25,21 +27,24 @@ export function splitDamage(dmg, hits) {
 }
 
 // The steps of the scene, each with the troops both sides show by then.
-export function buildTimeline({ beats, left, right, cutins = [], seed = 0 }) {
-  const hp = { [left.uid]: left.hp, [right.uid]: right.hp };
+export function buildTimeline({ beats, left, right, helpers = [], cutins = [], seed = 0 }) {
+  const cast = [left, right, ...helpers];
+  const byUid = uid => cast.find(unit => unit.uid === uid);
+  const sideOf = unit => (unit === left || (unit !== right && unit.side === left.side) ? 'left' : 'right');
+  const hp = Object.fromEntries(cast.map(unit => [unit.uid, unit.hp]));
   const steps = [{ cue: 'enter', ms: CUE_MS.enter, beat: 0, hp: { ...hp } }];
   beats.forEach((fx, beat) => {
-    const actor = fx.uid === left.uid ? left : right;
-    const target = actor === left ? right : left;
+    const actor = byUid(fx.uid) || right;
+    const target = byUid(fx.target) || (actor === left ? right : left);
     const art = artOf(actor);
     const officer = isOfficer(actor);
-    const kind = fx.counter ? 'counter' : fx.crit ? 'crit' : 'cry';
+    const kind = fx.support ? 'support' : fx.counter ? 'counter' : fx.crit ? 'crit' : 'cry';
     const said = fx.follow ? null : lineFor(actor, kind, seed + beat);
     const before = hp[target.uid];
     hp[target.uid] = Math.max(0, before - fx.dmg);
     const killed = hp[target.uid] <= 0;
     const hurt = !killed && !fx.spared ? lineFor(target, 'hurt', seed + beat + 1) : null;
-    const base = { beat, actor: actor.uid, target: target.uid, art, crit: Boolean(fx.crit) };
+    const base = { beat, actor: actor.uid, target: target.uid, from: sideOf(actor), art, crit: Boolean(fx.crit), helper: helpers.includes(actor) };
     if (cutins[beat]) steps.push({ ...base, cue: 'cutin', ms: CUE_MS.cutin, hp: { ...hp, [target.uid]: before }, line: said });
     steps.push({ ...base, cue: 'call', ms: officer ? CUE_MS.call : CUE_MS.call * 0.6, hp: { ...hp, [target.uid]: before }, line: said, speaker: said ? actor.uid : null });
     steps.push({ ...base, cue: 'dash', ms: CUE_MS.dash, hp: { ...hp, [target.uid]: before }, line: said, speaker: said ? actor.uid : null });
@@ -96,7 +101,10 @@ function Plate({ unit, hp, profile, side }) {
 // Positions of a squad's three figures: front, back left, back right.
 const SQUAD = [0, 1, 2];
 
-function Fighter({ unit, side, hp, step, profile }) {
+// Cues during which a helper is on stage (and his side's striker stands aside).
+const ON_STAGE = ['call', 'dash', 'strike', 'react', 'down'];
+
+function Fighter({ unit, side, hp, step, profile, helper = false, aside = false }) {
   const officer = isOfficer(unit);
   const acting = step.actor === unit.uid;
   const targeted = step.target === unit.uid;
@@ -107,6 +115,7 @@ function Fighter({ unit, side, hp, step, profile }) {
   const src = `${IMG}/units/${spriteOf(unit, profile)}.webp`;
   const classes = [
     'sb-clash-fighter', `side-${side}`, officer ? 'is-officer' : 'is-squad',
+    helper && 'is-helper', helper && acting && ON_STAGE.includes(step.cue) && 'is-onstage', aside && 'is-aside',
     acting && `is-acting style-${art.style}`, forward && 'is-forward',
     acting && art.signature && 'has-aura', targeted && step.cue === 'strike' && 'is-struck',
     targeted && step.cue === 'down' && 'is-down', hp <= 0 && !['strike', 'down'].includes(step.cue) && 'is-gone',
@@ -160,8 +169,8 @@ function DamagePops({ step, side }) {
   </div>;
 }
 
-export default function BattleScene({ left, right, beats, cutins, terrain = 'plain', pace = 1, seed = 0, profile, onDone }) {
-  const steps = useMemo(() => buildTimeline({ beats, left, right, cutins, seed }), [beats, left, right, cutins, seed]);
+export default function BattleScene({ left, right, helpers = [], beats, cutins, terrain = 'plain', pace = 1, seed = 0, profile, onDone }) {
+  const steps = useMemo(() => buildTimeline({ beats, left, right, helpers, cutins, seed }), [beats, left, right, helpers, cutins, seed]);
   const [index, setIndex] = useState(0);
   const step = steps[index];
   const done = useRef(onDone);
@@ -193,9 +202,15 @@ export default function BattleScene({ left, right, beats, cutins, terrain = 'pla
     return () => window.removeEventListener('keydown', skip);
   }, []);
 
-  const fromLeft = step.actor === left.uid;
-  const actor = step.actor ? (fromLeft ? left : right) : null;
-  const speaker = step.speaker ? (step.speaker === left.uid ? left : right) : null;
+  const cast = [left, right, ...helpers];
+  const byUid = uid => cast.find(unit => unit.uid === uid) || null;
+  const fromLeft = step.from === 'left';
+  const actor = step.actor ? byUid(step.actor) : null;
+  const speaker = step.speaker ? byUid(step.speaker) : null;
+  // A helper on stage takes his side's place, plate and all.
+  const stepping = step.helper && ON_STAGE.includes(step.cue) ? step.from : null;
+  const plateLeft = stepping === 'left' ? actor : left, plateRight = stepping === 'right' ? actor : right;
+  const speakerSide = speaker && (speaker === left || (speaker !== right && speaker.side === left.side)) ? 'left' : 'right';
   const fx = step.cue !== 'enter' && step.cue !== 'end' ? beats[step.beat] : null;
   // The cut-in names the move itself; the ribbon follows it.
   const showMove = fx && actor && ['call', 'dash', 'strike'].includes(step.cue);
@@ -209,18 +224,19 @@ export default function BattleScene({ left, right, beats, cutins, terrain = 'pla
     <div className="sb-clash-sky" aria-hidden="true"/>
     <i className={`sb-clash-speed ${fromLeft ? 'to-right' : 'to-left'}`} aria-hidden="true"/>
     <header className="sb-clash-hud">
-      <Plate unit={left} hp={step.hp[left.uid]} profile={profile} side="left"/>
+      <Plate key={plateLeft.uid} unit={plateLeft} hp={step.hp[plateLeft.uid]} profile={profile} side="left"/>
       <span className="sb-clash-vs" aria-hidden="true">VS</span>
-      <Plate unit={right} hp={step.hp[right.uid]} profile={profile} side="right"/>
+      <Plate key={plateRight.uid} unit={plateRight} hp={step.hp[plateRight.uid]} profile={profile} side="right"/>
     </header>
     <div className="sb-clash-stage">
-      <Fighter unit={left} side="left" hp={standing[left.uid]} step={step} profile={profile}/>
-      <Fighter unit={right} side="right" hp={standing[right.uid]} step={step} profile={profile}/>
+      <Fighter unit={left} side="left" hp={standing[left.uid]} step={step} profile={profile} aside={stepping === 'left'}/>
+      <Fighter unit={right} side="right" hp={standing[right.uid]} step={step} profile={profile} aside={stepping === 'right'}/>
+      {helpers.map(helper => <Fighter key={helper.uid} unit={helper} side={helper.side === left.side ? 'left' : 'right'} hp={standing[helper.uid]} step={step} profile={profile} helper/>)}
       {step.cue === 'strike' && <Effects key={`fx-${step.beat}`} step={step} from={fromLeft ? 'left' : 'right'}/>}
       {['strike', 'react', 'down'].includes(step.cue) && <DamagePops key={`dmg-${step.beat}`} step={steps.find(other => other.beat === step.beat && other.cue === 'strike')} side={fromLeft ? 'right' : 'left'}/>}
     </div>
     {showMove && <div key={`move-${step.beat}`} className={`sb-clash-move from-${fromLeft ? 'left' : 'right'} ${officerMove ? 'is-officer' : ''} ${step.art.signature ? 'is-signature' : ''}`}>
-      <small>{fx.counter ? '反擊' : fx.follow ? '連斬' : fx.duel ? '單挑' : '攻擊'}</small>
+      <small>{fx.support ? '援護攻擊' : fx.counter ? '反擊' : fx.follow ? '連斬' : fx.duel ? '單挑' : '攻擊'}</small>
       <strong>{step.art.move}</strong>
       {officerMove && <i lang="en">{step.art.en}</i>}
     </div>}
@@ -234,7 +250,7 @@ export default function BattleScene({ left, right, beats, cutins, terrain = 'pla
       </div>
     </div>}
     {step.cue === 'down' && <span className="sb-clash-stamp" aria-hidden="true">擊退</span>}
-    <footer className={`sb-clash-talk ${speaker ? '' : 'is-empty'} ${speaker === left ? 'side-left' : 'side-right'}`}>
+    <footer className={`sb-clash-talk ${speaker ? '' : 'is-empty'} side-${speakerSide}`}>
       {speaker && <>
         <Portrait id={portraitOf(speaker, profile)}/>
         <div><b>{unitName(speaker, profile)}</b><p key={step.line}>{step.line}</p></div>

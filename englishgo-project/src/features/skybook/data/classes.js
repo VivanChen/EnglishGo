@@ -56,9 +56,9 @@ export const MAP_KEYS = {
 // bow beats horse. Mages stand outside it. Personal abilities scale class growth.
 export const CLASSES = {
   lord: {
-    name: '君主', en: 'Lord', kind: 'foot', move: 'foot', mov: 4, range: [1, 1],
+    name: '君主', en: 'Lord', kind: 'foot', move: 'foot', mov: 4, range: [1, 1], trait: 'command',
     base: { hp: 48, atk: 15, def: 11, int: 10 }, grow: { hp: 5.2, atk: 1.8, def: 1.5, int: 1 },
-    blurb: '攻守平衡的領袖。他若撤退，戰役就失敗了。',
+    blurb: '攻守平衡的領袖，身邊的部隊打得更狠。我方的君主若撤退，戰役就失敗了；敵方的君主一倒，他身邊的部隊也就少了依靠。',
   },
   infantry: {
     name: '步兵', en: 'Infantry', kind: 'foot', move: 'foot', mov: 4, range: [1, 1], trait: 'formation',
@@ -122,6 +122,11 @@ export const TRAITS = {
   talisman: { name: '符咒', en: 'Talisman', text: '每張符咒可以治療 2 格內的友軍，或對 2 格內施放妖術（以策略力抵禦）。反擊時不用符咒，只能用木杖還手。' },
   eloquence: { name: '能言善道', en: 'Silver Tongue', text: '簡雍口才好，和劉備、軍師一樣能「招降」相鄰的流民。' },
   benevolence: { name: '仁德', en: 'Benevolence', text: '我方回合開始時，相鄰友軍恢復 10% 兵力。' },
+  command: { name: '統率', en: 'Command', text: '君主坐鎮，身旁 2 格內的同陣營部隊攻擊 +10%（君主自己不算，幾位君主也不重複計算）。' },
+  oath: { name: '桃園之義', en: 'Oath of the Peach Garden', text: '劉備出手時，站在目標身旁的關羽、張飛會一起殺上去「援護攻擊」，各補一擊（五成傷害、不會被反擊，也不用花他們的行動）。三兄弟圍住同一個敵人最划算！' },
+  pedigree: { name: '四世三公', en: 'Four Generations', text: '袁家四代都位列三公，門生故吏遍天下：袁紹的「統率」能照顧到身旁 3 格內的部隊。' },
+  fury: { name: '奸雄', en: 'Ruthless Ambition', text: '寧教我負天下人：曹操身旁 2 格內每有一名部下被擊退，他的攻擊就 +10%（最多 +30%）。先拿下曹操，或把他的部隊引開再打！' },
+  seal: { name: '玉璽', en: 'Imperial Seal', text: '袁術手握傳國玉璽、自稱皇帝，營中堆滿糧草：每個敵軍回合開始時，自己恢復 10% 兵力。要一口氣打倒他。' },
   slayer: { name: '斬將', en: 'General Slayer', text: '對敵將傷害 +30%，暴擊率提高。' },
   roar: { name: '燕人怒吼', en: 'Roar', text: '兵力低於一半時，攻擊 +25%。' },
   tyrant: { name: '西涼霸氣', en: 'Overlord', text: '驕橫的邊關猛將。受傷時仍然出手兇狠，兵力低於一半時攻擊 +15%。' },

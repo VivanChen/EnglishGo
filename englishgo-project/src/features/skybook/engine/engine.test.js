@@ -16,7 +16,7 @@ import {
   findUnit, moveRange, moveUnit, recruitTargets, recruitUnit, registerScenario, resolveDuel, rosterAfter, standingAltars, strikeSpot, waitUnit,
 } from './battle.js';
 import {
-  LEVEL_EXP, MAX_LEVEL, PEERLESS, addExp, advantage, baseStats, canCounter, effective, enemyLevel, growthRates, inRange, previewAttack, softening, warded,
+  COMMAND, LEVEL_EXP, MAX_LEVEL, PEERLESS, addExp, advantage, baseStats, canCounter, commandedBy, effective, enemyLevel, growthRates, inRange, previewAttack, softening, warded,
 } from './combat.js';
 import { enemyMoveRange, planAlly, planTurn, threatMap } from './ai.js';
 import { key, manhattan, parseMap, reachable, stepCost } from './grid.js';
@@ -445,7 +445,9 @@ describe('battle', () => {
     expect(['liubei', 'guanyu', 'zhangfei', 'hero'].map(id => findUnit(daxing, id).weapon.item))
       .toEqual(['twinSwords', 'qinglong', 'serpent', 'featherFan']);
     const guanyu = findUnit(daxing, 'guanyu');
-    expect(effective(daxing, guanyu).atk).toBe(guanyu.stats.atk + GEAR.qinglong.atk + guanyu.weapon.lv - 1);
+    // Liu Bei stands within two tiles, so his Command adds a tenth.
+    expect(commandedBy(daxing, guanyu)?.id).toBe('liubei');
+    expect(effective(daxing, guanyu).atk).toBeCloseTo((guanyu.stats.atk + GEAR.qinglong.atk + guanyu.weapon.lv - 1) * (1 + COMMAND), 5);
     expect(previewAttack(daxing, guanyu, findUnit(daxing, 'yt_soldier')).crit).toBeCloseTo(0.2);
     // A forged weapon takes its owner's weapon slot and goes back into the roster with him.
     expect(rosterAfter(daxing).guanyu).toEqual({ lv: guanyu.lv, exp: guanyu.exp, equip: null, weapon: 'qinglong', armor: 'guanyu:armor' });
@@ -1161,7 +1163,9 @@ describe('balance', () => {
     zhuo: { easy: 6, normal: 4, hard: 0 }, daxing: { easy: 5, normal: 2, hard: 0 }, qingzhou: { easy: 4, normal: 2, hard: 0 },
     yingchuan: { easy: 5, normal: 3, hard: 0 }, guangzong: { easy: 5, normal: 4, hard: 0 }, quyang: { easy: 5, normal: 2, hard: 0 },
     openside: { easy: 5, normal: 3, hard: 0 }, wancheng: { easy: 5, normal: 4, hard: 0 },
-    anxi: { easy: 4, normal: 2, hard: 0 }, yuyang: { easy: 5, normal: 4, hard: 2 },
+    // Liu Bei's Command draws the bot's troops in around him, and on hard at
+    // Yuyang the Wuhuan horse archers then find him: 3 wins in 24 seeds (8 before).
+    anxi: { easy: 4, normal: 2, hard: 0 }, yuyang: { easy: 5, normal: 4, hard: 1 },
     sishui: { easy: 5, normal: 5, hard: 2 }, hulao: { easy: 5, normal: 2, hard: 0 },
     panhe: { easy: 5, normal: 4, hard: 0 }, jieqiao: { easy: 5, normal: 3, hard: 0 },
     beihai: { easy: 5, normal: 4, hard: 0 }, xuzhou: { easy: 5, normal: 2, hard: 0 },

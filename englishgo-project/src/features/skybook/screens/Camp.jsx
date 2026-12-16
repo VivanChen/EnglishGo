@@ -63,14 +63,14 @@ export default function Camp({ save, profile, pool, speak, onEquip, onArm, onSme
         const kit = kitOf(save, id);
         const arms = gearBonus(kit.weapon), armour = gearBonus(kit.armor);
         const plus = stat => (equipment?.[stat] || 0) + arms[stat] + armour[stat];
-        const trait = TRAITS[UNITS[id].trait || cls.trait];
+        const traits = [...new Set([UNITS[id].trait, cls.trait, UNITS[id].bond])].map(key => TRAITS[key]).filter(Boolean);
         return <article key={id}>
           <Portrait id={id === 'hero' ? heroArt(profile) : UNITS[id].portrait}/>
           <div>
             <b>{id === 'hero' ? profile.name : fill(UNITS[id].name, profile)}</b>
             <small><span className={`sb-kind k-${cls.kind}`}>{KIND[cls.kind]}</span> {career(UNITS[id].cls, lv, heroStage, id).name}・Lv {lv}</small>
             <small>兵力 {stats.maxHp}・攻 {stats.atk + plus('atk')}・防 {stats.def + plus('def')}・策略力 {stats.int + plus('int')}</small>
-            {trait && <small className="sb-trait">【{trait.name}】{trait.text}</small>}
+            {traits.map(trait => <small key={trait.name} className="sb-trait">【{trait.name}】{trait.text}</small>)}
             {equipment && <small>寶物・{equipment.name}</small>}
             <small>武器・{gearLabel(kit.weapon)}　防具・{gearLabel(kit.armor)}</small>
           </div>
