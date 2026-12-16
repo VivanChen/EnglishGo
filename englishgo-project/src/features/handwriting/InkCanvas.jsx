@@ -61,8 +61,7 @@ export default function InkCanvas({ layout, ink, color, weight, onStroke, onBloc
     const { width, height, left, top, scale } = layout;
     const node = canvas.current;
     if (!width || !height) return;
-    // Pen-up only hands the live pixels to history. Repainting at that
-    // moment can flash a blank frame on a desynchronized canvas.
+    // Pen-up only hands the live pixels to history. Keep the current frame.
     const last = painted.current;
     painted.current = null;
     if (last && ink.at(-1) === last.stroke && layout === last.layout) return;
@@ -72,7 +71,9 @@ export default function InkCanvas({ layout, ink, color, weight, onStroke, onBloc
       node.width = w;
       node.height = h;
     }
-    const ctx = context.current ??= node.getContext('2d', { desynchronized: true });
+    // The paper and guides sit under this transparent ink layer. Keep it in
+    // normal compositing so a low-latency surface cannot obscure the paper.
+    const ctx = context.current ??= node.getContext('2d', { alpha: true, desynchronized: false });
     ctx.setTransform(w / width * scale, 0, 0, h / height * scale, w / width * left, h / height * top);
     redraw(ctx, ink);
     if (active.current) {

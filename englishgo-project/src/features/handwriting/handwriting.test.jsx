@@ -111,6 +111,7 @@ it('captures coalesced pen points in guide coordinates, ignoring other fingers a
   try {
     const layout = { left: 100, top: 20, width: 600, height: 300, scale: 2 };
     render(<InkCanvas layout={layout} ink={[]} weight={5} color="blue" onStroke={stroke} label="書寫" />);
+    expect(browserCanvas).toHaveBeenCalledWith('2d', { alpha: true, desynchronized: false });
     const node = screen.getByLabelText('書寫');
     node.setPointerCapture = vi.fn();
     node.getBoundingClientRect = () => ({ left: 20, top: 10, width: 600, height: 300 });
