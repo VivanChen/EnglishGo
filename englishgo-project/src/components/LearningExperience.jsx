@@ -3,6 +3,7 @@ import { followPageAnchor } from '../data/pageAnchors.js';
 import ArcadeDiscovery from './ArcadeDiscovery.jsx';
 
 const paths = {
+  pencil: <path d="m4 15-1 6 6-1L21 8q1-1 0-2l-3-3q-1-1-2 0ZM13 6l5 5M14 21h7"/>,
   home: <><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></>,
   learn: <><rect x="5" y="3" width="15" height="18" rx="3"/><path d="M5 17h15M9 7h7M9 11h4M2 6v12"/></>,
   read: <><path d="M12 5C9 2 4 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-2-1-7-2-10 1Zm0 0v16"/></>,
@@ -74,6 +75,7 @@ export function WelcomeScreen({ levels, counts, formatCount, onSelect, onOpenSet
 }
 
 const modulePresentation = {
+  handwriting:['pencil','英文習字本','跟著筆順動畫描字母，練習單字和草寫。','四線格描寫'],
   srs:['learn','單字小花園','認識新朋友，把單字慢慢記起來。','約 5 分鐘'],
   exam:['learn','複習小幫手','把課本範圍變成自己的單字卡。','自訂範圍'],
   wordsearch:['learn','找找單字','輸入中文或英文，一起找答案。','隨時查詢'],

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import App from './App.jsx';
 import { getLocalWordIllustrations } from './data/wordIllustrations.js';
 
-beforeAll(async()=>{await import('./features/SpeakingStudio.jsx')});
+beforeAll(async()=>{await Promise.all([import('./features/SpeakingStudio.jsx'), import('./features/handwriting/Handwriting.jsx')])});
 
 const cards = [
   { w:'apple',m:'蘋果',p:'n.',ex:'I eat an apple after lunch.',ez:'午餐後我吃一顆蘋果。' },
@@ -15,6 +15,30 @@ async function openCards(items=cards){
   window.history.replaceState({englishGoNavigation:{lv:'elementary',mod:'srs',menuGroup:'learn',depth:0,customDeck:{cards:items,source:'測試複習'}}},'','/');
   const view=render(<App/>); await screen.findByTestId('srs-card',{}, {timeout:5000}); return view;
 }
+
+it('opens a grade-specific handwriting link and returns to learning',async()=>{
+  window.history.replaceState({}, '', '/?view=handwriting&lv=senior');
+  render(<App/>);
+  await screen.findByLabelText('在四線格練習書寫 dream');
+  expect(screen.getByRole('button', {name:'草寫'})).toHaveAttribute('aria-pressed','true');
+  expect(window.location.search).toBe('');
+  click('← 返回');
+  expect(document.querySelector('[data-module-id="handwriting"]')).toHaveTextContent('手寫練習');
+});
+
+it('practices handwriting and returns to the same flipped card without grading it',async()=>{
+  await openCards();
+  click('點卡片看答案');
+  const before = window.history.state.englishGoNavigation.srsSession;
+  click('✎ 手寫練習');
+  await screen.findByLabelText('在四線格練習書寫 apple');
+  expect(screen.getByRole('heading',{name:'apple'})).toBeInTheDocument();
+  expect(screen.getByText('蘋果')).toBeInTheDocument();
+  click('← 返回');
+  expect(await screen.findByTestId('srs-back-primary')).toHaveTextContent('apple');
+  expect(window.history.state.englishGoNavigation.srsSession.deck).toEqual(before.deck);
+  expect(JSON.parse(localStorage.getItem('eg_daily')).done).toBe(0);
+});
 
 describe('word cards to listening and speaking',()=>{
   it('does not grant round completion again when a completed card session is restored',async()=>{

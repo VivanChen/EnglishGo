@@ -35,6 +35,7 @@ const LearningPractice=lazy(()=>import("./features/LearningPractice.jsx"));
 const ReviewGarden=lazy(()=>import("./features/ReviewGarden.jsx"));
 const GrammarWorkshop=lazy(()=>import("./features/GrammarWorkshop.jsx"));
 const SpeakingStudio=lazy(()=>import("./features/SpeakingStudio.jsx"));
+const Handwriting=lazy(()=>import("./features/handwriting/Handwriting.jsx"));
 const SongsStudio=lazy(()=>import("./features/SongsStudio.jsx"));
 const ExamPlanner=lazy(()=>import("./features/ExamPlanner.jsx"));
 const AchievementGarden=lazy(()=>import("./features/AchievementGarden.jsx"));
@@ -1421,7 +1422,7 @@ function normalizeEnglishGoNavigation(value={}){
     menuGroup:retiredPetRoute?"pet":ENGLISHGO_MENU_GROUPS.has(value?.menuGroup)?value.menuGroup:"learn",
     sharedWord:level&&typeof value?.sharedWord==="string"?value.sharedWord:null,
     customDeck:level&&value?.customDeck&&typeof value.customDeck==="object"?value.customDeck:null,
-    cardPractice:level&&value?.mod==="speak"?readCardPractice(value.cardPractice):null,
+    cardPractice:level&&["speak","handwriting"].includes(value?.mod)?readCardPractice(value.cardPractice):null,
     srsSession:level&&value?.mod==="srs"?readSrsSession(value.srsSession,level):null,
     depth:Math.max(0,Number(value?.depth)||0),
   };
@@ -2193,6 +2194,7 @@ export default function App(){
   const initialNavigation=useMemo(()=>{
     const params=new URLSearchParams(window.location.search);
     const shared=params.get("word"),sharedLevel=params.get("lv");
+    if(params.get("view")==="handwriting")return normalizeEnglishGoNavigation({lv:LV[sharedLevel]?sharedLevel:"elementary",mod:"handwriting",menuGroup:"learn",depth:0});
     if(params.get("view")==="pets")return normalizeEnglishGoNavigation({lv:LV[sharedLevel]?sharedLevel:"elementary",mod:"pets",menuGroup:"pet",depth:0});
     if(shared&&sharedLevel&&LV[sharedLevel])return normalizeEnglishGoNavigation({lv:sharedLevel,mod:"srs",menuGroup:"learn",sharedWord:shared,depth:0});
     return readEnglishGoNavigation(window.history.state)||normalizeEnglishGoNavigation();
@@ -2283,7 +2285,7 @@ export default function App(){
   // Keep browser Back / iOS swipe-back aligned with EnglishGo's screen hierarchy.
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
-    const cleanSharedUrl=params.has("word")?window.location.pathname:initialNavigation.lv?withoutPageAnchor(window.location.href):window.location.href;
+    const cleanSharedUrl=params.has("word")||params.get("view")==="handwriting"?window.location.pathname:initialNavigation.lv?withoutPageAnchor(window.location.href):window.location.href;
     window.history.replaceState({...(window.history.state||{}),[ENGLISHGO_HISTORY_KEY]:initialNavigation},"",cleanSharedUrl);
     const handlePopState=event=>{
       const navigation=readEnglishGoNavigation(event.state);
@@ -2554,8 +2556,9 @@ export default function App(){
         {!mod?<MenuV2 lv={lv} onSelect={openModule} activeGroup={menuGroup} onGroupChange={changeMenuGroup} daily={daily} c={c} xp={xp} coins={coins} streak={learningStreak(streak,daily)} achUnlocked={achUnlocked} weakWords={levelWeakWords} pets={townPets} eggs={[]} onQuickStart={startMiniMission} lastActivity={lastActivity} loginGift={loginBonusModal} claimGift={claimLoginBonus}/>:
          mod==="wordsearch"?<WordSearchM lv={lv} onBack={back} onReviewCards={cards=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:{cards,source:"我的單字收藏"}})} onOpenCard={(word,level)=>navigateEnglishGo({lv:level||lv,mod:"srs",menuGroup:"learn",sharedWord:word,customDeck:null})}/>:
          mod==="exam"?<ExamReviewM lv={lv} onBack={back} c={c} apiKey={gemKey} onOpenSettings={()=>openModule("settings","tools")} onStart={deck=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:deck})}/>:
-         mod==="srs"?<SRS lv={lv} onBack={back} onLevelChange={nextLv=>navigateEnglishGo({lv:nextLv,sharedWord:null,customDeck:null},{replace:true})} onXp={n=>addXpWithTask(n,"srsToday")} onLearningEvent={customDeck?.origin==="exam"?event=>{onTownLearningEvent(event);recordExamPractice(lv,event)}:onTownLearningEvent} doneAction={customDeck?.origin==="exam"?{label:"📝 回考試範圍，練下一批",onClick:()=>backEnglishGo({lv,mod:"exam",menuGroup:"learn",sharedWord:null,customDeck:null})}:null} onDone={()=>setStats(s=>({...s,srsRounds:s.srsRounds+1}))} trackWeak={trackWeak} sharedWord={sharedWord} apiKey={gemKey} weakWords={levelWeakWords} customCards={customDeck?.cards||null} customSource={customDeck?.source||""} resumeSession={srsSession} onSessionChange={rememberSrsSession} onPracticeSpeaking={practice=>navigateEnglishGo({lv,mod:"speak",menuGroup:"learn",sharedWord:null,customDeck:null,cardPractice:practice})} onOpenSettings={()=>openModule("settings","tools")}/>:
+         mod==="srs"?<SRS lv={lv} onBack={back} onLevelChange={nextLv=>navigateEnglishGo({lv:nextLv,sharedWord:null,customDeck:null},{replace:true})} onXp={n=>addXpWithTask(n,"srsToday")} onLearningEvent={customDeck?.origin==="exam"?event=>{onTownLearningEvent(event);recordExamPractice(lv,event)}:onTownLearningEvent} doneAction={customDeck?.origin==="exam"?{label:"📝 回考試範圍，練下一批",onClick:()=>backEnglishGo({lv,mod:"exam",menuGroup:"learn",sharedWord:null,customDeck:null})}:null} onDone={()=>setStats(s=>({...s,srsRounds:s.srsRounds+1}))} trackWeak={trackWeak} sharedWord={sharedWord} apiKey={gemKey} weakWords={levelWeakWords} customCards={customDeck?.cards||null} customSource={customDeck?.source||""} resumeSession={srsSession} onSessionChange={rememberSrsSession} onPracticeWriting={practice=>navigateEnglishGo({lv,mod:"handwriting",menuGroup:"learn",sharedWord:null,customDeck:null,cardPractice:practice})} onPracticeSpeaking={practice=>navigateEnglishGo({lv,mod:"speak",menuGroup:"learn",sharedWord:null,customDeck:null,cardPractice:practice})} onOpenSettings={()=>openModule("settings","tools")}/>:
          mod==="quiz"?<QuizM lv={lv} weakWords={levelWeakWords} onBack={back} onXp={n=>addXpWithTask(n,"quizToday")} onPerfect={()=>setStats(s=>({...s,perfectQuiz:s.perfectQuiz+1}))} trackWeak={trackWeak} onReviewWords={cards=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:{cards,source:"小任務複習"}})}/>:
+         mod==="handwriting"?<Suspense fallback={<ModuleLoading label="準備手寫練習…"/>}><Handwriting key={lv} lv={lv} words={V[lv]} card={cardPractice} onBack={back} onXp={addXp} speak={speak} stopSpeech={stopSpeech}/></Suspense>:
          mod==="speak"?<SpeakM lv={lv} cardPractice={cardPractice} onBack={back} onXp={n=>addXpWithTask(n,"speakToday")} apiKey={gemKey} onOpenSettings={()=>openModule("settings","tools")}/>:
          mod==="colorIsland"?<ColorIslandM lv={lv} onBack={back} onXp={addXp}/>:mod==="wordDash"?<WordDashM lv={lv} onBack={back} onXp={addXp}/>:mod==="echoArchive"?<EchoArchiveM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="doodleBrawl"?<DoodleBrawlM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="wordClash"?<WordClashM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="skybook"?<SkybookM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="whack"?<WhackM lv={lv} onBack={back} onXp={addXp}/>:
          mod==="match"?<MatchM lv={lv} onBack={back} onXp={addXp}/>:
@@ -2688,6 +2691,7 @@ function MenuV2({lv,onSelect,activeGroup="learn",onGroupChange,daily,c,xp,coins,
 
   const modules=[
     {id:"srs",group:"learn",icon:"▣",t:"單字卡",d:vocabularyCount?`目前 ${Number(vocabularyCount).toLocaleString("zh-TW")} 個單字可練習`:"用間隔重複記單字",tag:"每日核心"},
+    {id:"handwriting",group:"learn",icon:"✎",t:"手寫練習",d:"英文字母、單字、正楷與連筆草寫",tag:"四線格"},
     {id:"exam",group:"learn",icon:"📝",t:"考試複習",d:"輸入考試範圍自訂一輪",tag:"範圍複習"},
     {id:"wordsearch",group:"learn",icon:"⌕",t:"單字查詢",d:"查英文、中文、變化形",tag:"快速查找"},
     {id:"quiz",group:"learn",icon:"✓",t:"單字測驗",d:"選擇題確認理解",tag:"檢查記憶"},
@@ -2718,7 +2722,7 @@ function MenuV2({lv,onSelect,activeGroup="learn",onGroupChange,daily,c,xp,coins,
     {id:"settings",group:"tools",icon:"Key",t:"設定",d:"朗讀與 Gemini 設定",tag:"設定"},
   ];
   const groups=[
-    {id:"learn",icon:"▣",t:"學習",d:"單字、文法、口說",color:gradeTheme.groups?.learn||c.cl},
+    {id:"learn",icon:"▣",t:"學習",d:"單字、手寫、文法、口說",color:gradeTheme.groups?.learn||c.cl},
     {id:"read",icon:"R",t:"閱讀聽力",d:"短文、小說、歌曲",color:gradeTheme.groups?.read||"#185FA5"},
     {id:"game",icon:"▶",t:"遊戲",d:"用遊戲加強反應",color:gradeTheme.groups?.game||"#D97706"},
     {id:"pet",icon:"P",t:"寵物",d:"海風小鎮、陪伴、英文故事",color:gradeTheme.groups?.pet||"#DB2777"},

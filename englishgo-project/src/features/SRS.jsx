@@ -3,6 +3,7 @@ import { HERE_WE_GO_DECKS, getHereWeGoCards, getHereWeGoDeck } from '../data/han
 import HereWeGoBrowser from '../components/HereWeGoBrowser.jsx';
 import { HOORAY_DECKS, HOORAY_SOURCE, getHoorayCards } from '../data/hanlinHoorayWords.js';
 import { readSrsSession } from '../data/cardSpeaking.js';
+import { practiceText } from './handwriting/practice.js';
 import { normalizeCardExample } from '../data/vocabularyCardText.js';
 import { preloadWordIllustrationImages, primeWordIllustrations, useWordIllustrationState, WordIllustrationGallery } from '../components/WordIllustrations.jsx';
 import { serviceFetch, assertServiceResponse, serviceErrorMessage } from '../lib/serviceErrors.js';
@@ -266,7 +267,7 @@ function withSrsLearningCursor(deck){
   return {...deck,learningSessionId,learningCursor:Math.max(attempts,Number.isInteger(deck.learningCursor)&&deck.learningCursor>=0?deck.learningCursor:0)};
 }
 
-export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sharedWord,apiKey,weakWords=[],customCards=null,customSource="",resumeSession=null,onSessionChange,onPracticeSpeaking,onOpenSettings,doneAction=null,deps}){
+export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sharedWord,apiKey,weakWords=[],customCards=null,customSource="",resumeSession=null,onSessionChange,onPracticeSpeaking,onPracticeWriting,onOpenSettings,doneAction=null,deps}){
   const {V,LV,S,fetchCloudVocab,fetchCloudVocabularyCatalog,fetchCloudWord,findAnyWord,loadExtraWords,enrichVocabularyCard=(card)=>card,shuffleCopy,sortCardsForStudy,createDeck:buildDeck,rateDeck,getWordImg,preloadImgs,isPlaceholderExample,exampleCache:_exampleCache,generateExample,preloadTts,speak,speakWebSpeech,regenerateSpeech,speechTimer,playSound,triggerRewardBurst,parseCSV,shareLine,Hdr,Confetti}=deps;
   const createDeck=items=>withSrsLearningCursor(buildDeck(items));
   const built=V[lv];const[cards,setCards]=useState([]);const[deck,setDeck]=useState(()=>createDeck([]));const[flip,setFlip]=useState(false);const[info,setInfo]=useState(false);const[loading,setLoading]=useState(true);const[src,setSrc]=useState("built-in");const c=LV[lv];const fr=useRef();const completedRef=useRef(false);
@@ -636,6 +637,7 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
                 <button ref={dictionaryActionRef} data-testid="srs-dictionary-action" className="srs-pill-btn srs-dict-cta" onClick={e=>{e.stopPropagation();setDictOpen(true)}}><span>🔎 查字典</span><small>小朋友字典</small></button>
                 {!pictureExample&&spokenExample&&<button className="srs-pill-btn" onClick={e=>{e.stopPropagation();speak(spokenExample)}}>🔊 朗讀例句</button>}
                 {onPracticeSpeaking&&<button type="button" className="srs-pill-btn" onClick={event=>{event.stopPropagation();onPracticeSpeaking({word:cur.w,meaning:cur.m||'',en:cur.w,zh:cur.m||'',type:'word'});}}>🎤 練單字發音</button>}
+                {onPracticeWriting&&practiceText(cur.w)&&<button type="button" className="srs-pill-btn" onClick={event=>{event.stopPropagation();onPracticeWriting({word:cur.w,meaning:cur.m||'',en:cur.w,zh:cur.m||'',type:'word'});}}>✎ 手寫練習</button>}
               </div>
             </div>
             {!illustrations.length&&!illustrationPending&&!dictOpen&&(showEmoji||showImg)&&<div className={`srs-back-thumb ${showEmoji?"is-emoji":""}`} data-testid="srs-back-media">
