@@ -1,0 +1,57 @@
+.essay-listening-bar {
+  display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 12px;
+}
+.essay-layout .essay-listening-bar button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 7px 12px; font-size: .94rem;
+}
+.essay-layout .essay-listening-bar .essay-read {
+  color: var(--teal); border-color: transparent; background: var(--mint);
+}
+.essay-listening-bar .essay-word-toggle[aria-expanded=true] { border-color: var(--teal); color: var(--teal); }
+.essay-reading-line { border-radius: 12px; margin-top: 8px; background: var(--mint); padding: 10px 14px; overflow-wrap: anywhere; }
+.essay-reading-line small { font-size: .84rem; color: var(--teal); font-weight: 750; }
+.essay-layout .essay-reading-line p { font: 1.14rem/1.55 Georgia,serif; color: var(--ink); margin-top: 4px; }
+.essay-wordlist {
+  margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--mint);
+  font-size: .9rem; container-type: inline-size;
+}
+.essay-wordlist label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700; }
+.essay-wordlist select {
+  border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--paper);
+  min-height: 44px; min-width: 0; max-width: 100%; padding: 6px 8px; font-size: 1rem;
+}
+.essay-wordlist p,.essay-wordlist small { font-size: .87rem; color: var(--muted); }
+.essay-wordlist p { margin: 8px 0; }
+.essay-wordlist ul {
+  margin: 0; padding: 0; list-style: none; display: grid; gap: 7px;
+  grid-template-columns: repeat(2,minmax(0,1fr)); max-height: min(360px,48dvh); overflow-y: auto;
+}
+.essay-wordlist li { background: var(--paper); border-radius: 11px; padding: 5px 7px 8px 10px; overflow-wrap: anywhere; }
+.essay-wordlist li > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.essay-wordlist .essay-word {
+  display: flex; justify-content: flex-start; align-items: baseline; flex-wrap: wrap;
+  gap: 2px 9px; text-align: left; color: var(--ink); line-height: 1.35; font-weight: 550;
+  padding: 3px 0; border: none; min-width: 0; flex: 1;
+}
+.essay-wordlist button.essay-word { min-height: 44px; }
+.essay-wordlist .essay-word b { color: var(--teal); font-size: 1.05rem; }
+.essay-wordlist .essay-word span { font-size: .86rem; }
+.essay-wordlist button.essay-word:hover b { text-decoration: underline; }
+.essay-wordlist .essay-pronounce {
+  display: inline-grid; place-items: center; padding: 0; border: none;
+  background: var(--mint); width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+}
+.essay-wordlist .essay-pronounce:hover { background: #096654; color: #fff; }
+.essay-wordlist button:focus-visible { outline-offset: -2px; }
+.essay-wordlist .essay-phrase { display: block; font: 1rem/1.4 Georgia,serif; color: var(--muted); }
+@container (max-width: 425px) {
+  .essay-wordlist ul { grid-template-columns: minmax(0,1fr); }
+}
+@container (min-width: 820px) {
+  .essay-wordlist ul { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@media (max-width: 490px) {
+  .essay-layout .essay-listening-bar button { flex: 1 1 auto; padding-inline: 7px; gap: 4px; font-size: .88rem; }
+  .essay-wordlist { padding: 9px; }
+}

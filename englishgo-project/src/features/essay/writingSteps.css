@@ -1,0 +1,61 @@
+.essay-steps {
+  margin: 12px 0; scroll-margin-top: 92px;
+  border: 1px solid var(--line); border-radius: 14px; overflow-wrap: anywhere;
+}
+.essay-steps-bar { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; padding: 3px; }
+.essay-layout .essay-steps-bar button {
+  display: flex; justify-content: center; align-items: center; gap: 6px;
+  color: var(--muted); border: none; min-width: 0; padding: 5px 2px; font-size: .9rem; line-height: 1.35;
+}
+.essay-steps-bar button span {
+  flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; width: 21px; height: 21px;
+  font-size: .8rem; background: var(--mint); color: var(--teal);
+}
+.essay-steps-bar button:hover,.essay-steps-bar button[aria-expanded=true] { color: var(--teal); background: var(--mint); }
+.essay-steps-bar button[aria-expanded=true] span { background: #096654; color: white; }
+.essay-steps button:focus-visible { outline-offset: -2px; }
+.essay-step-hint { border-top: 1px dashed var(--line); padding: 12px; }
+.essay-steps .essay-step-hint p,.essay-content-check p { font-size: .94rem; color: var(--ink); line-height: 1.55; }
+.essay-step-hint p strong { color: var(--teal); margin-right: 10px; }
+.essay-step-hint .essay-step-idea {
+  display: flex; align-items: baseline; gap: 7px; padding: 7px 10px; border-radius: 8px; margin: 8px 0;
+  background: var(--sun); white-space: pre-wrap;
+}
+.essay-step-idea svg { flex-shrink: 0; align-self: flex-start; margin-top: 4px; }
+.essay-step-stem { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; align-items: center; margin: 6px 0; }
+.essay-steps small { color: var(--muted); font-size: .84rem; line-height: 1.4; font-weight: 500; }
+.essay-steps .essay-step-stem button { background: var(--mint); border-color: transparent; text-align: left; }
+.essay-step-stem [lang=en],.essay-word-pair b { font-size: 1rem; color: var(--teal); }
+.essay-word-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.essay-steps .essay-word-pair > * {
+  display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start;
+  line-height: 1.35; gap: 4px; padding: 8px 10px; text-align: left; min-width: 0;
+}
+.essay-steps .essay-word-pair > div { border-radius: 10px; background: var(--mint); }
+.essay-steps { container-type: inline-size; }
+@container (max-width: 390px) {
+  .essay-word-pair.long-phrases { grid-template-columns: minmax(0,1fr); }
+  .essay-steps .essay-word-pair.long-phrases > * { gap: 2px; }
+}
+.essay-word-pair button:hover { background: var(--mint); }
+.essay-pad .essay-undo-insert { display: block; margin-left: auto; margin-top: -8px; font-size: .88rem; }
+.essay-content-check {
+  margin-top: 12px; padding: 0 14px; border: 1px solid var(--line); border-radius: 13px;
+  font-size: .93rem;
+}
+.essay-content-check summary { color: var(--teal); font-weight: 750; cursor: pointer; padding: 12px 0; }
+.essay-content-check summary span { float: right; color: var(--muted); font-weight: 600; font-size: .86rem; }
+.essay-content-check p { margin: 0 0 10px; color: var(--muted); font-size: .86rem; }
+.essay-content-check p[role=status] { color: var(--teal); padding-top: 8px; font-weight: 700; }
+.essay-check-item { display: flex; align-items: center; gap: 10px; border-top: 1px dashed var(--line); padding-block: 5px; }
+.essay-check-item label { flex: 1; display: flex; align-items: center; gap: 9px; cursor: pointer; min-height: 44px; }
+.essay-studio .essay-check-item input { width: 19px; height: 19px; min-height: 19px; margin: 0; flex-shrink: 0; accent-color: #096654; }
+.essay-check-item input:checked + span { color: var(--teal); }
+.essay-check-item button { padding-inline: 8px; }
+@media (max-width: 520px) {
+  .essay-layout .essay-steps-bar button { gap: 4px; font-size: .84rem; flex-direction: column; }
+  .essay-step-hint { padding: 10px; }
+  .essay-content-check { padding-inline: 10px; }
+  .essay-steps .essay-word-pair > * { padding-inline: 7px; }
+  .essay-steps .essay-word-pair b { font-size: .93rem; }
+}
