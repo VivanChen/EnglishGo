@@ -52,7 +52,7 @@ export function GameSettings({ settings, onSetting }) {
   return <>
     <div className="sb-setting"><span>動畫速度</span><div className="sb-seg" role="group" aria-label="動畫速度">{[1, 2, 3].map(value =>
       <button type="button" key={value} aria-pressed={(settings.speed || 1) === value} className={(settings.speed || 1) === value ? 'is-on' : ''} onClick={() => onSetting('speed', value)}>{SPEED_LABEL[value]}</button>)}</div></div>
-    {[['music', '背景音樂'], ['sfx', '戰場音效'], ['voice', '答題後唸出單字'], ['cinema', '攻防特寫']].map(([key, label]) =>
+    {[['music', '背景音樂'], ['sfx', '戰場音效'], ['voice', '答題後唸出單字'], ['cinema', '戰鬥演出']].map(([key, label]) =>
       <div className="sb-setting" key={key}><span>{label}</span><div className="sb-seg" role="group" aria-label={label}>
         {[true, false].map(value => <button type="button" key={String(value)} aria-pressed={(settings[key] !== false) === value}
           className={(settings[key] !== false) === value ? 'is-on' : ''} onClick={() => onSetting(key, value)}>{value ? '開' : '關'}</button>)}

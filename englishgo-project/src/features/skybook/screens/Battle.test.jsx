@@ -4,6 +4,7 @@ import { DAXING, GUANGZONG } from '../data/scenarios.js';
 import { attackUnit, createBattle, findUnit, moveRange } from '../engine/battle.js';
 import { key } from '../engine/grid.js';
 import Battle from './Battle.jsx';
+import { groupExchanges } from './exchange.js';
 import { defeatTip } from './Result.jsx';
 import { DEFAULT_PROFILE } from './common.jsx';
 
@@ -52,7 +53,7 @@ it('keeps the fitted map stable when scrollbars appear and refits when the viewp
   }
 });
 
-it('plays both sides of an exchange and saves the same damage when the player skips the cut-ins', async () => {
+it('plays the blow and the counter as one battle scene and saves the same damage when the player skips it', async () => {
   const { state, save } = openBattle(state => {
     Object.assign(findUnit(state, 'guanyu'), { x: 8, y: 8 });
     // Sturdy enough to live through a Green Dragon critical and answer it.
@@ -61,19 +62,24 @@ it('plays both sides of an exchange and saves the same damage when the player sk
   });
   const ally = findUnit(state, 'guanyu'), foe = findUnit(state, 'yt_rider');
   const expected = attackUnit(state, ally.uid, foe.uid);
+  const [exchange] = groupExchanges(expected.fx).filter(fx => fx.type === 'exchange');
+  expect(exchange.beats.map(beat => Boolean(beat.counter))).toEqual([false, true]);
   fireEvent.click(button(/關羽/));
   fireEvent.click(button('原地攻擊'));
   fireEvent.click(button(/選擇目標/));
   fireEvent.click(button(/黃巾騎兵/));
   fireEvent.click(button('攻擊'));
-  // The button skips a close-up, and so does a tap anywhere on it.
-  const attackScene = await screen.findByRole('dialog', { name: '攻擊特寫' });
+  // The enemy stands on the left, Guan Yu on the right, and he opens with his own art.
+  const scene = await screen.findByRole('dialog', { name: '戰鬥演出' });
+  const [left, right] = scene.querySelectorAll('.sb-clash-plate');
+  expect(left.textContent).toContain('黃巾騎兵');
+  expect(right.textContent).toContain('關羽');
+  expect((await within(scene).findAllByText('青龍偃月斬', {}, { timeout: 3000 })).length).toBeGreaterThan(0);
   expect(save).not.toHaveBeenCalled();
-  fireEvent.click(within(attackScene).getByRole('button', { name: '略過特寫' }));
-  const counterScene = await screen.findByRole('dialog', { name: '反擊特寫' });
-  expect(save).not.toHaveBeenCalled();
-  fireEvent.click(counterScene);
+  fireEvent.click(within(scene).getByRole('button', { name: '略過演出' }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  // The counter was part of the same scene: nothing else plays.
+  expect(screen.queryByRole('dialog', { name: '戰鬥演出' })).toBeNull();
   expect(save.mock.calls[0][0].units).toEqual(expected.units);
 });
 

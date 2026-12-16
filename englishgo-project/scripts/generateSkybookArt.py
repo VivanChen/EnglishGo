@@ -48,6 +48,12 @@ SCENE_STYLE = ('Wide cinematic background illustration for a visual-novel story 
                'warm muted palette, soft light, plenty of calm space in the lower third for dialogue, no text, '
                'no letters, no logos, no watermark.')
 
+BATTLE_STYLE = ('Side-view stage backdrop for a close-up battle scene in a tactics game, seen from a low camera at '
+                'standing height, painterly ink and watercolor Three Kingdoms storybook style, warm muted palette, '
+                'the horizon a little above the middle, a broad flat open strip of ground across the whole lower '
+                'third with nothing standing on it, scenery kept to the background and the far left and right edges, '
+                'no people, no animals, no weapons, no text, no letters, no logos, no watermark.')
+
 LIUBEI = ('Liu Bei as a kind earnest handsome young man of about twenty-four with natural slightly long earlobes, '
           'gentle determined eyes, '
           'a black topknot tied with a plain dark cloth, a simple beige and green Han-dynasty robe with a light brown '
@@ -704,6 +710,24 @@ SCENES = [
                          'distance, dramatic clouds, no close-up people.'),
 ]
 
+# Backdrops for the battle scene, one for each kind of ground a blow can land on.
+BATTLE = [
+    ('battle', 'plain', 'An open grassy plain in northern China under a wide bright sky with soft clouds, a dirt road '
+                        'and trampled grass in the foreground, low rolling hills on the far horizon.'),
+    ('battle', 'forest', 'A clearing in an old pine and oak forest, tall dark trunks framing both edges, dappled light '
+                         'falling on a mossy leaf-covered forest floor in the foreground.'),
+    ('battle', 'mountain', 'A rocky mountain ridge high above misty valleys, jagged grey peaks and a few windswept pines '
+                           'behind, a flat stony ledge of packed earth in the foreground.'),
+    ('battle', 'river', 'The bank of a wide slow river, reeds and willows at the edges, the far shore low and hazy, a '
+                        'flat strip of wet sand and pebbles in the foreground.'),
+    ('battle', 'village', 'The edge of a small Han-dynasty farming village, thatched mud-brick houses and a wooden fence '
+                          'behind, a packed-earth village square in the foreground.'),
+    ('battle', 'castle', 'Before the tall grey stone wall and dark tiled gate tower of a Han-dynasty fortress, banners '
+                         'on the battlements, a flat paved stone approach in the foreground.'),
+    ('battle', 'camp', 'Inside an ancient army camp, rows of canvas tents, a wooden palisade and banner poles behind, a '
+                       'flat trodden dirt parade ground in the foreground.'),
+]
+
 
 def api_key():
     key = os.environ.get('OPENAI_API_KEY', '').strip()
@@ -720,7 +744,8 @@ def api_key():
     raise RuntimeError('OPENAI_API_KEY is not configured in the environment or .env.local.')
 
 
-STYLE = {'portraits': PORTRAIT_STYLE, 'units': SPRITE_STYLE, 'decor': DECOR_STYLE, 'scenes': SCENE_STYLE}
+STYLE = {'portraits': PORTRAIT_STYLE, 'units': SPRITE_STYLE, 'decor': DECOR_STYLE, 'scenes': SCENE_STYLE, 'battle': BATTLE_STYLE}
+WIDE = {'scenes', 'battle'}
 
 
 def prompt_for(entry):
@@ -737,7 +762,7 @@ def generate(entry, key, model, quality):
     if raw.is_file() and meta.is_file() and json.loads(meta.read_text()).get('fingerprint') == fingerprint:
         return entry, 'cached'
     body = {'model': model, 'prompt': prompt, 'n': 1, 'quality': quality, 'output_format': 'png'}
-    if folder == 'scenes':
+    if folder in WIDE:
         body.update(size='1536x1024', background='opaque')
     else:
         body.update(size='1024x1024', background='transparent')
@@ -781,7 +806,7 @@ def pack(entry):
     target = PUBLIC / folder
     target.mkdir(parents=True, exist_ok=True)
     out = target / f'{name}.webp'
-    if folder == 'scenes':
+    if folder in WIDE:
         Image.open(raw).convert('RGB').resize((1280, 853), Image.Resampling.LANCZOS).save(out, 'WEBP', quality=80, method=6)
         return out
     # Centre the figure in a square, standing on the bottom edge, so every
@@ -817,7 +842,7 @@ def main():
     parser.add_argument('--concurrency', type=int, default=5)
     parser.add_argument('--pack-only', action='store_true')
     args = parser.parse_args()
-    entries = PORTRAITS + SPRITES + DECOR + SCENES
+    entries = PORTRAITS + SPRITES + DECOR + SCENES + BATTLE
     if args.only:
         wanted = {item.strip() for item in args.only.split(',') if item.strip()}
         entries = [entry for entry in entries if entry[1] in wanted or f'{entry[0]}/{entry[1]}' in wanted]

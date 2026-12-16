@@ -5,6 +5,7 @@ import { career, hasOwnLine } from '../data/progression.js';
 import { GEAR, MAX_GEAR_LEVEL, SLOT_NAME, gearLabel, gearNeed, gearStats } from '../data/gear.js';
 import { BIND_SLOW, EQUIPS, ITEMS, SPELLS, SPELL_POWER, learnedSpells } from '../data/spells.js';
 import { MOMENTUM_MAX, TACTICS, tacticFor, tacticOf, tacticTitle } from '../data/tactics.js';
+import { artOf, backdropOf } from '../data/battleArts.js';
 import { enemyMoveRange, isAwake, tauntedBy, threatMap } from '../engine/ai.js';
 import {
   aiStep, attackUnit, canAct, canEvacuate, cancelMove, castSpell, commandable, duelEntry, duelFor, endPlayerPhase, escorted, evacuateUnit,
@@ -17,7 +18,8 @@ import { HEADING, WIND_ARROWS, WIND_NAMES, burnable, fireDanger, firesArrows } f
 import { play } from '../sound.js';
 import { GameSettings } from './GameAudio.jsx';
 import Duel from './Duel.jsx';
-import CombatScene from './CombatScene.jsx';
+import BattleScene from './BattleScene.jsx';
+import { groupExchanges } from './exchange.js';
 import TacticCutin from './TacticCutin.jsx';
 import { tileLooks } from './scenery.js';
 import Help, { KIND } from './Help.jsx';
@@ -195,7 +197,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
   }, []);
 
   // ─── Animating what an action did ───────────────────────────────────────
-  // Close-ups and portrait bands play unless the player turned them off or wants calm.
+  // Battle scenes and portrait bands play unless the player turned them off or wants calm.
   const cinema = useCallback(() => settings.cinema !== false && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
     && document.documentElement.dataset.egCalm !== 'true', [settings.cinema]);
   const tacticTip = useRef(settings.tacticTip);
@@ -212,7 +214,31 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       setScorch(painted.map(row => [...row]));
     };
     push();
-    for (const fx of next.fx || []) {
+    // One blow on the map, without the battle scene: a lunge, a flash, a number.
+    const strikeOnMap = async fx => {
+      const unit = find(fx.uid), target = find(fx.target);
+      if (!unit || !target) return;
+      focus(target);
+      // The two turn to face each other before the blow.
+      face(unit.uid, target.x - unit.x);
+      face(target.uid, unit.x - target.x);
+      const dx = Math.sign(target.x - unit.x), dy = Math.sign(target.y - unit.y);
+      setMotion({ [unit.uid]: { lunge: [dx, dy] } });
+      await wait(fx.duel ? 260 : 150);
+      target.hp = Math.max(0, target.hp - fx.dmg);
+      push();
+      setMotion({ [unit.uid]: { lunge: [dx, dy] }, [target.uid]: { hurt: true } });
+      float(target, fx.crit ? `${fx.dmg}!` : `${fx.dmg}`, fx.crit ? 'crit' : 'dmg');
+      if (fx.counter) float(unit, fx.spared ? '手下留情' : '反擊', 'note');
+      if (fx.follow) float(unit, '連斬', 'note');
+      else if (fx.flank) float(unit, `圍攻 +${Math.round(fx.flank * FLANK * 100)}%`, 'note');
+      if (fx.crit || fx.sweep) burst(target.x, target.y, 'slash');
+      play(fx.duel || fx.crit ? 'crit' : 'hit');
+      await wait(fx.counter ? 430 : fx.sweep ? 380 : 520);
+      setMotion({});
+    };
+    // A blow, its second cut and the counter play as one battle scene.
+    for (const fx of groupExchanges(next.fx || [])) {
       if (!mounted.current) return;
       const unit = fx.uid ? find(fx.uid) : null;
       const target = fx.target ? find(fx.target) : null;
@@ -243,14 +269,13 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           setMotion({});
           await wait(60);
           break;
-        case 'hit': {
-          if (!unit || !target) break;
-          focus(target);
-          // The two turn to face each other before the blow.
-          face(unit.uid, target.x - unit.x);
-          face(target.uid, unit.x - target.x);
-          // A sweep's blows land on the map, one after another, right after its band.
-          if (!fx.sweep && !rush.current && cinema()) {
+        case 'exchange': {
+          const striker = find(fx.uid), struck = find(fx.target);
+          if (!striker || !struck) break;
+          if (!rush.current && cinema()) {
+            focus(struck);
+            face(striker.uid, struck.x - striker.x);
+            face(struck.uid, striker.x - struck.x);
             await new Promise(resolve => {
               const done = () => {
                 if (sceneDone.current !== done) return;
@@ -259,36 +284,41 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
                 resolve();
               };
               sceneDone.current = done;
-              // A named officer's portrait sweeps in on their first blow of the
+              // A famous general's portrait cuts in on his first blow of the
               // battle and on every critical hit after that.
-              const cutin = !fx.counter && !fx.follow && !!bannerOf(unit, profile)
-                && (fx.crit || !introduced.current.has(unit.uid));
-              if (cutin) introduced.current.add(unit.uid);
-              const base = fx.follow ? 1150 : cutin ? 2400 : 1700;
-              setCinematic({ attacker: { ...unit }, defender: { ...target }, fx, cutin, duration: base / pace(), onDone: done });
+              const cutins = fx.beats.map(beat => {
+                const actor = find(beat.uid);
+                const cut = Boolean(actor) && !beat.counter && !beat.follow && artOf(actor).signature
+                  && (beat.crit || !introduced.current.has(actor.uid));
+                if (cut) introduced.current.add(actor.uid);
+                return cut;
+              });
+              // The enemy stands on the left, our side (and our allies) on the right.
+              const left = striker.side === 'enemy' ? striker : struck;
+              const right = left === striker ? struck : striker;
+              setCinematic({
+                left: { ...left }, right: { ...right }, beats: fx.beats, cutins, pace: pace(), seed: next.turn || 0,
+                terrain: backdropOf(terrainKey(next.map, struck.x, struck.y)), onDone: done,
+              });
             });
             if (!mounted.current) return;
-            target.hp = Math.max(0, target.hp - fx.dmg);
+            for (const beat of fx.beats) {
+              const hurt = find(beat.target);
+              if (hurt) hurt.hp = Math.max(0, hurt.hp - beat.dmg);
+            }
             push();
-            if (fx.spared) { float(unit, '手下留情', 'note'); await wait(450); }
+            const spared = fx.beats.find(beat => beat.spared);
+            if (spared) { float(find(spared.uid), '手下留情', 'note'); await wait(450); }
             break;
           }
-          const dx = Math.sign(target.x - unit.x), dy = Math.sign(target.y - unit.y);
-          setMotion({ [unit.uid]: { lunge: [dx, dy] } });
-          await wait(fx.duel ? 260 : 150);
-          target.hp = Math.max(0, target.hp - fx.dmg);
-          push();
-          setMotion({ [unit.uid]: { lunge: [dx, dy] }, [target.uid]: { hurt: true } });
-          float(target, fx.crit ? `${fx.dmg}!` : `${fx.dmg}`, fx.crit ? 'crit' : 'dmg');
-          if (fx.counter) float(unit, fx.spared ? '手下留情' : '反擊', 'note');
-          if (fx.follow) float(unit, '連斬', 'note');
-          else if (fx.flank) float(unit, `圍攻 +${Math.round(fx.flank * FLANK * 100)}%`, 'note');
-          if (fx.crit || fx.sweep) burst(target.x, target.y, 'slash');
-          play(fx.duel || fx.crit ? 'crit' : 'hit');
-          await wait(fx.counter ? 430 : fx.sweep ? 380 : 520);
-          setMotion({});
+          // Without the scene, each blow lands on the map in turn.
+          for (const beat of fx.beats) await strikeOnMap(beat);
           break;
         }
+        case 'hit':
+          // A sweep's blows land on the map, one after another, right after its band.
+          await strikeOnMap(fx);
+          break;
         case 'spell': {
           if (!unit || !target) break;
           focus(target);
@@ -1177,7 +1207,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
         <button type="button" className="sb-chip" onClick={() => setPanel('menu')} aria-label="選單">☰</button>
       </div>
       {computerTurn ? <button type="button" className={`sb-end-turn is-rush ${rushing ? 'is-on' : ''}`} aria-pressed={rushing} onClick={() => { play('select'); setRush(true); }}
-        title="這一輪友軍與敵軍的行動加快三倍，並略過攻防特寫">{rushing ? '快轉中' : '快轉'} <b aria-hidden="true">▶▶</b></button>
+        title="這一輪友軍與敵軍的行動加快三倍，並略過戰鬥演出">{rushing ? '快轉中' : '快轉'} <b aria-hidden="true">▶▶</b></button>
         : <button type="button" className={`sb-end-turn ${!idle.length && !busy ? 'is-ready' : ''}`} onClick={() => endTurn(false)} disabled={busy || state.phase !== 'player' || Boolean(state.outcome)}>結束回合</button>}
     </header>
 
@@ -1301,7 +1331,7 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
     </div>
 
     {banner && <div className={`sb-banner is-${banner.side} ${banner.big ? 'is-big' : ''}`}><div><b>{banner.title}</b>{banner.sub && <small>{banner.sub}</small>}</div></div>}
-    {cinematic && <CombatScene key={cinematic.attacker.uid + ':' + cinematic.defender.uid} {...cinematic} background={scenario.bg || 'daxing'} profile={profile}/>}
+    {cinematic && <BattleScene key={`${cinematic.left.uid}:${cinematic.right.uid}:${cinematic.beats.length}`} {...cinematic} profile={profile}/>}
     {banding && <TacticCutin key={banding.unit.uid} {...banding} profile={profile}/>}
     {dialog && <Dialog lines={dialog.lines} profile={profile} onDone={() => { const { resolve } = dialog; setDialog(null); resolve(); }}/>}
     {tip && <div className="sb-modal is-soft" onClick={() => { const { resolve } = tip; setTip(null); resolve(); }}>
