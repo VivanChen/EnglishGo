@@ -26,6 +26,21 @@ export const DAUNTLESS_MAX = 3;
 // Zhou Cang (trait 'bearer'), who carries Guan Yu's blade: next to Guan Yu his
 // attack and defence are up this much.
 export const BEARER = 0.15;
+// Xu Shu (trait 'insight'): he and ours within this reach guard this much better.
+export const INSIGHT = 0.1;
+export const INSIGHT_REACH = 2;
+// Cao Ren's eight-gate golden-lock formation (scenario.lock): the enemy inside
+// its ring guards this much better, until it is broken (state.lock.broken).
+export const LOCK = 0.3;
+// Who guards `unit` with his foresight (trait 'insight'), if anyone does.
+export const foresightOf = (state, unit) => living(state).find(other => other.trait === 'insight' && other.side === unit.side
+  && manhattan(other, unit) <= INSIGHT_REACH) || null;
+export const locked = (state, unit) => {
+  const lock = state.lock;
+  if (!lock || lock.broken || unit.side !== 'enemy') return false;
+  const [x1, y1, x2, y2] = lock.rect;
+  return unit.x >= x1 && unit.x <= x2 && unit.y >= y1 && unit.y <= y2;
+};
 // Qu Yi's crossbowmen behind their great shields (trait 'pavise'): arrows do
 // this much less to them, and their bolts this much more to horsemen.
 export const PAVISE = { arrows: 0.5, horse: 0.2 };
@@ -219,6 +234,8 @@ export function effective(state, unit) {
     atkScale += BEARER;
     defScale += BEARER;
   }
+  if (foresightOf(state, unit)) defScale += INSIGHT;
+  if (locked(state, unit)) defScale += LOCK;
   atk *= atkScale;
   def *= defScale;
   if (cls.trait === 'formation') {

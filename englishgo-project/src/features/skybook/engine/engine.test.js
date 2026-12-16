@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANXI, BAIMA, BEIHAI, DAXING, GUANGZONG, GUCHENG, HULAO, JIEJI, JIEQIAO, LIUDAI, OPENSIDE, PANHE, PENGCHENG, QINGZHOU, QUYANG, RANGSHAN, SISHUI, TUSHAN, WANCHENG, WUGUAN, XIAOPEI_FLOOD, XIAPI, XUYI, XUZHOU, YANJIN, YEZOU, YINGCHUAN, YUYANG, ZHUANCHENG, ZHUO,
+  ANXI, BAIMA, BAMEN, BEIHAI, DAXING, GUANGZONG, GUCHENG, HULAO, JIANGXIA, JIEJI, JIEQIAO, LIUDAI, OPENSIDE, PANHE, PENGCHENG, QINGZHOU, QUYANG, RANGSHAN, SISHUI, TANXI, TUSHAN, WANCHENG, WUGUAN, XIAOPEI_FLOOD, XIAPI, XUYI, XUZHOU, YANJIN, YEZOU, YINGCHUAN, YUYANG, ZHUANCHENG, ZHUO,
 } from '../data/scenarios.js';
 import { MOMENTUM_MAX } from '../data/tactics.js';
 import { CAMPAIGN, SEALS, sealsLitAt, sealsLitBy } from '../data/story.js';
@@ -598,14 +598,16 @@ describe('qingzhou', () => {
       'story:redhare', 'briefing:baima', 'battle:baima', 'story:whitehorse', 'briefing:yanjin', 'battle:yanjin', 'story:warbanner',
       'story:sealgold', 'briefing:wuguan', 'battle:wuguan', 'story:ferry',
       'story:wolong', 'briefing:gucheng', 'battle:gucheng', 'story:drums',
-      'story:runan', 'briefing:rangshan', 'battle:rangshan', 'story:trapped', 'briefing:yezou', 'battle:yezou', 'story:jingzhou', 'end:chapter15',
+      'story:runan', 'briefing:rangshan', 'battle:rangshan', 'story:trapped', 'briefing:yezou', 'battle:yezou', 'story:jingzhou',
+      'story:zhangwu', 'briefing:jiangxia', 'battle:jiangxia', 'story:dilu', 'briefing:tanxi', 'battle:tanxi', 'story:shuijing',
+      'story:danfu', 'briefing:bamen', 'battle:bamen', 'story:jianzhuge', 'end:chapter17',
     ]);
     expect(weaponsForBattle('qingzhou')).toHaveLength(3);
     expect(heroStageAt(ids.indexOf('battle:qingzhou'))).toBe(2);
   });
 
   it('keeps every scenario’s units and marked tiles valid', () => {
-    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD, JIEJI, ZHUANCHENG, LIUDAI, TUSHAN, BAIMA, YANJIN, WUGUAN, GUCHENG, RANGSHAN, YEZOU]) {
+    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD, JIEJI, ZHUANCHENG, LIUDAI, TUSHAN, BAIMA, YANJIN, WUGUAN, GUCHENG, RANGSHAN, YEZOU, JIANGXIA, TANXI, BAMEN]) {
       const map = parseMap(scenario.map);
       const spawns = scenario.events.flatMap(event => event.do.flatMap(step => step.spawn || []));
       for (const entry of [...scenario.deploy, ...scenario.enemies, ...(scenario.reserve || []), ...spawns]) expect(UNITS[entry.id], entry.id).toBeTruthy();
@@ -1180,8 +1182,10 @@ describe('balance', () => {
     baima: { easy: 4, normal: 4, hard: 2 }, yanjin: { easy: 5, normal: 4, hard: 0 }, wuguan: { easy: 5, normal: 5, hard: 0 },
     // Guan Yu rides off alone for Cai Yang's head; a lost duel there can cost him.
     gucheng: { easy: 5, normal: 3, hard: 3 }, rangshan: { easy: 5, normal: 5, hard: 0 }, yezou: { easy: 5, normal: 5, hard: 1 },
+    // The bot never breaks the golden lock; it grinds through the ring instead.
+    jiangxia: { easy: 5, normal: 5, hard: 4 }, tanxi: { easy: 5, normal: 5, hard: 5 }, bamen: { easy: 5, normal: 5, hard: 3 },
   };
-  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD, JIEJI, ZHUANCHENG, LIUDAI, TUSHAN, BAIMA, YANJIN, WUGUAN, GUCHENG, RANGSHAN, YEZOU]) {
+  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD, JIEJI, ZHUANCHENG, LIUDAI, TUSHAN, BAIMA, YANJIN, WUGUAN, GUCHENG, RANGSHAN, YEZOU, JIANGXIA, TANXI, BAMEN]) {
     for (const difficulty of ['easy', 'normal', 'hard']) {
       it(`${scenario.id} on ${difficulty} ends cleanly`, () => {
         const runs = [100, 107, 114, 121, 128, 135].map(seed => autoPlay(scenario, { difficulty, seed }));

@@ -32,11 +32,11 @@ const walk = (state, id, from, to) => {
 const live = (state, id) => state.units.find(unit => unit.id === id && !unit.out);
 
 describe('chapter 15', () => {
-  it('runs from the feast at Gucheng through Rangshan to Jingzhou, and ends there', () => {
+  it('runs from the feast at Gucheng through Rangshan to Jingzhou', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
-    expect(ids.slice(ids.indexOf('story:drums'))).toEqual([
+    expect(ids.slice(ids.indexOf('story:drums'), ids.indexOf('story:jingzhou') + 1)).toEqual([
       'story:drums', 'story:runan', 'briefing:rangshan', 'battle:rangshan', 'story:trapped',
-      'briefing:yezou', 'battle:yezou', 'story:jingzhou', 'end:chapter15',
+      'briefing:yezou', 'battle:yezou', 'story:jingzhou',
     ]);
   });
 

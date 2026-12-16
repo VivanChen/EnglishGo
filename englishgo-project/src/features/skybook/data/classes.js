@@ -11,7 +11,8 @@ export const TERRAIN = {
   forest: { name: '樹林', en: 'Forest', cost: { foot: 2, horse: 3 }, def: 0.2, fire: 1.3, burn: true },
   hill: { name: '丘陵', en: 'Hill', cost: { foot: 2, horse: 2 }, def: 0.15, fire: 1, high: true },
   mountain: { name: '山地', en: 'Mountain', cost: { foot: 3, horse: null }, def: 0.3, fire: 1, high: true },
-  river: { name: '河流', en: 'River', cost: { foot: null, horse: null }, def: 0, fire: 0.6 },
+  // Nobody wades a river, but the Dilu (move type 'dilu') leaps it.
+  river: { name: '河流', en: 'River', cost: { foot: null, horse: null, dilu: 2 }, def: 0, fire: 0.6 },
   ford: { name: '淺灘', en: 'Shallows', cost: { foot: 3, horse: 2 }, def: -0.1, fire: 0.6 },
   bridge: { name: '木橋', en: 'Bridge', cost: { foot: 1, horse: 1 }, def: 0, fire: 0.8 },
   // Raiders (ai 'plunder') go for any ground with `loot`, and leave it as that terrain.
@@ -42,6 +43,13 @@ export const TERRAIN = {
   roof: { name: '屋頂', en: 'Rooftop', cost: { foot: 2, horse: 3, hare: 2 }, def: 0.1, fire: 0.7 },
   // A supply wagon left on the road (Yanjin): raiders strip it bare and leave the road.
   wagon: { name: '輜重車', en: 'Supply Wagon', cost: { foot: 2, horse: 2 }, def: 0.15, fire: 1.2, loot: 'road' },
+};
+
+// Horses of note an officer may ride (a scenario's deploy `mount`): each gives
+// +MOUNT_MOV and its own move type (engine/grid.js stepCost).
+export const MOUNTS = {
+  redhare: { name: '赤兔馬', short: '赤', move: 'hare', text: '渡過洪水如走平地' },
+  dilu: { name: '的盧', short: '盧', move: 'dilu', text: '能一躍跳過河流（每格河流移動力 2）' },
 };
 
 // One character per tile in a scenario's map rows.
@@ -135,6 +143,7 @@ export const TRAITS = {
   climb: { name: '先登', en: 'First up the Wall', text: '江東猛虎，攻城總是第一個爬上城頭。能攀爬城牆（每格移動力 2），站在城頭上防禦 +25%。' },
   deadeye: { name: '神射', en: 'Deadeye', text: '東萊太史慈，箭無虛發：射程 +1（2～3 格），射出的箭不受地形防禦影響。' },
   bearer: { name: '扛刀', en: 'Blade Bearer', text: '周倉一輩子替關羽扛著青龍刀：站在關羽身旁時，攻擊、防禦 +15%。' },
+  insight: { name: '料敵機先', en: 'Foresight', text: '單福看得穿敵人的每一步：他自己和身旁 2 格內的友軍，防禦 +10%。' },
   dauntless: { name: '一身是膽', en: 'Dauntless', text: '常山趙子龍，越是被敵人包圍越勇猛：身旁每有一名敵軍，攻擊、防禦 +10%（最多 +30%）。' },
   pavise: { name: '大櫓強弩', en: 'Pavise', text: '麴義的「先登死士」：躲在大盾後面，弓箭只能造成一半傷害；強弩專射戰馬，對騎兵傷害再 +20%。讓步兵貼上去打，或用天書策略！' },
   brace: { name: '長戟拒馬', en: 'Halberd Wall', text: '紀靈的長戟兵把長戟斜斜朝外架起：騎兵打他們傷害 −35%，他們打騎兵（包括反擊）傷害 +35%。讓步兵、弓兵去對付，或用天書策略！' },

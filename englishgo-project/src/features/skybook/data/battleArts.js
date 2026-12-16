@@ -144,6 +144,30 @@ export const SIGNATURES = {
     move: '破營突刺', en: 'Camp-breaker Thrust', color: '#c98a6a', vfx: ['thrusts', 'ring'], hits: 2, style: 'charge',
     cry: ['高覽來也！', '大耳賊，哪裡走！'], crit: ['刺穿你！'], hurt: ['可惡……！'],
   },
+  張武: {
+    move: '躍馬突槍', en: 'Leaping Lance', color: '#b58ad8', vfx: ['thrusts', 'ring'], hits: 2, style: 'charge',
+    cry: ['我這匹馬，天下第一！', '江夏是我的地盤！'], crit: ['刺穿你！'], hurt: ['好險……！'],
+  },
+  陳孫: {
+    move: '奪馬劈斬', en: 'Horse-thief Hack', color: '#a07ab8', vfx: ['slash'], hits: 1, style: 'charge', weight: 'heavy',
+    cry: ['把那匹馬還來！', '殺啊！'], crit: ['砍死你！'], hurt: ['哎喲！'],
+  },
+  蔡瑁: {
+    move: '襄陽槍', en: 'Xiangyang Spear', color: '#9a7ac8', vfx: ['thrusts', 'cross'], hits: 2, style: 'charge',
+    cry: ['劉備，你走不了了！', '在荊州，是我蔡家說了算！'], crit: ['拿下！'], hurt: ['可惡……！'],
+  },
+  單福: {
+    move: '擊劍破陣', en: 'Formation-breaking Sword', color: '#8fd0ff', vfx: ['cross', 'ghosts'], hits: 3, style: 'dash',
+    cry: ['陣有生門，人有破綻！', '單福在此！'], crit: ['看穿了！'], hurt: ['這一招……我料到了。'],
+  },
+  曹仁: {
+    move: '金鎖大刀', en: 'Golden-lock Saber', color: '#c8a84a', vfx: ['slash', 'quake'], hits: 1, style: 'charge', weight: 'heavy',
+    cry: ['曹子孝在此！', '我的金鎖陣，誰破得了？'], crit: ['斬！'], hurt: ['……有點本事。'],
+  },
+  李典: {
+    move: '儒將長戟', en: 'Scholar\'s Halberd', color: '#7fa2c8', vfx: ['thrusts'], hits: 2, style: 'dash',
+    cry: ['李曼成在此！', '穩住陣腳！'], crit: ['破綻在這！'], hurt: ['果然不能小看……'],
+  },
 };
 
 // A tactic's effects over its band, in its owner's colour.

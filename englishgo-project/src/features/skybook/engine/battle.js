@@ -2,7 +2,7 @@
 // one (the input is never changed) with `fx` listing what happened, in
 // order, for the screen to animate. Scenario scripts (events, objectives)
 // live in data/scenarios.js and are looked up by the battle's id.
-import { CLASSES, TERRAIN } from '../data/classes.js';
+import { CLASSES, MOUNTS, TERRAIN } from '../data/classes.js';
 import { SCENARIOS } from '../data/scenarios.js';
 import { EQUIPS, ITEMS, SPELLS } from '../data/spells.js';
 import { MOMENTUM, MOMENTUM_MAX, TACTIC_LEVELS, tacticFor, tacticOf } from '../data/tactics.js';
@@ -55,6 +55,8 @@ export function createBattle(scenario, {
     altars: scenario.sorcery ? scenario.sorcery.altars.map(spot => ({ x: spot.x, y: spot.y, broken: false })) : null,
     // The gap left open for fleeing rebels (ai type 'flee'): they leave the field there.
     escape: scenario.escape ? scenario.escape.map(spot => ({ x: spot.x, y: spot.y })) : null,
+    // A formation that shields the enemy inside its ring (scenario.lock) until it is broken.
+    lock: scenario.lock ? { rect: [...scenario.lock.rect], broken: false } : null,
     // A river held back by a dike (scenario.flood): `open` is the turn it broke,
     // `by` who broke it (null when the order came from outside), `raised` the
     // turn the water last rose.
@@ -129,8 +131,9 @@ function addUnit(state, entry) {
   const spot = unitAt(state, entry.x, entry.y) ? freeTileNear(state, entry.x, entry.y, template.move || cls.move) : { x: entry.x, y: entry.y };
   const unit = {
     uid: `u${state.nextUid++}`, id: entry.id, tag: entry.tag || entry.id, side: entry.side,
-    // `mount` puts an officer on a horse of note: the Red Hare, which Cao Cao gave Guan Yu.
-    cls: template.cls, move: entry.mount ? 'hare' : template.move || cls.move, trait: template.trait || null, heroStage,
+    // `mount` puts an officer on a horse of note (data/classes.js MOUNTS): the Red
+    // Hare, which Cao Cao gave Guan Yu, or the Dilu, which leaps a stream.
+    cls: template.cls, move: entry.mount ? MOUNTS[entry.mount]?.move || 'hare' : template.move || cls.move, trait: template.trait || null, heroStage,
     ...(entry.mount ? { mount: entry.mount } : {}),
     name: template.name, title: template.title || cls.name, lv, exp: entry.exp || 0,
     // `wounded` starts a unit with that share of its troops (a routed general).
@@ -307,6 +310,8 @@ function applyStep(state, step) {
   // Sets the given spots alight (scenario.fire), as a fire arrow would, but
   // never under one of our own.
   if (step.ignite) ignite(state, step.ignite.filter(spot => unitAt(state, spot.x, spot.y)?.side !== 'player'));
+  // Breaks the formation (scenario.lock): its ring shields nobody now.
+  if (step.unlock && state.lock) state.lock.broken = true;
   if (step.flag) { state.flags[step.flag] = true; runEvents(state, { flag: step.flag }); }
   if (step.win) setOutcome(state, 'victory', step.win === true ? '' : step.win);
   if (step.lose) setOutcome(state, 'defeat', step.lose === true ? '' : step.lose);

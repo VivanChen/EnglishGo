@@ -26,6 +26,8 @@ export function stepCost(map, x, y, move) {
   const { cost } = terrainAt(map, x, y);
   if (move === 'climb') return cost.climb ?? cost.foot ?? null;
   if (move === 'hare') return (cost.hare !== undefined ? cost.hare : cost.horse) ?? null;
+  // The Dilu rides like any horse, and leaps what lists a `dilu` cost (a river).
+  if (move === 'dilu') return (cost.dilu !== undefined ? cost.dilu : cost.horse) ?? null;
   return cost[move] ?? null;
 }
 

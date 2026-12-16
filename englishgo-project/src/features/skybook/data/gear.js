@@ -285,6 +285,28 @@ export const GEAR = {
     name: '倚天劍', en: "Cao Cao's Yitian Sword", kind: 'sword', atk: 3, crit: 0.1, from: 'caocao_sk',
     text: '曹操有兩把寶劍：一把叫青釭，交給了隨從夏侯恩；另一把就是倚天，他一直佩在自己身上。暴擊率 +10%。',
   },
+  // Chapter 16: the Jiangxia rebels, and Cai Mao of Xiangyang.
+  jiangxiaSpear: {
+    name: '江夏長槍', en: "Zhang Wu's Spear", kind: 'spear', atk: 3, crit: 0.05, from: 'zhangwu',
+    text: '張武騎著一匹好馬，拿著這把槍在江夏作亂。可是大家都只記得那匹馬——額頭上有一顆白星的「的盧」。暴擊率 +5%。',
+  },
+  chuRhinoMail: {
+    name: '楚犀甲', en: "Chen Sun's Rhino Hide", kind: 'mail', def: 5, from: 'chensun',
+    text: '用犀牛皮做成的鎧甲。古時候楚國的士兵穿著犀甲，連刀槍都刺不太進去。陳孫一直把它當成寶貝。',
+  },
+  xiangyangSpear: {
+    name: '襄陽長槍', en: "Cai Mao's Spear", kind: 'spear', atk: 3, crit: 0.1, from: 'caimao',
+    text: '蔡家是襄陽最有勢力的大家族，連劉表的夫人都姓蔡。蔡瑁拿著這把槍，在荊州說一不二。暴擊率 +10%。',
+  },
+  // Chapter 17: Cao Ren and Li Dian at the golden-lock formation.
+  ironWallMail: {
+    name: '鐵壁鎧', en: "Cao Ren's Iron Wall", kind: 'mail', def: 7, from: 'caoren',
+    text: '曹仁最會守城，後來守江陵、守樊城，都讓敵人攻不下來。他的鎧甲又厚又重，像一道鐵牆。',
+  },
+  scholarMail: {
+    name: '儒將鎧', en: "Li Dian's Scholar Mail", kind: 'mail', def: 5, int: 1, from: 'lidian',
+    text: '李典年輕時就愛讀書，打仗也從不莽撞。他早就勸曹仁別把八門金鎖陣看得太牢靠——可惜曹仁不聽。策略力 +1。',
+  },
 };
 
 export const slotOf = item => GEAR_KINDS[GEAR[item]?.kind]?.slot || null;

@@ -677,6 +677,75 @@ export const UNITS = {
     abilities: { strength: 46, leadership: 20, intelligence: 10 },
     sprite: 'paper_soldier', portrait: 'taoist',
   },
+  // Chapter 16: Jingzhou. The Jiangxia rebels (Zhang Wu rides the Dilu), Liu
+  // Biao's own Jingzhou army, and Cai Mao, who wants Liu Bei dead.
+  zhangwu: {
+    name: '張武', title: '江夏叛將', cls: 'cavalry', lv: 35, general: true, boss: true, hpBonus: 40,
+    abilities: { strength: 80, leadership: 58, intelligence: 40 },
+    sprite: 'zhangwu', portrait: 'zhangwu',
+  },
+  chensun: {
+    name: '陳孫', title: '江夏叛將', cls: 'cavalry', lv: 34, general: true, hpBonus: 34,
+    abilities: { strength: 76, leadership: 52, intelligence: 36 },
+    sprite: 'chensun', portrait: 'chensun',
+  },
+  jx_soldier: {
+    name: '江夏叛兵', title: '步兵', generic: true, cls: 'infantry', hpBonus: -4,
+    abilities: { strength: 54, leadership: 42, intelligence: 30 },
+    sprite: 'jz_soldier', portrait: 'jz_soldier',
+  },
+  jx_rider: {
+    name: '江夏叛騎', title: '騎兵', generic: true, cls: 'cavalry', hpBonus: -6,
+    abilities: { strength: 58, leadership: 40, intelligence: 28 },
+    sprite: 'jz_rider', portrait: 'jz_soldier',
+  },
+  jx_archer: {
+    name: '江夏叛弓手', title: '弓兵', generic: true, cls: 'archer', hpBonus: -6,
+    abilities: { strength: 52, leadership: 40, intelligence: 32 },
+    sprite: 'jz_archer', portrait: 'jz_soldier',
+  },
+  jz_soldier: {
+    name: '荊州步兵', title: '步兵', generic: true, cls: 'infantry', hpBonus: -2,
+    abilities: { strength: 56, leadership: 48, intelligence: 36 },
+    sprite: 'jz_soldier', portrait: 'jz_soldier',
+  },
+  jz_rider: {
+    name: '荊州騎兵', title: '騎兵', generic: true, cls: 'cavalry', hpBonus: -4,
+    abilities: { strength: 60, leadership: 46, intelligence: 34 },
+    sprite: 'jz_rider', portrait: 'jz_soldier',
+  },
+  jz_archer: {
+    name: '荊州弓手', title: '弓兵', generic: true, cls: 'archer', hpBonus: -4,
+    abilities: { strength: 54, leadership: 44, intelligence: 38 },
+    sprite: 'jz_archer', portrait: 'jz_soldier',
+  },
+  caimao: {
+    name: '蔡瑁', zi: '德珪', title: '荊州大將', cls: 'cavalry', lv: 36, general: true, boss: true, hpBonus: 46,
+    abilities: { strength: 70, leadership: 80, intelligence: 72 },
+    sprite: 'caimao', portrait: 'caimao',
+  },
+  // Chapter 17: Xu Shu, who comes to Xinye calling himself Shan Fu, and Cao
+  // Ren and Li Dian with their eight-gate golden-lock formation.
+  xushu: {
+    name: '單福', title: '新野軍師', cls: 'infantry', trait: 'insight', lv: 34, hpBonus: 6,
+    abilities: { strength: 70, leadership: 86, intelligence: 93 },
+    promotions: [
+      { name: '擊劍遊俠', gains: { atk: 2, def: 1 } }, { name: '潁川名士', gains: { atk: 1, def: 2 } },
+      { name: '新野軍師', gains: { atk: 2, def: 2 } }, { name: '破陣奇才', gains: { atk: 3, def: 2 } },
+      { name: '元直先生', gains: { atk: 3, def: 3 } },
+    ],
+    sprite: 'xushu', portrait: 'xushu',
+  },
+  caoren: {
+    name: '曹仁', zi: '子孝', title: '曹軍大將', cls: 'cavalry', lv: 37, general: true, boss: true, hpBonus: 60,
+    abilities: { strength: 84, leadership: 88, intelligence: 64 },
+    sprite: 'caoren', portrait: 'caoren',
+  },
+  lidian: {
+    name: '李典', zi: '曼成', title: '曹軍副將', cls: 'infantry', lv: 35, general: true, hpBonus: 36,
+    abilities: { strength: 72, leadership: 80, intelligence: 78 },
+    sprite: 'lidian', portrait: 'lidian',
+  },
 };
 
 // Speakers in story scenes who never appear as units.
@@ -720,4 +789,8 @@ export const SPEAKERS = {
   peiyuanshao: { name: '裴元紹', portrait: 'rebel' },
   guanding: { name: '關定', portrait: 'villager' },
   liubiao: { name: '劉表', portrait: 'liubiao' },
+  yiji: { name: '伊籍', portrait: 'yiji' },
+  simahui: { name: '司馬徽', portrait: 'simahui' },
+  // Shan Fu, once he owns to his true name.
+  xushu_real: { name: '徐庶', portrait: 'xushu' },
 };

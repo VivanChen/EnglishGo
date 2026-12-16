@@ -176,6 +176,20 @@ export const EQUIPS = {
     name: '昆陽隕石', en: 'The Kunyang Star', text: '兩百年前，光武帝劉秀在昆陽被王莽的四十多萬大軍圍住，手下只有幾千人。那天有一顆流星墜進敵營，接著狂風暴雨，劉秀帶著三千敢死之士衝進去，以少勝多，打垮了王莽的大軍。攻擊 +2；兵力低於一半時，攻擊、防禦再 +12%。',
     source: '在南邊山口旁的昆陽古戰場結束行動', atk: 2, lastStand: 0.12,
   },
+  // Chapter 16.
+  boyaZither: {
+    name: '高山流水琴', en: "Boya's Zither", text: '春秋時候，伯牙很會彈琴，只有一個叫鍾子期的樵夫聽得懂：伯牙想著高山，子期就說「好高的山啊」；伯牙想著流水，子期就說「好大的水啊」。後來子期死了，伯牙摔斷琴弦，一輩子不再彈琴。這就是「知音」的由來。策略力 +2、防禦 +1；我方回合開始時，若身旁有友軍，恢復 5 點兵力。',
+    source: '在江夏東北的古琴臺結束行動', int: 2, def: 1, adjacentHeal: 5,
+  },
+  bianheJade: {
+    name: '荊山璞玉', en: "Bian He's Jade", text: '楚國人卞和在荊山找到一塊石頭，說裡面藏著美玉。兩位楚王都說那只是石頭，砍斷了他的雙腳。到了第三位楚王，叫人剖開石頭——裡面真的是一塊絕世美玉，就是「和氏璧」。後來它被刻成了傳國玉璽。防禦 +3、策略力 +1。',
+    source: '在檀溪東北的荊山腳下結束行動', def: 3, int: 1,
+  },
+  // Chapter 17.
+  fanliSkiff: {
+    name: '范蠡扁舟', en: "Fan Li's Skiff", text: '南陽宛人范蠡，幫越王句踐打敗了吳國。大功告成以後，他不要官位，駕著一葉小船悄悄離開，後來做生意致富，大家叫他「陶朱公」。攻擊 +1、防禦 +1、移動力 +1。',
+    source: '在八門陣西南的白河渡口結束行動', atk: 1, def: 1, mov: 1,
+  },
 };
 
 export const learnedSpells = lv => Object.entries(SPELLS).filter(([, spell]) => spell.learn <= lv).map(([id]) => id);

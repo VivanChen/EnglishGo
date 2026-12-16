@@ -331,6 +331,33 @@ LIUBIAO = ('Liu Biao, the governor of Jingzhou, a dignified elegant elderly gent
            'face, a long silvery beard, gentle but hesitant eyes, a tall black official\'s cap and a rich purple and gold '
            'brocade robe')
 
+# Chapter 16: Jingzhou. The Jiangxia rebels Zhang Wu (on the Dilu horse) and
+# Chen Sun, Liu Biao's Jingzhou army, Cai Mao who plots at Xiangyang, Yi Ji who
+# warns Liu Bei, and the hermit Sima Hui, the Water Mirror. Chapter 17: Xu Shu
+# (calling himself Shan Fu), and Cao Ren and Li Dian with their eight-gate formation.
+ZHANGWU = ('Zhang Wu, an arrogant swaggering rebel general of Jiangxia of about thirty-five with a proud sneering face, '
+           'a short pointed black beard, dark purple lamellar armor with tarnished bronze trim, a purple headscarf')
+CHENSUN = ('Chen Sun, a burly greedy rebel captain of Jiangxia of about forty with a coarse heavy face, a thick bristly '
+           'black beard and small greedy eyes, dented dark purple-trimmed iron armor, a purple headscarf')
+JZSOLDIER = ('A soldier of the Jingzhou army in dark purple-brown lacquered leather armor with a purple headscarf, a '
+             'stern face')
+CAIMAO = ('Cai Mao, a scheming haughty Jingzhou commander of about forty with a thin sharp face, narrow suspicious eyes, '
+          'a neat black mustache, rich dark purple scale armor with gold trim over a purple robe, a black helmet with a '
+          'purple crest')
+YIJI = ('Yi Ji, a gentle honest Jingzhou scholar-official of about thirty-five with a kind clever face, a short neat '
+        'black beard and worried earnest eyes, a black scholar\'s cap and a plain blue-grey robe')
+SIMAHUI = ('Sima Hui, the hermit sage called the Water Mirror, a serene old scholar of about sixty with a long flowing '
+           'white beard, bright amused wise eyes and a gentle smile, a simple undyed hemp robe, a plain cloth cap, '
+           'holding a smooth wooden walking staff')
+XUSHU = ('Xu Shu, a lean upright scholar-swordsman of about thirty with a sharp intelligent face, a short black beard, '
+         'steady earnest eyes, a dark blue silk headscarf, a plain dark blue scholar\'s robe with a straight sword '
+         'belted at his side')
+CAOREN = ('Cao Ren, Cao Cao\'s tough cousin, a steady veteran general of about forty with a square stern face, a thick '
+          'short black beard, heavy black iron lamellar armor with dark blue trim and a black cape, a black iron helmet '
+          'with a red plume')
+LIDIAN = ('Li Dian, a calm thoughtful young Cao Cao general of about thirty with a refined scholarly face and a neat '
+          'short beard, black lamellar armor over a dark blue robe, a black iron helmet')
+
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
     ('portraits', 'guanyu', GUANYU + '.'),
@@ -435,6 +462,15 @@ PORTRAITS = [
     ('portraits', 'gaolan', GAOLAN + '.'),
     ('portraits', 'sunqian', SUNQIAN + '.'),
     ('portraits', 'liubiao', LIUBIAO + '.'),
+    ('portraits', 'zhangwu', ZHANGWU + '.'),
+    ('portraits', 'chensun', CHENSUN + '.'),
+    ('portraits', 'jz_soldier', JZSOLDIER + '.'),
+    ('portraits', 'caimao', CAIMAO + '.'),
+    ('portraits', 'yiji', YIJI + '.'),
+    ('portraits', 'simahui', SIMAHUI + '.'),
+    ('portraits', 'xushu', XUSHU + '.'),
+    ('portraits', 'caoren', CAOREN + '.'),
+    ('portraits', 'lidian', LIDIAN + '.'),
     ('portraits', 'bianxi', BIANXI + '.'),
     ('portraits', 'puqing', PUQING + '.'),
 ]
@@ -566,6 +602,16 @@ SPRITES = [
     ('units', 'gongdu', GONGDU + ', on foot, holding a broad saber.'),
     ('units', 'zhanghe', ZHANGHE + ', riding a grey warhorse and holding a long spear.'),
     ('units', 'gaolan', GAOLAN + ', riding a dark brown warhorse and holding a long heavy spear.'),
+    ('units', 'zhangwu', ZHANGWU + ', riding a magnificent dark horse with a white star on its forehead and holding a long '
+                         'spear.'),
+    ('units', 'chensun', CHENSUN + ', riding a brown warhorse and holding a heavy glaive.'),
+    ('units', 'jz_soldier', JZSOLDIER + ', holding a long spear and a purple round shield.'),
+    ('units', 'jz_rider', JZSOLDIER + ', riding a dark bay warhorse and holding a long lance.'),
+    ('units', 'jz_archer', JZSOLDIER + ', drawing a longbow.'),
+    ('units', 'caimao', CAIMAO + ', riding a black warhorse and holding a long saber.'),
+    ('units', 'xushu', XUSHU + ', on foot, holding his straight sword ready, a scroll tucked in his belt.'),
+    ('units', 'caoren', CAOREN + ', riding a black warhorse and holding a heavy broad-bladed saber.'),
+    ('units', 'lidian', LIDIAN + ', on foot, holding a long halberd.'),
 ]
 
 DECOR = [
@@ -775,6 +821,28 @@ SCENES = [
     ('scenes', 'jingzhou', 'The great walled city of Xiangyang in Jingzhou beside the broad blue Han river: high grey '
                            'walls, a grand gate tower with purple banners, boats on the river, green hills and fields, '
                            'warm golden afternoon light, no close-up people.'),
+    ('scenes', 'jiangxia', 'The marshy river country of Jiangxia: a wide river with reeds and a wooden bridge, a rebel '
+                           'stockade with purple banners on the far bank, thatched villages on the near bank with smoke '
+                           'rising from one of them, a grey cloudy sky, no close-up people.'),
+    ('scenes', 'xiangyang', 'Inside the hall of a grand Han-dynasty government compound during a banquet: long low '
+                            'tables with food and wine cups, purple silk hangings, red pillars and lanterns, the dark '
+                            'shapes of armed guards half hidden behind folding screens, a tense quiet mood, no close-up '
+                            'people.'),
+    ('scenes', 'tanxi', 'The Tan Stream near Xiangyang at sunset: a wide rushing muddy stream at the foot of steep '
+                        'banks, a small distant lone horseman on a dark horse leaping high over the water toward the far '
+                        'bank with spray flying, tiny soldiers with torches on the near bank, a dramatic orange sky.'),
+    ('scenes', 'shuijing', 'The quiet country home of the hermit Water Mirror: a bamboo grove and old pines around a '
+                           'simple thatched hall, a small stream with a wooden footbridge, a white crane in the garden, '
+                           'soft moonlight and a warm lamp glowing in the window, no close-up people.'),
+    ('scenes', 'xinye', 'The small county town of Xinye on a green plain: low earthen walls, a modest gate tower with '
+                        'green banners, a busy little market street inside, farmland and a river beyond, clear morning '
+                        'light, no close-up people.'),
+    ('scenes', 'bamen', 'A vast eight-sided battle formation of Cao Cao\'s army on a wide plain seen from a hilltop: rows '
+                        'of shields and spears with eight gaps like gates, black and dark blue banners, a big command '
+                        'flag in the centre, dust and morning haze, no close-up people.'),
+    ('scenes', 'farewell', 'A long country road lined with tall trees on a misty autumn morning: a lone rider growing '
+                           'small in the distance, a few mounted figures waiting far behind on a low rise, falling '
+                           'yellow leaves, a quiet sad mood, no close-up people.'),
 ]
 
 # Backdrops for the battle scene, one for each kind of ground a blow can land on.

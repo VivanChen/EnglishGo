@@ -6183,10 +6183,563 @@ export const YEZOU = {
   },
 };
 
+// ─── 第十六章 · 江夏討賊 ────────────────────────────────────────────────────
+// Zhang Wu and Chen Sun rise at Jiangxia and rob the villages. A river runs
+// down the middle of the field, crossed only by a bridge in the north and a
+// ford in the south, but Zhang Wu rides the Dilu (mount 'dilu'), which leaps
+// it anywhere. Rebel riders (ai 'plunder') come round on turn 2 for the
+// villages on our side. Zhao Yun may meet Zhang Wu in single combat and win
+// the horse; when Zhang Wu falls Chen Sun rides out to take it back.
+const JIANGXIA_SWIFT = 8;
+const JIANGXIA_VILLAGES = state => state.stats.plundered === 0;
+const JIANGXIA_FEIDE = state => state.stats.downedBy?.chensun === 'zhangfei';
+export const JIANGXIA = {
+  id: 'jiangxia',
+  chapter: '第十六章',
+  title: '江夏討賊',
+  en: 'Rebels at Jiangxia',
+  bg: 'jiangxia',
+  map: [
+    'mmf..f.~..f.hmm',
+    'mc.c...~.v...h.',
+    'f......b.......',
+    'f..h...~..f....',
+    '..f....~.....v.',
+    '.......~..h....',
+    '..h...f~.......',
+    'f......~...f...',
+    '.f.....~.......',
+    '...f..._..v....',
+    'mm.....~....f..',
+    'mmm..f.~...mmmm',
+  ],
+  // The terrace where Boya played for the only friend who understood him.
+  treasure: { x: 13, y: 1, item: 'boyaZither' },
+  // Where the raiders come round on turn 2.
+  ambush: [{ x: 0, y: 2 }, { x: 0, y: 8 }, { x: 0, y: 5 }],
+  deploy: [
+    { id: 'liubei', x: 12, y: 8, lv: 35, minLv: 35 },
+    { id: 'hero', x: 12, y: 9, lv: 35, minLv: 35 },
+    { id: 'guanyu', x: 10, y: 5, lv: 36, minLv: 36, mount: 'redhare' },
+    { id: 'zhangfei', x: 10, y: 8, lv: 36, minLv: 36 },
+    { id: 'zhaoyun', x: 9, y: 7, lv: 36, minLv: 36 },
+    { id: 'jianyong', x: 13, y: 7, lv: 33, minLv: 33 },
+    { id: 'guanping', x: 11, y: 6, lv: 32, minLv: 32 },
+    { id: 'zhoucang', x: 9, y: 6, lv: 34, minLv: 34 },
+  ],
+  enemies: [
+    // Zhang Wu on the Dilu, who rides straight over the river at us.
+    { id: 'zhangwu', x: 4, y: 5, lv: 35, mount: 'dilu', tag: 'chief', ai: { type: 'charge', wakeTurn: 2 } },
+    // Chen Sun keeps the camp.
+    { id: 'chensun', x: 2, y: 2, lv: 34, tag: 'chief', ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'jx_soldier', x: 5, y: 3, lv: 31, ai: { type: 'hold', radius: 3 } },
+    { id: 'jx_soldier', x: 5, y: 7, lv: 31, ai: { type: 'hold', radius: 3 } },
+    { id: 'jx_soldier', x: 6, y: 2, lv: 31, notEasy: true, ai: { type: 'hold', radius: 2 } },
+    { id: 'jx_archer', x: 2, y: 4, lv: 31, ai: { type: 'guard', leash: 2, radius: 4 } },
+    { id: 'jx_archer', x: 3, y: 8, lv: 31, notEasy: true, ai: { type: 'guard', leash: 2, radius: 4 } },
+    { id: 'jx_rider', x: 3, y: 1, lv: 31, ai: { type: 'guard', leash: 3, radius: 3 } },
+    { id: 'jx_soldier', x: 6, y: 9, lv: 31, hardOnly: true, ai: { type: 'hold', radius: 2 } },
+    { id: 'jx_rider', x: 1, y: 6, lv: 32, hardOnly: true, ai: { type: 'charge', wakeTurn: 3 } },
+  ],
+  win: { defeat: 'chief', text: '討平江夏叛亂' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 14,
+  par: JIANGXIA_SWIFT,
+  objectives: {
+    win: '擊敗張武與陳孫',
+    lose: '劉備或軍師撤退／超過 14 回合',
+  },
+  bonus: [
+    { id: 'duel', text: '趙雲單挑擊敗張武，奪下的盧馬', check: state => Boolean(state.flags.duel_zhangwu) },
+    { id: 'feide', text: '張飛親手擊敗陳孫', check: JIANGXIA_FEIDE },
+    { id: 'villages', text: '河這一邊的村莊一個也沒被搶', check: JIANGXIA_VILLAGES },
+    { id: 'swift', text: `${JIANGXIA_SWIFT} 回合內獲勝`, check: state => state.turn <= JIANGXIA_SWIFT },
+    { id: 'treasure', text: '找到古琴臺上的高山流水琴', check: state => Boolean(state.treasure?.found) },
+  ],
+  flags: state => ({
+    jiangxia_duel: Boolean(state.flags.duel_zhangwu),
+    jiangxia_villages: JIANGXIA_VILLAGES(state),
+    jiangxia_feide: JIANGXIA_FEIDE(state),
+  }),
+  duels: [
+    {
+      hero: 'zhaoyun', foe: 'zhangwu',
+      intro: [T('zhangwu', '小白臉，你也想要我這匹馬？'), T('zhaoyun', '馬留下，人也留下！')],
+      win: [
+        { who: 'narrator', text: '只三回合，趙雲一槍把張武刺下馬來，伸手拉住了那匹好馬的韁繩。' },
+        T('zhaoyun', '好馬！額頭上一顆白星……主公一定會喜歡。'),
+      ],
+      lose: [T('zhangwu', '哈哈！追得上我的馬再說！'), T('zhaoyun', '……好快的馬。')],
+    },
+  ],
+  retreatLines: {
+    hero: [think('叛軍太多了……我先退一步……'), T('liubei', '軍師！')],
+    liubei: [T('liubei', '景升兄……備有負所託……')],
+    guanyu: [T('guanyu', '大哥……關某先退一步。')],
+    zhangfei: [T('zhangfei', '可惡，這群賊……大哥，俺先退一步！')],
+    zhaoyun: [T('zhaoyun', '主公……子龍先退一步！')],
+    jianyong: JIANYONG_OUT,
+    guanping: [T('guanping', '父親……孩兒先退下了……')],
+    zhoucang: [T('zhoucang', '將軍……周倉扛不住了……')],
+    zhangwu: [T('zhangwu', '我的馬……我的馬啊……'), { who: 'narrator', text: '張武倒在了江邊。' }],
+    chensun: [T('chensun', '馬……那匹馬……'), { who: 'narrator', text: '陳孫倒在了陣前。' }],
+    jx_soldier: [T('jx_soldier', '打、打不過了！快逃！')],
+    jx_archer: [T('jx_soldier', '箭射完了！撤！')],
+    jx_rider: [T('jx_soldier', '快跑！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '江夏。張武、陳孫聚眾造反，到處搶劫百姓。' },
+          T('zhangwu', '劉表派來的？哈，你們追得上我這匹馬嗎？'),
+          T('zhaoyun', '主公，那匹馬額頭上有一顆白星……真是千里良駒！'),
+          T('liubei', '好馬。可惜騎在賊人身上。'),
+          think('天書說：Win the horse with the white star.（贏下那匹額頭有白星的馬。）'),
+        ] },
+        { tip: '張武騎著「的盧」：牠能一躍跳過河流，從哪裡都可能殺過來！讓趙雲攻擊張武就能單挑——打贏了，就能奪下的盧馬。' },
+        { tip: '河上只有北邊的木橋和南邊的淺灘能過。第 2 回合會有叛軍騎兵從西邊繞過來，過河搶劫我們這一邊的村莊——守住橋和淺灘！' },
+      ],
+    },
+    {
+      id: 'raiders', when: { turn: 2, phase: 'player' }, do: [
+        { spawn: [
+          { id: 'jx_rider', side: 'enemy', x: 0, y: 2, lv: 31, tag: 'raider', ai: { type: 'plunder' } },
+          { id: 'jx_rider', side: 'enemy', x: 0, y: 8, lv: 31, tag: 'raider', ai: { type: 'plunder' } },
+          { id: 'jx_rider', side: 'enemy', x: 0, y: 5, lv: 31, tag: 'raider', notEasy: true, ai: { type: 'plunder' } },
+        ] },
+        { say: [
+          { who: 'narrator', text: '一隊叛軍騎兵從西邊冒了出來，直奔河上的橋和淺灘！' },
+          T('jianyong', '玄德，他們要去搶河這邊的村子！'),
+        ] },
+      ],
+    },
+    {
+      id: 'zhangwu-down', when: { defeated: 'zhangwu' }, do: [
+        { say: [
+          T('chensun', '張武！……那匹馬！把那匹馬給我搶回來！'),
+          T('zhangfei', '想搶馬？先問問俺這把蛇矛！'),
+        ] },
+        { order: { who: 'chensun', ai: { type: 'charge', prey: 'zhaoyun', awake: true } } },
+      ],
+    },
+    { id: 'zhangwu-hurt', when: { hpBelow: ['zhangwu', 0.5] }, do: [{ say: [T('zhangwu', '可惡……我的馬再快，也躲不開嗎？')] }] },
+    { id: 'village-lost', when: { plundered: true }, do: [{ say: [T('liubei', '可惡，百姓的村子被搶了……')] }] },
+  ],
+  report: {
+    title: 'Scout Report · Jiangxia',
+    lines: [
+      { en: 'Zhang Wu rides a fine horse with a white star on its head.', zh: '張武騎著一匹好馬，馬頭上有一顆白星。' },
+      { en: 'That horse can jump across the river.', zh: '那匹馬能跳過河。' },
+      { en: 'Chen Sun stays in the camp on the other side.', zh: '陳孫待在對岸的營寨裡。' },
+      { en: 'On turn two, riders will cross the river to rob the villages.', zh: '第二回合，騎兵會過河來搶劫村莊。' },
+      { en: 'Long ago, a man played music here, and only one friend understood it.', zh: '很久以前，有一個人在這裡彈琴，只有一個朋友聽得懂。' },
+    ],
+    glossary: {
+      zhang: '張（姓）', wu: '武（名字）', rides: '騎（ride 的第三人稱）', a: '一匹；一顆；一個', fine: '好的；出色的', horse: '馬',
+      with: '帶著；有', white: '白色的', star: '星星', on: '在……上；在……時', its: '牠的', head: '頭', that: '那', can: '能夠',
+      jump: '跳', across: '越過；橫過', the: '這條；那個', river: '河', chen: '陳（姓）', sun: '孫（名字）', stays: '待在（stay 的第三人稱）',
+      in: '在……裡', camp: '營寨', other: '另一邊的', side: '邊', turn: '回合', two: '二', riders: '騎兵', will: '將會',
+      cross: '越過；渡過', to: '去（做某事）', rob: '搶劫', villages: '村莊（village 的複數）', long: '長久地', ago: '以前',
+      man: '人；男人', played: '演奏（play 的過去式）', music: '音樂', here: '這裡', and: '而且', only: '只有', one: '一個',
+      friend: '朋友', understood: '聽懂（understand 的過去式）', it: '它',
+    },
+    questions: [
+      {
+        q: '根據軍情，很久以前，只有一個朋友聽得懂什麼？', options: ['他說的外國話', '他彈的音樂', '他畫的圖', '他寫的信'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了古琴臺的位置！',
+      },
+      {
+        q: '第二回合，騎兵過河來做什麼？', options: ['送信', '搶劫村莊', '投降', '修橋'], answer: 1,
+        reward: 'ambush', rewardText: '天書標出了叛軍騎兵繞過來的位置，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第十六章 · 躍馬檀溪 ────────────────────────────────────────────────────
+// The feast at Xiangyang. Cai Mao has barred the north, south and east gates;
+// only the west gate stands open, because beyond it runs the Tan Stream,
+// which nobody can cross. Liu Bei rides the Dilu (mount 'dilu'), which can
+// leap it: he must get out of the hall, out of the west gate and over the
+// stream (scenario.escort) while the strategist and Zhao Yun hold off Cai
+// Mao's men. On turn 2 Cai Mao throws the north and south gates open and
+// sends riders round after him. In the stream Liu Bei can be reached from
+// the east bank alone, so whoever holds that bank shields him.
+const TANXI_SWIFT = 3;
+const TANXI_UNHURT = state => {
+  const liubei = state.units.find(unit => unit.id === 'liubei');
+  return Boolean(liubei && liubei.hp >= liubei.stats.maxHp);
+};
+const TANXI_ZILONG = state => state.units.some(unit => unit.id === 'zhaoyun' && !unit.out);
+const TANXI_GATES = [{ x: 12, y: 1 }, { x: 12, y: 10 }];
+export const TANXI = {
+  id: 'tanxi',
+  chapter: '第十六章',
+  title: '躍馬檀溪',
+  en: 'Leap over the Tan Stream',
+  bg: 'tanxi',
+  map: [
+    'h.~~h..f..f...h',
+    '..~~h....WWWSWW',
+    '..~~..f..Wv..vW',
+    '..~~...h.W....W',
+    '..~~.f...W..ccW',
+    '..~~=====G==ccS',
+    '..~~..h..W.v..W',
+    '..~~.f...W....W',
+    '..~~...f.Wv..vW',
+    '..~~h....W....W',
+    '..~~.f...WWWSWW',
+    'h.~~..f..h...f.',
+  ],
+  // Below Mount Jing, where Bian He found the stone that held the finest jade.
+  treasure: { x: 5, y: 1, item: 'bianheJade' },
+  // Where Cai Mao's riders come round the walls after the first turn.
+  ambush: [{ x: 5, y: 0 }, { x: 5, y: 11 }, { x: 8, y: 0 }],
+  // The far bank of the Tan Stream.
+  exits: [{ x: 0, y: 3 }, { x: 0, y: 4 }, { x: 0, y: 5 }, { x: 0, y: 6 }, { x: 0, y: 7 }],
+  escort: ['liubei'],
+  deploy: [
+    { id: 'liubei', x: 12, y: 5, lv: 35, minLv: 35, mount: 'dilu' },
+    { id: 'hero', x: 12, y: 4, lv: 35, minLv: 35 },
+    { id: 'zhaoyun', x: 10, y: 8, lv: 36, minLv: 36 },
+    // Zhao Yun's three hundred men.
+    { id: 'xz_soldier', x: 11, y: 8, lv: 31 },
+    { id: 'xz_soldier', x: 10, y: 7, lv: 31 },
+  ],
+  allies: { xz_soldier: { type: 'charge' } },
+  enemies: [
+    // Cai Mao, who wants Liu Bei dead before Liu Biao names his heir.
+    { id: 'caimao', x: 11, y: 2, lv: 36, ai: { type: 'charge', prey: 'liubei', wakeTurn: 2 } },
+    // Swordsmen behind the screens of the hall.
+    { id: 'jz_soldier', x: 13, y: 3, lv: 31, ai: { type: 'hold', radius: 2 } },
+    { id: 'jz_soldier', x: 13, y: 6, lv: 31, ai: { type: 'hold', radius: 2 } },
+    { id: 'jz_soldier', x: 11, y: 6, lv: 31, notEasy: true, ai: { type: 'hold', radius: 1 } },
+    // The guards on the barred gates.
+    { id: 'jz_soldier', x: 12, y: 2, lv: 31, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'jz_soldier', x: 12, y: 9, lv: 31, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'jz_archer', x: 13, y: 8, lv: 31, ai: { type: 'guard', leash: 2, radius: 4 } },
+    { id: 'jz_archer', x: 10, y: 3, lv: 31, hardOnly: true, ai: { type: 'guard', leash: 2, radius: 4 } },
+  ],
+  win: { text: '躍馬過檀溪' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 8,
+  par: 4,
+  objectives: {
+    win: '讓劉備騎著的盧躍過檀溪，走到對岸發光的地方，選「撤離」',
+    lose: '劉備或軍師撤退／超過 8 回合',
+  },
+  bonus: [
+    { id: 'unhurt', text: '劉備毫髮無傷地躍過檀溪', check: TANXI_UNHURT },
+    { id: 'swift', text: `${TANXI_SWIFT} 回合內躍過檀溪`, check: state => state.turn <= TANXI_SWIFT },
+    { id: 'zilong', text: '趙雲撐到最後', check: TANXI_ZILONG },
+    { id: 'treasure', text: '找到荊山腳下的璞玉', check: state => Boolean(state.treasure?.found) },
+  ],
+  flags: state => ({
+    tanxi_unhurt: TANXI_UNHURT(state),
+  }),
+  retreatLines: {
+    hero: [think('天書的光……越來越暗了……'), T('liubei', '軍師！')],
+    liubei: [T('liubei', '難道我劉備……真的要死在襄陽……')],
+    zhaoyun: [T('zhaoyun', '主公……子龍……'), think('子龍！')],
+    xz_soldier: [T('xz_soldier', '趙將軍，我們撐不住了！')],
+    caimao: [T('caimao', '可惡……劉備，算你走運！'), { who: 'narrator', text: '蔡瑁退回了城裡。' }],
+    jz_soldier: [T('jz_soldier', '這、這仗跟說好的不一樣啊！')],
+    jz_archer: [T('jz_soldier', '撤！')],
+    jz_rider: [T('jz_soldier', '追不上了！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '襄陽的宴會上，伊籍舉著酒杯走到劉備身邊，低聲說了一句話。' },
+          T('yiji', '請使君更衣。'),
+          { who: 'narrator', text: '劉備會意，跟著他走到後園。' },
+          T('yiji', '蔡瑁設下埋伏，要害使君！東、南、北三門都有重兵把守，只有西門可以走——快走！'),
+          T('liubei', '伊先生……多謝！'),
+          think('天書說：Go west. The water will not stop you.（往西走，河水擋不住你。）'),
+        ] },
+        { tip: '讓劉備走出西門，往西騎到檀溪。劉備騎著「的盧」：牠能跳過河流（每格河流移動力 2）。躍上對岸發光的地方，選「撤離」就獲勝！' },
+        { tip: '其他人過不了檀溪。軍師和趙雲留下來擋住蔡瑁的追兵——軍師撤退也算失敗，別衝得太前面。' },
+      ],
+    },
+    {
+      id: 'pursuit', when: { turn: 1, phase: 'enemy' }, do: [
+        { open: TANXI_GATES },
+        { spawn: [
+          { id: 'jz_rider', side: 'enemy', x: 5, y: 0, lv: 31, ai: { type: 'charge', prey: 'liubei' } },
+          { id: 'jz_rider', side: 'enemy', x: 5, y: 11, lv: 31, ai: { type: 'charge', prey: 'liubei' } },
+          { id: 'jz_rider', side: 'enemy', x: 8, y: 0, lv: 31, notEasy: true, ai: { type: 'charge', prey: 'liubei' } },
+          { id: 'jz_archer', side: 'enemy', x: 7, y: 11, lv: 32, hardOnly: true, ai: { type: 'charge', prey: 'liubei' } },
+        ] },
+        { say: [
+          T('caimao', '劉備跑了？打開南北兩門，給我追！'),
+          { who: 'narrator', text: '北門和南門轟然打開，蔡瑁的騎兵繞過城牆，從兩邊包抄過來！' },
+        ] },
+        { tip: '追兵出現了！劉備站在檀溪裡時，敵人的步騎只能從東岸靠近他——先讓趙雲或軍師佔住岸邊，就能替他擋下追兵。' },
+      ],
+    },
+    {
+      id: 'stream', when: { enter: { who: 'liubei', rect: [0, 0, 4, 11] } }, do: [
+        { say: [
+          { who: 'narrator', text: '前面是一條溪，水流又急又深——檀溪。劉備策馬下水，的盧前蹄一陷，衣袍全被溪水浸濕了。' },
+          T('liubei', '的盧，的盧！今日妨吾！'),
+        ] },
+        { tip: '只有的盧能跳過檀溪：走到對岸發光的地方，選「撤離」！' },
+      ],
+    },
+    {
+      id: 'leap', when: { evacuated: 'liubei' }, do: [
+        { say: [
+          { who: 'narrator', text: '那馬忽然從水中湧身而起，一躍三丈，飛上了西岸！' },
+          T('caimao', '使君何故逃席？'),
+          T('liubei', '我與你無冤無仇，你為什麼要害我？'),
+          { who: 'narrator', text: '劉備撥轉馬頭，往西南去了。蔡瑁望著湍急的溪水，只能乾瞪眼。' },
+        ] },
+        { win: '躍馬過檀溪' },
+      ],
+    },
+    { id: 'liubei-hurt', when: { hpBelow: ['liubei', 0.5] }, do: [{ say: [T('liubei', '軍師……備……還撐得住……'), think('玄德公！快帶他離開！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · Xiangyang',
+    lines: [
+      { en: 'Cai Mao has closed the north, south and east gates.', zh: '蔡瑁關上了北門、南門和東門。' },
+      { en: 'Only the west gate is open.', zh: '只有西門是開著的。' },
+      { en: 'Past the west gate runs the Tan Stream. Nobody can cross it.', zh: '出了西門，就是檀溪。誰也過不去。' },
+      { en: "But Liu Bei's horse can jump over the water.", zh: '可是劉備的馬能跳過溪水。' },
+      { en: 'Long ago, a man found a stone in these hills, and nobody believed it held jade.', zh: '很久以前，有一個人在這片山裡找到一塊石頭，可是沒有人相信裡面有玉。' },
+    ],
+    glossary: {
+      cai: '蔡（姓）', mao: '瑁（名字）', has: '已經（have 的第三人稱）', closed: '關上（close 的過去分詞）', the: '這；那',
+      north: '北方', south: '南方', and: '和', east: '東方', gates: '城門（gate 的複數）', only: '只有', west: '西方', gate: '城門',
+      is: '是', open: '開著的', past: '經過；越過', runs: '流過（run 的第三人稱）', tan: '檀（溪名）', stream: '小溪',
+      nobody: '沒有人', can: '能夠', cross: '越過；渡過', it: '它', but: '可是', liu: '劉（姓）', bei: '備（名字）',
+      "bei's": '劉備的', horse: '馬', jump: '跳', over: '越過', water: '水', long: '長久地', ago: '以前', a: '一個；一塊',
+      man: '人；男人', found: '找到（find 的過去式）', stone: '石頭', in: '在……裡', these: '這些', hills: '山丘（hill 的複數）',
+      believed: '相信（believe 的過去式）', held: '包含（hold 的過去式）', jade: '玉',
+    },
+    questions: [
+      {
+        q: '根據軍情，很久以前，大家不相信那塊石頭裡有什麼？', options: ['黃金', '美玉', '寶劍', '一本書'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了荊山腳下的位置！',
+      },
+      {
+        q: '哪一個城門是開著的？', options: ['北門', '南門', '東門', '西門'], answer: 3,
+        reward: 'ambush', rewardText: '天書標出了蔡瑁追兵出現的位置，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
+// ─── 第十七章 · 八門金鎖陣 ──────────────────────────────────────────────────
+// Cao Ren draws up his eight-gate golden-lock formation: an eight-sided ring
+// of shields (walls) with a gate in each side. While it stands, his men inside
+// the ring guard far better (scenario.lock). Shan Fu (Xu Shu) knows the way:
+// in by the Gate of Life in the south-east corner, out by the Gate of View in
+// the west, and the formation falls apart (step 'unlock'). Every other gate
+// is a trap: whoever walks in finds men rising up around him.
+const BAMEN_SWIFT = 9;
+const BAMEN_SHENG = { x: 10, y: 8 };
+const BAMEN_JING = { x: 3, y: 5 };
+const BAMEN_RING = [3, 1, 11, 10];
+const BAMEN_CLEAN = state => Boolean(state.flags.bamen_broken && !state.flags.bamen_wrong);
+const OURS_BAMEN = ['liubei', 'hero', 'xushu', 'zhaoyun', 'guanyu', 'zhangfei', 'guanping', 'zhoucang'];
+const at = spot => [spot.x, spot.y, spot.x, spot.y];
+const unbroken = state => !state.lock?.broken;
+// A wrong gate (傷、休、驚 wound; 杜、死 kill): men rise up on both sides of it.
+const trap = (id, name, gate, outside, inside, lv = 32) => ({
+  id: `trap-${id}`, when: { enter: { who: OURS_BAMEN, rect: at(gate) } }, if: unbroken, do: [
+    { say: [
+      { who: 'narrator', text: `陣門一轉，四面殺出伏兵——這是「${name}」！` },
+      T('xushu', '走錯門了！快退出來，從東南角的生門進去！'),
+    ] },
+    { spawn: [
+      { id: 'cc_soldier', side: 'enemy', x: outside.x, y: outside.y, lv, tag: 'trap', ai: { type: 'charge' } },
+      { id: 'cc_soldier', side: 'enemy', x: inside.x, y: inside.y, lv, tag: 'trap', ai: { type: 'charge' } },
+    ] },
+    { flag: 'bamen_wrong' },
+  ],
+});
+// The same officer must go in by the Gate of Life and out by the Gate of View.
+const through = id => [
+  { id: `sheng-${id}`, when: { enter: { who: id, rect: at(BAMEN_SHENG) } }, if: unbroken, do: [{ flag: `bamen_in_${id}` }] },
+  {
+    id: `jing-${id}`, when: { enter: { who: id, rect: at(BAMEN_JING) } }, if: state => Boolean(state.flags[`bamen_in_${id}`] && unbroken(state)), do: [
+      { unlock: true },
+      { panic: { rect: BAMEN_RING, turns: 2 } },
+      { say: [
+        { who: 'narrator', text: '生門進、景門出——整座金鎖陣像斷了線的珠子，一下子亂成一團！' },
+        T('caoren', '什麼？陣……陣破了！'),
+        T('xushu', '金鎖已開！主公，趁現在殺進去，擊退曹仁！'),
+      ] },
+      ...(id === 'zhaoyun' ? [{ flag: 'zilong_through' }] : []),
+      { flag: 'bamen_broken' },
+    ],
+  },
+];
+export const BAMEN = {
+  id: 'bamen',
+  chapter: '第十七章',
+  title: '八門金鎖陣',
+  en: 'The Eight-Gate Golden Lock',
+  bg: 'bamen',
+  map: [
+    '..f.h..=..h.f..',
+    'f.....WGW.....f',
+    '..h..W...W..h..',
+    '.f..G.....G.f..',
+    '...W.......W...',
+    '...G...c...G...',
+    '.h.W.......W.h.',
+    '...W.......W...',
+    '.f..G.....G..f.',
+    '..h..W...W.....',
+    '._....WGW......',
+    'h~~f.........hh',
+  ],
+  // The ford on the White River, where Fan Li's people lived.
+  treasure: { x: 1, y: 10, item: 'fanliSkiff' },
+  // The five gates that are traps.
+  ambush: [{ x: 11, y: 5 }, { x: 7, y: 1 }, { x: 7, y: 10 }, { x: 4, y: 8 }, { x: 4, y: 3 }],
+  lock: { rect: BAMEN_RING },
+  deploy: [
+    { id: 'liubei', x: 13, y: 10, lv: 36, minLv: 36 },
+    { id: 'hero', x: 12, y: 10, lv: 36, minLv: 36 },
+    { id: 'xushu', x: 13, y: 9, lv: 35, minLv: 35 },
+    { id: 'zhaoyun', x: 12, y: 9, lv: 37, minLv: 37 },
+    { id: 'guanyu', x: 14, y: 8, lv: 37, minLv: 37, mount: 'redhare' },
+    { id: 'zhangfei', x: 11, y: 11, lv: 37, minLv: 37 },
+    { id: 'guanping', x: 14, y: 10, lv: 33, minLv: 33 },
+    { id: 'zhoucang', x: 13, y: 11, lv: 35, minLv: 35 },
+  ],
+  enemies: [
+    // Cao Ren at the heart of the formation.
+    { id: 'caoren', x: 7, y: 5, lv: 37, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'cc_soldier', x: 6, y: 4, lv: 32, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_soldier', x: 8, y: 7, lv: 32, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_soldier', x: 6, y: 7, lv: 32, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_soldier', x: 8, y: 4, lv: 32, notEasy: true, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_archer', x: 9, y: 3, lv: 32, ai: { type: 'hold', radius: 3 } },
+    { id: 'cc_archer', x: 5, y: 8, lv: 32, notEasy: true, ai: { type: 'hold', radius: 3 } },
+    { id: 'cc_rider', x: 7, y: 8, lv: 32, ai: { type: 'hold', radius: 2 } },
+    { id: 'cc_soldier', x: 7, y: 2, lv: 32, hardOnly: true, ai: { type: 'hold', radius: 2 } },
+    // Li Dian keeps the rear; a few more outside the ring.
+    { id: 'lidian', x: 7, y: 0, lv: 35, ai: { type: 'guard', leash: 2, radius: 3 } },
+    { id: 'cc_rider', x: 1, y: 2, lv: 32, ai: { type: 'guard', leash: 3, radius: 3 } },
+    { id: 'cc_soldier', x: 1, y: 6, lv: 32, ai: { type: 'hold', radius: 3 } },
+    { id: 'cc_archer', x: 13, y: 3, lv: 32, notEasy: true, ai: { type: 'guard', leash: 2, radius: 4 } },
+    { id: 'cc_rider', x: 13, y: 1, lv: 33, hardOnly: true, ai: { type: 'guard', leash: 3, radius: 3 } },
+  ],
+  win: { defeat: 'caoren', text: '大破八門金鎖陣' },
+  lose: ['liubei', 'hero'],
+  turnLimit: 14,
+  par: BAMEN_SWIFT,
+  objectives: {
+    win: '擊退曹仁',
+    lose: '劉備或軍師撤退／超過 14 回合',
+  },
+  bonus: [
+    { id: 'broken', text: '照單福的指示，從生門殺入、景門殺出，破了八門金鎖陣', check: state => Boolean(state.flags.bamen_broken) },
+    { id: 'zilong', text: '趙雲親自從生門殺入、從景門殺出', check: state => Boolean(state.flags.zilong_through) },
+    { id: 'clean', text: '破陣時一扇錯門也沒走', check: BAMEN_CLEAN },
+    { id: 'swift', text: `${BAMEN_SWIFT} 回合內獲勝`, check: state => state.turn <= BAMEN_SWIFT },
+    { id: 'treasure', text: '找到白河渡口的范蠡扁舟', check: state => Boolean(state.treasure?.found) },
+  ],
+  flags: state => ({
+    bamen_broken: Boolean(state.flags.bamen_broken),
+    bamen_zilong: Boolean(state.flags.zilong_through),
+  }),
+  retreatLines: {
+    hero: [think('陣法……好可怕……'), T('liubei', '軍師！')],
+    liubei: [T('liubei', '單福先生……備先退一步……')],
+    xushu: [T('xushu', '單福失算了……主公，請小心！')],
+    zhaoyun: [T('zhaoyun', '主公……子龍先退一步！')],
+    guanyu: [T('guanyu', '大哥……關某先退一步。')],
+    zhangfei: [T('zhangfei', '這什麼鬼陣！大哥，俺先退一步！')],
+    guanping: [T('guanping', '父親……孩兒先退下了……')],
+    zhoucang: [T('zhoucang', '將軍……周倉扛不住了……')],
+    caoren: [T('caoren', '撤！全軍撤退！'), { who: 'narrator', text: '曹仁丟下陣勢，往北逃走了。' }],
+    lidian: [T('lidian', '我早就說過……'), { who: 'narrator', text: '李典退出了戰場。' }],
+    cc_soldier: [T('cc_soldier', '陣、陣破了！快逃！')],
+    cc_archer: [T('cc_soldier', '看不清楚敵人從哪來！')],
+    cc_rider: [T('cc_soldier', '撤！')],
+  },
+  events: [
+    {
+      id: 'intro', when: { start: true }, do: [
+        { say: [
+          { who: 'narrator', text: '曹仁在新野城外擺開了一座大陣，盾牌和長槍圍成八個角，每一面都留著一道門。' },
+          T('caoren', '劉備！你認得我這陣嗎？'),
+          T('xushu', '這叫「八門金鎖陣」。八門是休、生、傷、杜、景、死、驚、開。'),
+          T('xushu', '從生門、景門、開門進去就吉；從傷門、驚門、休門進去就傷；從杜門、死門進去就亡。'),
+          T('xushu', '這陣看起來嚴密，可惜中間少了主持的人。子龍將軍！從東南角的生門殺進去，往正西的景門殺出來——陣就會自己亂掉！'),
+          think('天書說：In by the Gate of Life. Out by the west.（從生門進去，從西邊出來。）'),
+        ] },
+        { tip: '八門金鎖陣：站在陣裡的敵軍，防禦 +30%。讓一名武將從「東南角的生門」走進陣裡，再讓「同一名」武將走到「正西的景門」——陣就破了，陣中敵軍會大亂。' },
+        { tip: '休門（正東）、驚門（正北）、傷門（正南）、杜門（西南）、死門（西北）是陷阱，走進去會冒出伏兵！單福有「料敵機先」：他自己和身旁 2 格內的友軍，防禦 +10%。' },
+      ],
+    },
+    {
+      id: 'sheng', when: { enter: { who: OURS_BAMEN, rect: at(BAMEN_SHENG) } }, if: unbroken, do: [
+        { say: [T('xushu', '好！從生門進去了！就是這位將軍——穿過陣中，從正西的景門殺出去！')] },
+      ],
+    },
+    ...OURS_BAMEN.flatMap(through),
+    {
+      id: 'jing-early', when: { enter: { who: OURS_BAMEN, rect: at(BAMEN_JING) } }, if: unbroken, do: [
+        { say: [T('xushu', '景門是吉門，走這裡不會中埋伏。可是要破陣，得先從東南角的生門殺進去，再從這裡殺出來！')] },
+      ],
+    },
+    {
+      id: 'kai', when: { enter: { who: OURS_BAMEN, rect: at({ x: 10, y: 3 }) } }, if: unbroken, do: [
+        { say: [T('xushu', '開門也是吉門，走這裡不會中埋伏。不過要破陣，得從東南角的生門進去。')] },
+      ],
+    },
+    trap('xiu', '休門', { x: 11, y: 5 }, { x: 12, y: 5 }, { x: 10, y: 5 }),
+    trap('jingmen', '驚門', { x: 7, y: 1 }, { x: 6, y: 0 }, { x: 7, y: 2 }),
+    trap('shang', '傷門', { x: 7, y: 10 }, { x: 7, y: 11 }, { x: 7, y: 9 }),
+    trap('du', '杜門', { x: 4, y: 8 }, { x: 3, y: 8 }, { x: 5, y: 7 }, 33),
+    trap('si', '死門', { x: 4, y: 3 }, { x: 3, y: 3 }, { x: 5, y: 4 }, 33),
+    { id: 'caoren-hurt', when: { hpBelow: ['caoren', 0.5] }, do: [{ say: [T('caoren', '劉備身邊……什麼時候多了這樣的人？')] }] },
+    { id: 'lidian-down', when: { defeated: 'lidian' }, do: [{ say: [T('caoren', '曼成！……可惡！')] }] },
+  ],
+  report: {
+    title: 'Scout Report · The Golden Lock',
+    lines: [
+      { en: "Cao Ren's formation has eight gates.", zh: '曹仁的陣有八道門。' },
+      { en: 'Go in by the Gate of Life in the south-east corner.', zh: '從東南角的「生門」進去。' },
+      { en: 'Then fight your way out by the gate in the west.', zh: '然後從西邊的門殺出來。' },
+      { en: 'Five of the other gates are traps. Do not go in there.', zh: '其他的門裡，有五道是陷阱，不要從那裡進去。' },
+      { en: 'Long ago, a clever man from this land helped his king win, then sailed away on a small boat.', zh: '很久以前，這片土地上一個聰明的人幫國王打了勝仗，然後坐著一條小船離開了。' },
+    ],
+    glossary: {
+      cao: '曹（姓）', ren: '仁（名字）', "ren's": '曹仁的', formation: '陣；陣形', has: '有', eight: '八', gates: '門（gate 的複數）',
+      go: '走；去', in: '進去；在……裡', by: '經由', the: '這；那', gate: '門', of: '……的', life: '生命；生',
+      south: '南', east: '東', corner: '角落', then: '然後', fight: '戰鬥', your: '你的', way: '路', out: '出去', west: '西方',
+      other: '其他的', are: '是', five: '五', traps: '陷阱（trap 的複數）', do: '（助動詞）', not: '不', there: '那裡', long: '長久地', ago: '以前',
+      a: '一個；一條', clever: '聰明的', man: '人；男人', from: '來自', this: '這', land: '土地', helped: '幫助（help 的過去式）',
+      his: '他的', king: '國王', win: '贏', sailed: '航行（sail 的過去式）', away: '離開；遠去', on: '在……上', small: '小的', boat: '船',
+    },
+    questions: [
+      {
+        q: '根據軍情，很久以前那個聰明人幫國王打贏以後，做了什麼？', options: ['當了大官', '坐小船離開了', '回家種田', '寫了一本兵書'], answer: 1,
+        reward: 'treasure', rewardText: '天書在地圖上標出了白河渡口的位置！',
+      },
+      {
+        q: '要從哪一道門殺進陣裡？', options: ['正北的門', '東南角的生門', '正西的門', '西南角的門'], answer: 1,
+        reward: 'ambush', rewardText: '天書標出了五道陷阱陣門的位置，另外多得 1 次「天命」（悔棋）！',
+      },
+    ],
+  },
+};
+
 export const SCENARIOS = {
   zhuo: ZHUO, daxing: DAXING, qingzhou: QINGZHOU, yingchuan: YINGCHUAN, guangzong: GUANGZONG, quyang: QUYANG,
   openside: OPENSIDE, wancheng: WANCHENG, anxi: ANXI, yuyang: YUYANG, sishui: SISHUI, hulao: HULAO,
   panhe: PANHE, jieqiao: JIEQIAO, beihai: BEIHAI, xuzhou: XUZHOU, xuyi: XUYI, xiapi: XIAPI,
   pengcheng: PENGCHENG, xiaopeiflood: XIAOPEI_FLOOD, jieji: JIEJI, zhuancheng: ZHUANCHENG, liudai: LIUDAI, tushan: TUSHAN,
   baima: BAIMA, yanjin: YANJIN, wuguan: WUGUAN, gucheng: GUCHENG, rangshan: RANGSHAN, yezou: YEZOU,
+  jiangxia: JIANGXIA, tanxi: TANXI, bamen: BAMEN,
 };

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { makeSeed } from '../../doodle-brawl/engine/rng.js';
-import { ADVANTAGE, CLASSES, TRAITS } from '../data/classes.js';
+import { ADVANTAGE, CLASSES, MOUNTS, TRAITS } from '../data/classes.js';
 import { career, hasOwnLine } from '../data/progression.js';
 import { GEAR, MAX_GEAR_LEVEL, SLOT_NAME, gearLabel, gearNeed, gearStats } from '../data/gear.js';
 import { BIND_SLOW, EQUIPS, ITEMS, SPELLS, SPELL_POWER, learnedSpells } from '../data/spells.js';
@@ -12,7 +12,7 @@ import {
   itemTargets, moveRange, moveUnit, recruitTargets, recruitUnit, resolveDuel, scenarioOf, spellTargets, standingAltars, strikeSpot,
   openWinches, tacticReady, tacticTargets, useItem, useTactic, waitUnit, damSpots, floodDanger, turncoatOf, willing,
 } from '../engine/battle.js';
-import { BROTHERS, COMMAND, DESPERATE, DRUNK, FLANK, FLOOD, FURY, LEVEL_EXP, MOUNT_MOV, PANIC, RED_HARE, UNHORSED, WARD, bogged, commandedBy, peerlessShare, canCast, effective, inRange, previewAttack, spellAmount, thunderSplash, warded } from '../engine/combat.js';
+import { BROTHERS, COMMAND, DESPERATE, DRUNK, FLANK, FLOOD, FURY, INSIGHT, LEVEL_EXP, LOCK, MOUNT_MOV, PANIC, RED_HARE, UNHORSED, WARD, bogged, commandedBy, foresightOf, locked, peerlessShare, canCast, effective, inRange, previewAttack, spellAmount, thunderSplash, warded } from '../engine/combat.js';
 import { UNITS } from '../data/units.js';
 import { key, living, terrainAt, terrainKey, tilesWithin, unitAt } from '../engine/grid.js';
 import { HEADING, WIND_ARROWS, WIND_NAMES, burnable, fireDanger, firesArrows } from '../engine/fire.js';
@@ -1330,7 +1330,8 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
                 {unit.buffs?.some(buff => buff.type === 'unhorsed') && <span className="sb-unit-buff is-down" title="失去赤兔馬：移動下降，站在水裡無雙失效">徒</span>}
                 {unit.buffs?.some(buff => buff.type === 'disguise') && <span className="sb-unit-buff is-disguise" title="假扮曹軍：敵軍把我們當成自己人，不會攻擊">曹</span>}
                 {unit.buffs?.some(buff => buff.type === 'spared') && <span className="sb-unit-buff is-spared" title="曹操有令：誰也不許傷他，敵軍不會攻擊">令</span>}
-                {unit.mount && <span className="sb-unit-buff is-mount" title={`騎著赤兔馬：移動力 +${MOUNT_MOV}`}>赤</span>}
+                {unit.mount && <span className="sb-unit-buff is-mount" title={`騎著${MOUNTS[unit.mount]?.name || '赤兔馬'}：移動力 +${MOUNT_MOV}`}>{MOUNTS[unit.mount]?.short || '赤'}</span>}
+                {locked(state, unit) && <span className="sb-unit-buff is-ward" title={`八門金鎖陣：站在陣中，防禦 +${Math.round(LOCK * 100)}%`}>陣</span>}
                 {unit.side === 'enemy' && willing(state, unit) && <span className="sb-unit-buff is-turn" title="願意倒戈：讓劉備、簡雍或軍師站到身邊勸降">倒</span>}
               </span>
               <span className="sb-unit-hp"><i style={{ width: `${pct}%` }} className={pct < 35 ? 'is-low' : ''}/></span>
@@ -1617,6 +1618,7 @@ function UnitCard({ unit, state, profile, onBack, children }) {
   const classTrait = cls.trait && TRAITS[cls.trait] && cls.trait !== unit.trait ? TRAITS[cls.trait] : null;
   const bond = TRAITS[UNITS[unit.id]?.bond] || null;
   const lord = commandedBy(state, unit);
+  const seer = foresightOf(state, unit);
   const beats = ADVANTAGE[cls.kind], fears = Object.keys(ADVANTAGE).find(kind => ADVANTAGE[kind] === cls.kind);
   const asleep = unit.side === 'enemy' && !isAwake(state, unit) && cls.trait !== 'surrender';
   const job = career(unit.cls, unit.lv, unit.heroStage, unit.id).name;
@@ -1642,7 +1644,8 @@ function UnitCard({ unit, state, profile, onBack, children }) {
     {warded(state, unit) && <p className="sb-card-line is-buff">妖術護體：法壇還立著，受到的傷害只剩約 {Math.round(WARD * 100)}%</p>}
     {unit.trait === 'paper' && <p className="sb-card-line is-buff">紙人：召喚它的法壇一破，就會變回廢紙</p>}
     {unit.trait === 'peerless' && <p className="sb-card-line is-buff">無雙：單打獨鬥只能打出一半傷害；兩名以上我軍貼身包夾，才能正常傷到他{bogged(state, unit) && unit.buffs?.some(buff => buff.type === 'unhorsed') ? '（現在陷在水裡，無雙失效！）' : ''}</p>}
-    {unit.mount && <p className="sb-card-line is-buff">騎著赤兔馬：移動力 +{MOUNT_MOV}，渡過洪水如走平地</p>}
+    {unit.mount && <p className="sb-card-line is-buff">騎著{MOUNTS[unit.mount]?.name || '赤兔馬'}：移動力 +{MOUNT_MOV}，{MOUNTS[unit.mount]?.text || '渡過洪水如走平地'}</p>}
+    {locked(state, unit) && <p className="sb-card-line is-buff">八門金鎖陣：站在陣中，防禦 +{Math.round(LOCK * 100)}%。從對的陣門殺進殺出，陣就破了</p>}
     {unit.move === 'hare' && unit.trait === 'peerless' && <p className="sb-card-line is-buff">赤兔馬：渡過洪水如走平地；包夾再多人，最多也只能打出 {Math.round(RED_HARE * 100)}% 傷害</p>}
     {turncoatOf(state, unit) && <p className="sb-card-line is-buff">{willing(state, unit) ? '願意倒戈：讓劉備、簡雍或軍師站到他身邊，選「勸降」' : turncoatOf(state, unit).hint || '對主公心懷不滿，時機到了就會倒戈'}</p>}
     {unit.side === 'enemy' && unit.ai?.type === 'flee' && !asleep && <p className="sb-card-line is-buff">{unit.cornered ? '退路被堵死，只能拚命了' : '正往發紅光的「退路」逃走，走到那裡就會離開戰場'}</p>}
@@ -1658,6 +1661,7 @@ function UnitCard({ unit, state, profile, onBack, children }) {
     </dl>}
     {unit.buffs?.map(buff => <p key={buff.type} className="sb-card-line is-buff">{buffText(buff, state, profile)}</p>)}
     {lord && <p className="sb-card-line is-buff">受{unitName(lord, profile)}統率：攻擊 +{Math.round(COMMAND * 100)}%</p>}
+    {seer && <p className="sb-card-line is-buff">{seer.uid === unit.uid ? '料敵機先' : `受${unitName(seer, profile)}料敵機先`}：防禦 +{Math.round(INSIGHT * 100)}%</p>}
     {unit.fury > 0 && <p className="sb-card-line is-buff">奸雄：攻擊 +{Math.round(unit.fury * FURY * 100)}%（部下每倒一人再 +10%，最多 +30%）</p>}
     <details className="sb-unit-details"><summary>兵種特性與養成</summary>
     <UnitAbilities id={unit.id} lv={unit.lv} heroStage={unit.heroStage}/>
