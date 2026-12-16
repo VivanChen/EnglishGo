@@ -8,6 +8,7 @@ import ManuscriptPad, { blankPage } from './ManuscriptPad.jsx';
 import PhotoPage, { usePhotoUrl } from './PhotoPage.jsx';
 import { handwritingImage, PAPER_HEIGHT } from './pageImage.js';
 import { transcribe } from './transcribe.js';
+import { ReadAloud } from './EssayListening.jsx';
 import './capture.css';
 
 const MAX_PAGES = 10;
@@ -36,7 +37,7 @@ function ReferencePage({ page }) {
   </div>;
 }
 
-function Transcript({ page, change, draft, onImport, locked }) {
+function Transcript({ page, change, draft, onImport, locked, readEssay }) {
   const [replace, setReplace] = useState(false);
   const { text, original, tip, provider } = page.result;
   const cleaned = text.trim();
@@ -66,6 +67,7 @@ function Transcript({ page, change, draft, onImport, locked }) {
         </div>
         <textarea aria-label="辨識文字" lang="en" value={text} disabled={locked}
           onChange={e => correct(e.target.value)} spellCheck={false}/>
+        <ReadAloud readEssay={readEssay} text={text} label="朗讀辨識文字"/>
       </div>
     </div>
     {tip && <p className="manuscript-tip"><strong>書寫小提醒　</strong>{tip}</p>}
@@ -85,7 +87,7 @@ function Transcript({ page, change, draft, onImport, locked }) {
   </section>;
 }
 
-export default function CaptureDesk({ mode, level, pages, status, savePages, draft, onImport, provider, apiKey, onOpenSettings, index, setIndex }) {
+export default function CaptureDesk({ mode, level, pages, status, savePages, draft, onImport, provider, apiKey, onOpenSettings, index, setIndex, writingSteps, readEssay }) {
   const hand = mode === 'ink';
   const [blank, setBlank] = useState(() => blankPage(level));
   const [confirm, setConfirm] = useState('');
@@ -177,6 +179,7 @@ export default function CaptureDesk({ mode, level, pages, status, savePages, dra
           </button>
         </div>
       </div>
+      {!crop && writingSteps}
       {hand ? <ManuscriptPad index={index} page={page} locked={locked} change={change}/> :
         <PhotoPage key={index} page={page} change={change} locked={locked} crop={crop} setCrop={setCrop} onPreparing={setPreparing}/>}
       <div className="essay-row manuscript-status">
@@ -208,7 +211,7 @@ export default function CaptureDesk({ mode, level, pages, status, savePages, dra
         {error && <p role="alert">{error}</p>}
       </>}
       {page?.result && !crop && <div ref={result} tabIndex={-1} className="manuscript-result-anchor">
-        <Transcript key={index} page={page} change={change} draft={draft} onImport={onImport} locked={locked}/>
+        <Transcript key={index} page={page} change={change} draft={draft} onImport={onImport} locked={locked} readEssay={readEssay}/>
       </div>}
     </div>
   </section>;

@@ -7,6 +7,11 @@ import { cachedReview, keepVersion, downloadDraft, MAX_LENGTH } from './revision
 import { RevisionReview, Versions } from './EssayRevision.jsx';
 import useManuscripts from './useManuscripts.js';
 import CaptureDesk from './CaptureDesk.jsx';
+import WritingGuide from './WritingGuide.jsx';
+import { ContentCheck, WritingSteps } from './WritingSteps.jsx';
+import EssayListening from './EssayListening.jsx';
+import PortfolioDialog from './PortfolioDialog.jsx';
+import { makeWork } from './portfolioShare.js';
 import './essay.css';
 
 // Native textarea selection does not always reveal offscreen text after the
@@ -90,7 +95,7 @@ const MODES = [
   ['photo', '拍照辨識', 'M3 7h4l2-3h6l2 3h4q1 0 1 1v11q0 1-1 1H3q-1 0-1-1V8q0-1 1-1ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'],
 ];
 
-function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpenSettings, saved, setSaved }) {
+function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpenSettings, saved, setSaved, readEssay }) {
   const [mode, setMode] = useState('keyboard');
   const [pageIndex, setPageIndex] = useState({});
   const pages = useManuscripts(storageKey);
@@ -98,13 +103,19 @@ function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpe
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  const [activeStep, setActiveStep] = useState(null);
+  const [wordTheme, setWordTheme] = useState('');
+  const [insertion, setInsertion] = useState(null);
+  const stepPanel = useRef(null);
   const [versionsOpen, setVersionsOpen] = useState(false);
+  const [work, setWork] = useState(null);
   const [confirm, setConfirm] = useState(false);
   const [note, setNote] = useState('');
   const editor = useRef(null);
   const pending = useRef(null);
   const feedback = useRef(null);
-  const { text, review, versions } = draft;
+  const { text, review, versions, ideas } = draft;
+  const hasIdeas = ideas.some(idea => idea.trim());
   const custom = topic.id === 'custom';
   const title = custom ? draft.title : topic.title;
   const stats = writingStats(text, course);
@@ -123,12 +134,19 @@ function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpe
   }, [saved]);
 
   function commit(next) {
+    // A student's self-check describes exactly one title and draft. Keep it
+    // through note edits and feedback, never carry it across revisions.
+    if (next.text !== text || next.title !== draft.title) {
+      next = { ...next, checks: [] };
+      setInsertion(null);
+    }
+    if (next.title !== draft.title) setWordTheme('');
     setDraft(next);
     setConfirm(false);
     setNote('');
     setError('');
     try {
-      if (!next.text && !next.title && !next.review && !next.versions.length) localStorage.removeItem(storageKey);
+      if (!next.text && !next.title && !next.review && !next.versions.length && !next.ideas.some(idea => idea.trim())) localStorage.removeItem(storageKey);
       else localStorage.setItem(storageKey, JSON.stringify(next));
       setSaved(true);
     } catch { setSaved(false); }
@@ -153,7 +171,7 @@ function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpe
   }
   function restoreVersion(item) {
     const history = keepVersion(versions, text, title, review);
-    commit({ text: item.text, title: custom ? item.title : '', review: item.review, versions: history });
+    commit({ text: item.text, title: custom ? item.title : '', review: item.review, versions: history, ideas });
     setVersionsOpen(false);
     requestAnimationFrame(() => locate(0, 0));
   }
@@ -175,6 +193,7 @@ function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpe
     stop();
     setConfirm(false);
     setVersionsOpen(false);
+    setPlanOpen(false);
     setMode(next);
   }
   function importTranscript(value) {
@@ -184,16 +203,39 @@ function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpe
     changeMode('keyboard');
     requestAnimationFrame(() => locate(value.length, 0));
   }
-  function insertStarter(starter) {
+  function insertText(value, { starter = false, step } = {}) {
     const input = editor.current;
-    const at = input.selectionStart;
+    // Keep a selection intact. If the caret is inside a word, insert after
+    // that word so tapping a suggestion never cuts existing text in half.
+    let at = input.selectionEnd;
+    if (/[a-z]/i.test(text.charAt(at - 1))) {
+      at += text.slice(at).match(/^[a-z'’-]+/i)?.[0].length ?? 0;
+    }
     const left = text.slice(0, at);
-    const addition = (left && !/\s$/.test(left) ? ' ' : '') + starter + ' ';
+    const right = text.slice(at);
+    const spaceBefore = left && !/[\s(“]$/.test(left);
+    const spaceAfter = right ? !/^[\s.,!?:;”)]/.test(right) : starter;
+    const addition = (spaceBefore ? ' ' : '') + value + (spaceAfter ? ' ' : '');
     if (text.length + addition.length > MAX_LENGTH) { setError('篇幅已達上限，請先精簡一點。'); return; }
-    update({ text: left + addition + text.slice(at) });
+    update({ text: left + addition + right });
+    setInsertion({ text, at });
+    if (step != null) setActiveStep(step);
     setPlanOpen(false);
     input.focus();
     requestAnimationFrame(() => locate(at + addition.length, 0));
+  }
+  function undoInsert() {
+    update({ text: insertion.text });
+    requestAnimationFrame(() => locate(insertion.at, 0));
+  }
+  function revisit(index) {
+    setPlanOpen(false);
+    setActiveStep(index);
+    requestAnimationFrame(() => {
+      const panel = stepPanel.current;
+      panel?.querySelector('button[aria-expanded="true"]')?.focus({ preventScroll: true });
+      panel?.scrollIntoView({ block: 'start' });
+    });
   }
   async function copy() {
     try { await navigator.clipboard.writeText(text); setNote('已複製文章'); }
@@ -218,7 +260,7 @@ function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpe
     pending.current = controller;
     setBusy(true);
     try {
-      const result = await reviewEssay({ provider, apiKey, level, text, title, signal: controller.signal });
+      const result = await reviewEssay({ provider, apiKey, level, topicId: topic.id, text, title, signal: controller.signal });
       if (pending.current !== controller) return;
       showReview(result);
     } catch (reason) {
@@ -228,6 +270,13 @@ function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpe
     }
   }
 
+  const insert = mode === 'keyboard' ? insertText : null;
+  const steps = <>
+    <EssayListening topic={topic} level={level} title={title} text={text} onInsert={insert} readEssay={readEssay}
+      selected={wordTheme} onSelect={setWordTheme}/>
+    <WritingSteps steps={topic.steps} active={activeStep} onSelect={setActiveStep} panelRef={stepPanel}
+      ideas={ideas} onInsert={insert}/>
+  </>;
   return <>
     <div className="manuscript-modes" role="group" aria-label="作文輸入方式">
       {MODES.map(([id, label, path]) => <button key={id} type="button" aria-pressed={mode === id}
@@ -237,24 +286,17 @@ function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpe
         {pages.book[id]?.length > 0 && <span aria-hidden="true">{pages.book[id].length}</span>}
       </button>)}
     </div>
+    <div className={'essay-layout' + (mode !== 'keyboard' ? ' with-manuscript' : review ? ' has-review' : ' with-outline')}>
+    <WritingGuide topic={topic} level={level} open={planOpen} onToggle={() => setPlanOpen(open => !open)}
+      onInsert={mode === 'keyboard' ? insertText : null} busy={busy} saved={saved}
+      ideas={ideas} onIdeas={ideas => commit({ ...draft, ideas })}/>
     {mode !== 'keyboard' ? pages.status === 'loading' ? <p role="status">載入這一題的原稿…</p> :
-      <CaptureDesk key={mode} mode={mode} level={level} pages={pages.book[mode]} status={pages.status}
+      <CaptureDesk key={mode} mode={mode} level={level} pages={pages.book[mode]} status={pages.status} writingSteps={steps} readEssay={readEssay}
         index={pageIndex[mode] ?? Math.max(0, pages.book[mode].length - 1)}
         setIndex={index => setPageIndex(prev => ({ ...prev, [mode]: index }))}
         savePages={(next, immediate) => pages.write({ ...pages.book, [mode]: next }, immediate)}
         draft={text} onImport={importTranscript} provider={provider} apiKey={apiKey} onOpenSettings={onOpenSettings}/> :
-    <div className={review ? 'essay-layout has-review' : 'essay-layout'}>
-    <aside className={planOpen ? "essay-plan is-open" : "essay-plan"}>
-      <button className="essay-show-plan" aria-expanded={planOpen} aria-controls="essay-prompts" onClick={() => setPlanOpen(open => !open)}>
-        <LearningIcon name="learn" size={19}/>{planOpen ? "收起提示" : "想不到怎麼寫？看看句型提示"}<span aria-hidden="true">{planOpen ? "−" : "＋"}</span>
-      </button>
-      <h3><LearningIcon name="learn"/>先想一想</h3>
-      <p>點句型就能放進文章。</p>
-      <ol id="essay-prompts">{topic.steps.map(([hint, starter], index) => <li key={starter}>
-        <span>{index + 1}</span>
-        <div>{hint}<button type="button" onClick={() => insertStarter(starter)} aria-label={'加入句型 ' + starter}>{starter} …</button></div>
-      </li>)}</ol>
-    </aside>
+    <>
     <div className="essay-main">
       <section className="essay-pad">
         <div className="essay-row">
@@ -263,26 +305,28 @@ function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpe
         </div>
         {!saved && <p role="alert">裝置無法儲存。離開前請先複製文章。<button onClick={() => commit(draft)}>重新儲存</button></p>}
         {custom && <input className="essay-title" aria-label="自訂作文題目" placeholder="輸入作文題目" value={draft.title} maxLength={120} onChange={e => update({ title: e.target.value })}/>}
+        {steps}
         <textarea ref={editor} aria-label="英文作文草稿" lang="en" value={text} maxLength={MAX_LENGTH} spellCheck
           onChange={e => update({ text: e.target.value })}
           placeholder={level === 'elementary' ? 'Try your first sentence here…' : 'Write your first draft here…'}/>
+        {insertion && <button type="button" className="essay-undo-insert" onClick={undoInsert}>復原剛才的插入</button>}
         <div className="essay-meter"><div style={{ width: stats.progress + '%' }}/></div>
         <div className="essay-row essay-stats">
           <strong>{stats.words} 字 · {stats.sentences} 句</strong>
-          <span>建議 {course.min}–{course.max} {course.unit}{stats.progress === 100 ? ' ✓' : ''}</span>
+          <span>建議 {course.min}–{course.max} {course.unit}{stats.count >= course.min && stats.count <= course.max ? ' ✓' : ''}</span>
           <div className="essay-actions">
             <button type="button" aria-expanded={versionsOpen} aria-controls="essay-versions" onClick={() => setVersionsOpen(open => !open)}>
               版本{versions.length ? ' (' + versions.length + ')' : ''}
             </button>
             <button disabled={!text} onClick={copy}>複製</button>
-            <button disabled={!text && !review && !draft.title && !versions.length && !pages.hasPages} onClick={() => setConfirm(true)}>清空</button>
+            <button disabled={!text && !review && !draft.title && !versions.length && !pages.hasPages && !hasIdeas} onClick={() => setConfirm(true)}>清空</button>
           </div>
         </div>
         {text.length >= MAX_LENGTH - 100 && <small>已輸入 {text.length} / {MAX_LENGTH} 個字元</small>}
         {confirm && <div role="group" aria-label="清空確認" className="essay-row essay-confirm">
-          清空這題的草稿、回饋、手寫原稿、照片和所有版本？清空後無法復原。
+          清空這題的草稿、構思筆記、回饋、手寫原稿、照片和所有版本？清空後無法復原。
           <div className="essay-actions"><button onClick={() => setConfirm(false)}>取消</button>
-            <button onClick={() => { stop(); pages.clear(); setPageIndex({}); setVersionsOpen(false); commit({ text: '', title: '', versions: [] }); editor.current.focus(); }}>確認清空</button></div>
+            <button onClick={() => { stop(); pages.clear(); setPageIndex({}); setActiveStep(null); setWordTheme(''); setVersionsOpen(false); commit({ text: '', title: '', versions: [], ideas: [], checks: [] }); editor.current.focus(); }}>確認清空</button></div>
         </div>}
         {note && <p role="status">{note}</p>}
         {versionsOpen && <Versions draft={draft} title={title} course={course} onSave={saveVersion}
@@ -293,9 +337,17 @@ function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpe
             {tip.message}<LearningIcon name="arrow" size={16}/>
           </button>)}
         </div>}
+        {stats.words > 0 && <ContentCheck steps={topic.steps} checks={draft.checks} busy={busy}
+          onRevisit={revisit} onChange={checks => commit({ ...draft, checks })}/>}
         <div className="essay-row essay-submit">
           {busy ? <button onClick={stop}>停止回饋</button> :
             <button className="essay-ask" onClick={ask}><LearningIcon name="star" size={19}/>{cached ? '查看這一稿的回饋' : !aiReady(provider, apiKey) ? '設定 AI 服務' : review ? '再請 AI 看一次' : '請 AI 給建議'}</button>}
+          <button type="button" className="portfolio-open" disabled={!text.trim() || busy}
+            aria-haspopup="dialog" onClick={() => setWork(makeWork({ title, text, words: stats.words, level, topicId: topic.id }))}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+              <path d="M12 15V3m-5 5 5-5 5 5M7 11H4v10h16V11h-3" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>PDF 下載與分享
+          </button>
           <button className="essay-provider" onClick={onOpenSettings}>{providerName} · {provider === 'openai' ? '本站免費' : '自備 Key'} <LearningIcon name="tools" size={17}/></button>
         </div>
         <p className="essay-privacy">{cached ? '這一稿已有回饋，直接查看不扣額度。' : '請 AI 給建議時才會將題目和文章送至 ' + providerName + '。請用虛構人物與地點，勿填真名、校名或聯絡方式。'}</p>
@@ -305,6 +357,8 @@ function WritingDesk({ topic, storageKey, course, level, provider, apiKey, onOpe
     </div>
     {review && <RevisionReview draft={draft} title={title} feedback={feedback} busy={busy}
       onLocate={locate} onChange={applyEdit}/>}
-    </div>}
+    </>}
+    </div>
+    {work && <PortfolioDialog work={work} onClose={() => setWork(null)}/>}
   </>;
 }

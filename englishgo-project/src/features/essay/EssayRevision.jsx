@@ -82,6 +82,10 @@ export function RevisionReview({ draft, title, feedback, onLocate, onChange, bus
       <small>{review.provider === 'openai' ? 'OpenAI' : 'Google Gemini'} · 僅供參考</small></div>
     {changed && <p className="essay-tips">文章已修改，以下是上一稿的建議。</p>}
     <p>{review.praise}</p>
+    {(review.organization || review.detail) && <div className="essay-review-guidance">
+      {review.organization && <p><strong>文章結構</strong>{review.organization}</p>}
+      {review.detail && <p><strong>敘述建議</strong>{review.detail}</p>}
+    </div>}
     {rows.length > 0 && <h4>試著改一改</h4>}
     {rows.map(row => <EditCard key={row.index + ':' + row.before} row={row} busy={busy} onChange={onChange} onLocate={onLocate}/>)}
     <p><strong>再想一步　</strong>{review.next}</p>

@@ -1655,6 +1655,13 @@ function speakStory(sentences,opts={}){
       pitch:item?.pitch||opts.pitch||1.08,
       apiTts:item?.apiTts??opts.apiTts,
       audioUrl:item?.audioUrl??opts.audioUrl,
+      onerror:opts.onerror ? event=>{
+        if(cancelled||token!==_speechToken)return;
+        cancelled=true;
+        clearPendingTimer();
+        unregisterCancel();
+        opts.onerror(event);
+      }:undefined,
       onend:()=>{
         utteranceActive=false;
         if(cancelled||token!==_speechToken)return;
@@ -1663,6 +1670,7 @@ function speakStory(sentences,opts={}){
         else{pendingTimer=speechTimer(playNext,400,token)}// 400ms natural pause between sentences
       },
     },token);
+    if(opts.webSpeechOnly)u.__englishGoWebSpeechOnly=true;
     startUtterance(u,token,i===1?(opts.delay??0):0);
   };
   playNext();
@@ -1694,6 +1702,11 @@ function speakStory(sentences,opts={}){
       return true;
     },
   };
+}
+// Student drafts must stay out of the shared cloud TTS and audio cache.
+function readEssay(sentences, options){
+  if(!window.speechSynthesis || typeof SpeechSynthesisUtterance==="undefined")return null;
+  return speakStory(sentences,{...options,webSpeechOnly:true,lang:"en-US",rate:0.88});
 }
 function VoicePicker(){
   const[voices,setVoices]=useState([]);
@@ -2563,7 +2576,7 @@ export default function App(){
          mod==="exam"?<ExamReviewM lv={lv} onBack={back} c={c} {...ai} onOpenSettings={()=>openModule("settings","tools")} onStart={deck=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:deck})}/>:
          mod==="srs"?<SRS lv={lv} onBack={back} onLevelChange={nextLv=>navigateEnglishGo({lv:nextLv,sharedWord:null,customDeck:null},{replace:true})} onXp={n=>addXpWithTask(n,"srsToday")} onLearningEvent={customDeck?.origin==="exam"?event=>{onTownLearningEvent(event);recordExamPractice(lv,event)}:onTownLearningEvent} doneAction={customDeck?.origin==="exam"?{label:"📝 回考試範圍，練下一批",onClick:()=>backEnglishGo({lv,mod:"exam",menuGroup:"learn",sharedWord:null,customDeck:null})}:null} onDone={()=>setStats(s=>({...s,srsRounds:s.srsRounds+1}))} trackWeak={trackWeak} sharedWord={sharedWord} {...ai} weakWords={levelWeakWords} customCards={customDeck?.cards||null} customSource={customDeck?.source||""} resumeSession={srsSession} onSessionChange={rememberSrsSession} onPracticeWriting={practice=>navigateEnglishGo({lv,mod:"handwriting",menuGroup:"learn",sharedWord:null,customDeck:null,cardPractice:practice})} onPracticeSpeaking={practice=>navigateEnglishGo({lv,mod:"speak",menuGroup:"learn",sharedWord:null,customDeck:null,cardPractice:practice})} onOpenSettings={()=>openModule("settings","tools")}/>:
          mod==="quiz"?<QuizM lv={lv} weakWords={levelWeakWords} onBack={back} onXp={n=>addXpWithTask(n,"quizToday")} onPerfect={()=>setStats(s=>({...s,perfectQuiz:s.perfectQuiz+1}))} trackWeak={trackWeak} onReviewWords={cards=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:{cards,source:"小任務複習"}})}/>:
-         mod==="essay"?<Suspense fallback={<ModuleLoading label="準備英文作文練習…"/>}><EssayStudio key={lv} lv={lv} c={c} Hdr={Hdr} onBack={back} {...ai} onOpenSettings={()=>setAiDialog("settings")}/></Suspense>:
+         mod==="essay"?<Suspense fallback={<ModuleLoading label="準備英文作文練習…"/>}><EssayStudio key={lv} lv={lv} c={c} Hdr={Hdr} onBack={back} readEssay={readEssay} {...ai} onOpenSettings={()=>setAiDialog("settings")}/></Suspense>:
          mod==="handwriting"?<Suspense fallback={<ModuleLoading label="準備手寫練習…"/>}><Handwriting key={lv} lv={lv} words={V[lv]} card={cardPractice} onBack={back} onXp={addXp} speak={speak} stopSpeech={stopSpeech}/></Suspense>:
          mod==="speak"?<SpeakM lv={lv} cardPractice={cardPractice} onBack={back} onXp={n=>addXpWithTask(n,"speakToday")} {...ai} onOpenSettings={()=>openModule("settings","tools")}/>:
          mod==="colorIsland"?<ColorIslandM lv={lv} onBack={back} onXp={addXp}/>:mod==="wordDash"?<WordDashM lv={lv} onBack={back} onXp={addXp}/>:mod==="echoArchive"?<EchoArchiveM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="doodleBrawl"?<DoodleBrawlM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="wordClash"?<WordClashM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="skybook"?<SkybookM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="whack"?<WhackM lv={lv} onBack={back} onXp={addXp}/>:

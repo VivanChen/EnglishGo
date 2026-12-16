@@ -1,0 +1,68 @@
+.essay-submit .portfolio-open { background: var(--mint); color: var(--teal); border-color: transparent; min-height: 46px; font-size: 1rem; }
+body:has(.portfolio-dialog[open]) { overflow: hidden; }
+.essay-studio .portfolio-dialog {
+  margin: auto; width: min(928px,calc(100vw - 28px)); max-width: none;
+  max-height: calc(100dvh - 36px); padding: 0; border-radius: 22px;
+  border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+  overscroll-behavior: contain; box-shadow: 0 12px 60px #10261e35;
+}
+.portfolio-dialog::backdrop { background: #102d28a6; }
+.portfolio-dialog button {
+  min-height: 44px; font-size: .95rem; background: var(--paper); color: var(--teal);
+  font-weight: 750; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line);
+}
+.portfolio-dialog button:hover:not(:disabled) { border-color: var(--teal); }
+.portfolio-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 12px 22px;
+  position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--line); background: var(--paper);
+}
+.essay-studio .portfolio-header h2 { font-size: 1.2rem; font-weight: 800; line-height: 1.3; }
+.portfolio-content { display: grid; grid-template-columns: minmax(0,1fr) minmax(315px,38%); align-items: stretch; }
+.portfolio-preview {
+  padding: 18px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  background: var(--mint); min-width: 0; gap: 12px;
+}
+.portfolio-preview canvas {
+  display: block; width: min(100%,52dvh); height: auto; aspect-ratio: 210 / 297;
+  box-shadow: 0 4px 18px #14353520; background: white;
+}
+.portfolio-wait { min-height: 260px; display: grid; align-content: center; gap: 10px; }
+.portfolio-controls,.portfolio-pages { display: flex; align-items: center; justify-content: center; gap: 12px; font-variant-numeric: tabular-nums; font-size: .92rem; }
+.portfolio-controls { flex-wrap: wrap; }
+.portfolio-reading {
+  width: 100%; height: min(73.5dvh, 756px); padding: 22px; overflow: auto; overflow-wrap: anywhere;
+  background: var(--paper); border-radius: 12px; color: var(--ink); line-height: 1.65;
+}
+.portfolio-reading h3 { font-size: 1.5rem; margin-bottom: 12px; }
+.portfolio-reading p { white-space: pre-wrap; font-size: 1.2rem; line-height: 1.75; }
+.portfolio-actions { min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 10px; }
+.portfolio-actions h3 { font-size: 1.04rem; }
+.portfolio-actions .portfolio-download + h3 { border-top: 1px dashed var(--line); padding-top: 15px; margin-top: 6px; }
+.portfolio-actions p,.portfolio-actions small { font-size: .89rem; color: var(--muted); line-height: 1.6; }
+.portfolio-actions small { font-size: .83rem; }
+.portfolio-actions .portfolio-info { font-variant-numeric: tabular-nums; }
+.portfolio-styles { display: flex; gap: 8px; }
+.portfolio-styles button { flex: 1; padding-inline: 6px; }
+.portfolio-styles [aria-pressed=true],.portfolio-dialog .portfolio-file { background: var(--mint); border-color: var(--teal); }
+.portfolio-dialog .portfolio-download,.portfolio-dialog .portfolio-line {
+  background: #096654; color: white; min-height: 48px; font-size: 1.02rem; display: flex;
+  align-items: center; justify-content: center; gap: 8px; border: none;
+}
+.portfolio-dialog .portfolio-line { background: #087a37; }
+.portfolio-actions .portfolio-notice { color: var(--ink); background: var(--sun); padding: 9px 12px; border-radius: 10px; }
+.portfolio-actions textarea { min-height: 110px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+@media (max-width: 700px) {
+  .essay-studio .portfolio-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); border-radius: 16px; }
+  .portfolio-header { padding: 8px 12px; }
+  .portfolio-content { grid-template-columns: minmax(0,1fr); }
+  .portfolio-actions { padding: 14px; gap: 8px; }
+  .portfolio-preview { padding: 14px; }
+  .portfolio-preview canvas { width: min(100%,32dvh); }
+  .portfolio-reading { height: 45dvh; padding: 14px; }
+  .portfolio-wait { min-height: 130px; }
+  .portfolio-header h2 { font-size: 1.04rem; }
+}
+@media (max-width: 470px) {
+  .essay-layout .essay-submit:has(.portfolio-open) { gap: 8px; }
+  .essay-submit .portfolio-open { width: 100%; }
+}
