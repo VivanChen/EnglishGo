@@ -162,6 +162,20 @@ export const EQUIPS = {
     name: '貝葉經', en: 'The Palm-leaf Sutra', text: '東漢明帝夢見一個身上發著金光的人，就派人往西方去求法。兩位僧人用白馬馱著寫在貝葉上的經書來到洛陽，皇帝便在城外蓋了一座寺，叫做「白馬寺」——那是中國的第一座佛寺。策略力 +2、防禦 +1；我方回合開始時，多恢復 2 點天書值。',
     source: '在洛陽城外的白馬寺結束行動', int: 2, def: 1, spRegen: 2,
   },
+  // Chapter 14.
+  yuedanReview: {
+    name: '月旦評', en: 'The Monthly Verdicts', text: '汝南人許劭和堂兄許靖，每個月初一都要評論一次當代的人物，大家叫它「月旦評」。被他們誇一句，馬上天下聞名。年輕的曹操硬要許劭評他，許劭只好說：「你是治世的能臣，亂世的奸雄。」策略力 +3、防禦 +1。',
+    source: '在古城西北的平輿舊宅結束行動', int: 3, def: 1,
+  },
+  // Chapter 15.
+  seismoBall: {
+    name: '地動銅珠', en: "Zhang Heng's Bronze Ball", text: '南陽人張衡造了一台「候風地動儀」：八條銅龍各含一顆銅珠，哪一方發生地震，那一方的龍就會吐出銅珠，掉進下面蟾蜍的嘴裡。有一次銅珠落下，京城的人誰也沒感覺到地震——幾天後，隴西的信使才趕來報告。防禦 +2、策略力 +1；受到的弓箭傷害 −25%。',
+    source: '在穰山東南的張衡故里遺址結束行動', def: 2, int: 1, arrowWard: 0.25,
+  },
+  kunyangStone: {
+    name: '昆陽隕石', en: 'The Kunyang Star', text: '兩百年前，光武帝劉秀在昆陽被王莽的四十多萬大軍圍住，手下只有幾千人。那天有一顆流星墜進敵營，接著狂風暴雨，劉秀帶著三千敢死之士衝進去，以少勝多，打垮了王莽的大軍。攻擊 +2；兵力低於一半時，攻擊、防禦再 +12%。',
+    source: '在南邊山口旁的昆陽古戰場結束行動', atk: 2, lastStand: 0.12,
+  },
 };
 
 export const learnedSpells = lv => Object.entries(SPELLS).filter(([, spell]) => spell.learn <= lv).map(([id]) => id);

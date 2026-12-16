@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ANXI, BAIMA, BEIHAI, DAXING, GUANGZONG, HULAO, JIEJI, JIEQIAO, LIUDAI, OPENSIDE, PANHE, PENGCHENG, QINGZHOU, QUYANG, SISHUI, TUSHAN, WANCHENG, WUGUAN, XIAOPEI_FLOOD, XIAPI, XUYI, XUZHOU, YANJIN, YINGCHUAN, YUYANG, ZHUANCHENG, ZHUO,
+  ANXI, BAIMA, BEIHAI, DAXING, GUANGZONG, GUCHENG, HULAO, JIEJI, JIEQIAO, LIUDAI, OPENSIDE, PANHE, PENGCHENG, QINGZHOU, QUYANG, RANGSHAN, SISHUI, TUSHAN, WANCHENG, WUGUAN, XIAOPEI_FLOOD, XIAPI, XUYI, XUZHOU, YANJIN, YEZOU, YINGCHUAN, YUYANG, ZHUANCHENG, ZHUO,
 } from '../data/scenarios.js';
 import { MOMENTUM_MAX } from '../data/tactics.js';
 import { CAMPAIGN, SEALS, sealsLitAt, sealsLitBy } from '../data/story.js';
@@ -596,14 +596,16 @@ describe('qingzhou', () => {
       'story:liudai', 'briefing:liudai', 'battle:liudai', 'story:scatter', 'story:lure',
       'briefing:tushan', 'battle:tushan', 'story:terms',
       'story:redhare', 'briefing:baima', 'battle:baima', 'story:whitehorse', 'briefing:yanjin', 'battle:yanjin', 'story:warbanner',
-      'story:sealgold', 'briefing:wuguan', 'battle:wuguan', 'story:ferry', 'end:chapter13',
+      'story:sealgold', 'briefing:wuguan', 'battle:wuguan', 'story:ferry',
+      'story:wolong', 'briefing:gucheng', 'battle:gucheng', 'story:drums',
+      'story:runan', 'briefing:rangshan', 'battle:rangshan', 'story:trapped', 'briefing:yezou', 'battle:yezou', 'story:jingzhou', 'end:chapter15',
     ]);
     expect(weaponsForBattle('qingzhou')).toHaveLength(3);
     expect(heroStageAt(ids.indexOf('battle:qingzhou'))).toBe(2);
   });
 
   it('keeps every scenario’s units and marked tiles valid', () => {
-    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD, JIEJI, ZHUANCHENG, LIUDAI, TUSHAN, BAIMA, YANJIN, WUGUAN]) {
+    for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD, JIEJI, ZHUANCHENG, LIUDAI, TUSHAN, BAIMA, YANJIN, WUGUAN, GUCHENG, RANGSHAN, YEZOU]) {
       const map = parseMap(scenario.map);
       const spawns = scenario.events.flatMap(event => event.do.flatMap(step => step.spawn || []));
       for (const entry of [...scenario.deploy, ...scenario.enemies, ...(scenario.reserve || []), ...spawns]) expect(UNITS[entry.id], entry.id).toBeTruthy();
@@ -1176,8 +1178,10 @@ describe('balance', () => {
     // The bot charges straight off the slope at Yanjin and gives the bait away;
     // on hard that loses. Played as briefed (wait a turn) it wins 4 in 6.
     baima: { easy: 4, normal: 4, hard: 2 }, yanjin: { easy: 5, normal: 4, hard: 0 }, wuguan: { easy: 5, normal: 5, hard: 0 },
+    // Guan Yu rides off alone for Cai Yang's head; a lost duel there can cost him.
+    gucheng: { easy: 5, normal: 3, hard: 3 }, rangshan: { easy: 5, normal: 5, hard: 0 }, yezou: { easy: 5, normal: 5, hard: 1 },
   };
-  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD, JIEJI, ZHUANCHENG, LIUDAI, TUSHAN, BAIMA, YANJIN, WUGUAN]) {
+  for (const scenario of [ZHUO, DAXING, QINGZHOU, YINGCHUAN, GUANGZONG, QUYANG, OPENSIDE, WANCHENG, ANXI, YUYANG, SISHUI, HULAO, PANHE, JIEQIAO, BEIHAI, XUZHOU, XUYI, XIAPI, PENGCHENG, XIAOPEI_FLOOD, JIEJI, ZHUANCHENG, LIUDAI, TUSHAN, BAIMA, YANJIN, WUGUAN, GUCHENG, RANGSHAN, YEZOU]) {
     for (const difficulty of ['easy', 'normal', 'hard']) {
       it(`${scenario.id} on ${difficulty} ends cleanly`, () => {
         const runs = [100, 107, 114, 121, 128, 135].map(seed => autoPlay(scenario, { difficulty, seed }));

@@ -124,6 +124,26 @@ export const SIGNATURES = {
     move: '三尖兩刃刀', en: 'Trident Blade', color: '#e0b06a', vfx: ['cross'], hits: 2, style: 'charge',
     cry: ['紀靈在此！', '仲家大將，豈容小覷！'], crit: ['斬！'], hurt: ['好厲害……'],
   },
+  周倉: {
+    move: '扛刀猛劈', en: 'Bearer\'s Cleave', color: '#a8c46a', vfx: ['slash', 'quake'], hits: 1, style: 'dash', weight: 'heavy',
+    cry: ['周倉在此！', '敢擋關將軍的路？'], crit: ['給我趴下！'], hurt: ['這點傷，扛得住！'],
+  },
+  關平: {
+    move: '虎子連槍', en: 'Tiger Cub Spear', color: '#7fe0a8', vfx: ['ghosts', 'thrusts'], hits: 2, style: 'charge',
+    cry: ['關平在此！', '父親，看孩兒的！'], crit: ['不負關家之名！'], hurt: ['還沒完呢！'],
+  },
+  蔡陽: {
+    move: '老將大刀', en: 'Veteran\'s Glaive', color: '#8fa2c8', vfx: ['slash', 'ring'], hits: 1, style: 'charge', weight: 'heavy',
+    cry: ['還我外甥命來！', '老夫征戰一生，會怕你？'], crit: ['砍下你的頭！'], hurt: ['好小子……！'],
+  },
+  張郃: {
+    move: '巧變槍陣', en: 'Shifting Spear', color: '#9ec4ff', vfx: ['ghosts', 'cross', 'thrusts'], hits: 3, style: 'charge',
+    cry: ['張儁乂在此！', '前後都是死路，投降吧！'], crit: ['破綻在這裡！'], hurt: ['……有點本事。'],
+  },
+  高覽: {
+    move: '破營突刺', en: 'Camp-breaker Thrust', color: '#c98a6a', vfx: ['thrusts', 'ring'], hits: 2, style: 'charge',
+    cry: ['高覽來也！', '大耳賊，哪裡走！'], crit: ['刺穿你！'], hurt: ['可惡……！'],
+  },
 };
 
 // A tactic's effects over its band, in its owner's colour.

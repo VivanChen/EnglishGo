@@ -45,7 +45,7 @@ export function createBattle(scenario, {
     outcome: null, reason: '', bonus: [], undo: DIFFICULTY[difficulty]?.undo ?? 3, marks: { ...marks }, loot: [],
     stats: {
       retreated: [], defeated: 0, plundered: 0, duelsWon: 0, recruited: 0, refugeesDown: 0, evacuated: [], civiliansDown: 0, lured: 0,
-      struckEarly: false, alliesBurned: 0, altarsDown: null, mvp: {}, fled: [], cornered: 0, tactics: 0, turned: [],
+      struckEarly: false, alliesBurned: 0, altarsDown: null, mvp: {}, fled: [], cornered: 0, tactics: 0, turned: [], supports: 0,
     },
     treasure: scenario.treasure ? { ...scenario.treasure, found: false } : null,
     // `tiles` maps each blazing tile to how many ticks it has left and who lit it;
@@ -541,6 +541,7 @@ function resolveAttack(state, attacker, defender) {
   // The Peach Garden oath: Guan Yu and Zhang Fei beside the target join Liu Bei's blow.
   for (const brother of supporters(state, attacker, defender)) {
     if (killed || state.outcome || attacker.out) break;
+    state.stats.supports = (state.stats.supports || 0) + 1;
     killed = strike(state, brother, defender, { support: SUPPORT });
   }
   if (firesArrows(state, scenarioOf(state), attacker) && !state.outcome) kindle(state, spot, attacker, killed ? null : defender);

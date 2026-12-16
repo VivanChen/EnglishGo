@@ -22,8 +22,8 @@ const GATES = [[3, 6], [8, 4], [12, 7]];
 describe('chapter 13', () => {
   it('runs from Liu Bei’s letter through the sealed gold and the five passes to the ferry', () => {
     const ids = CAMPAIGN.map(entry => `${entry.type}:${entry.id}`);
-    expect(ids.slice(ids.indexOf('story:warbanner'))).toEqual([
-      'story:warbanner', 'story:sealgold', 'briefing:wuguan', 'battle:wuguan', 'story:ferry', 'end:chapter13',
+    expect(ids.slice(ids.indexOf('story:warbanner'), ids.indexOf('story:ferry') + 1)).toEqual([
+      'story:warbanner', 'story:sealgold', 'briefing:wuguan', 'battle:wuguan', 'story:ferry',
     ]);
   });
 

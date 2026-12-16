@@ -303,6 +303,34 @@ BIANXI = ('Bian Xi, a smooth-talking cunning pass commander in his late thirties
 PUQING = ('Pujing, a kind wise elderly Buddhist monk of about seventy with a shaved head, long white eyebrows, a gentle '
           'wrinkled smiling face, a plain saffron-brown monk\'s robe and a long string of dark wooden prayer beads')
 
+# Chapter 14: Cao Cao's old general who rides after Guan Yu to Gucheng, his
+# flag-bearer, and the two who join Guan Yu on the road: Zhou Cang of Wolong
+# Mountain and Guan Ping. Chapter 15: the Runan captains Liu Pi and Gong Du
+# (once Yellow Turbans, so no yellow on them now), the Hebei generals who went
+# over to Cao Cao at Guandu, Liu Bei's envoy Sun Qian and Liu Biao of Jingzhou.
+CAIYANG = ('Cai Yang, a grizzled boastful veteran Cao Cao general of about fifty-five with a weathered angry face, a '
+           'bushy grey-streaked beard and flaring nostrils, heavy black iron lamellar armor with dark blue trim and a '
+           'black cape, a black iron helmet with a white tassel')
+ZHOUCANG = ('Zhou Cang, a swarthy rugged loyal mountain warrior of about thirty with a dark weathered face, a thick curly '
+            'black beard, wild bushy eyebrows and an honest fierce grin, a dark brown headscarf, battered leather and '
+            'iron armor over a coarse dark green tunic, bare muscular forearms')
+GUANPING = ('Guan Ping, an earnest brave young man of about eighteen with a fair handsome face, bright steady eyes and '
+            'thick dark eyebrows, a green headband, light green lamellar armor over a pale green robe')
+LIUPI = ('Liu Pi, a battle-scarred former rebel captain of about forty with a lean weathered honest face, a scruffy short '
+         'beard, a pale scar across one cheek, a faded dark brown headscarf, patched dark brown leather armor')
+GONGDU = ('Gong Du, a burly cheerful former rebel captain of about thirty-five with a broad round face, a bushy black '
+          'beard and a big laugh, a dark red headscarf, patched brown leather and iron armor')
+ZHANGHE = ('Zhang He, a capable elegant veteran general of about thirty-five with a sharp clever handsome face, a neat '
+           'thin black mustache and goatee, calm keen eyes, polished dark steel lamellar armor with dark blue trim and '
+           'a dark blue cape, a steel helmet with a black plume')
+GAOLAN = ('Gao Lan, a big rough general of about forty with a broad heavy face, a thick black beard and a fierce scowl, '
+          'heavy dark iron armor with faded crimson trim under a new black cloak, a dark iron helmet')
+SUNQIAN = ('Sun Qian, Liu Bei\'s loyal envoy, a polite cultured scholar of about forty with a kind narrow face, a neat '
+           'long black beard, a black scholar\'s cap and a plain dark green robe, holding a bamboo scroll')
+LIUBIAO = ('Liu Biao, the governor of Jingzhou, a dignified elegant elderly gentleman of about sixty with a handsome long '
+           'face, a long silvery beard, gentle but hesitant eyes, a tall black official\'s cap and a rich purple and gold '
+           'brocade robe')
+
 PORTRAITS = [
     ('portraits', 'liubei', LIUBEI + '.'),
     ('portraits', 'guanyu', GUANYU + '.'),
@@ -398,6 +426,15 @@ PORTRAITS = [
     ('portraits', 'kongxiu', KONGXIU + '.'),
     ('portraits', 'hanfu', HANFU + '.'),
     ('portraits', 'mengtan', MENGTAN + '.'),
+    ('portraits', 'caiyang', CAIYANG + '.'),
+    ('portraits', 'zhoucang', ZHOUCANG + '.'),
+    ('portraits', 'guanping', GUANPING + '.'),
+    ('portraits', 'liupi', LIUPI + '.'),
+    ('portraits', 'gongdu', GONGDU + '.'),
+    ('portraits', 'zhanghe', ZHANGHE + '.'),
+    ('portraits', 'gaolan', GAOLAN + '.'),
+    ('portraits', 'sunqian', SUNQIAN + '.'),
+    ('portraits', 'liubiao', LIUBIAO + '.'),
     ('portraits', 'bianxi', BIANXI + '.'),
     ('portraits', 'puqing', PUQING + '.'),
 ]
@@ -520,6 +557,15 @@ SPRITES = [
     ('units', 'hanfu', HANFU + ', on foot, drawing a dark recurve bow with an arrow nocked.'),
     ('units', 'mengtan', MENGTAN + ', riding a chestnut warhorse and holding a pair of curved sabers.'),
     ('units', 'bianxi', BIANXI + ', on foot, swinging a spiked iron meteor hammer on a long chain.'),
+    ('units', 'caiyang', CAIYANG + ', riding a black warhorse and holding a heavy broad-bladed glaive.'),
+    ('units', 'cy_banner', 'A young nervous Cao Cao foot soldier flag-bearer in light black leather armor and a small round '
+                           'helmet, holding a tall pole with a big plain dark blue war banner.'),
+    ('units', 'zhoucang', ZHOUCANG + ', on foot, carrying a heavy broad saber over his shoulder.'),
+    ('units', 'guanping', GUANPING + ', riding a bay warhorse and holding a long spear.'),
+    ('units', 'liupi', LIUPI + ', on foot, holding a long-handled saber.'),
+    ('units', 'gongdu', GONGDU + ', on foot, holding a broad saber.'),
+    ('units', 'zhanghe', ZHANGHE + ', riding a grey warhorse and holding a long spear.'),
+    ('units', 'gaolan', GAOLAN + ', riding a dark brown warhorse and holding a long heavy spear.'),
 ]
 
 DECOR = [
@@ -713,6 +759,22 @@ SCENES = [
                          'gate tower set between steep rocky cliffs, the heavy wooden gate shut, black banners on the '
                          'walls, a dusty road winding up to it, and further pass gates along the road in the far '
                          'distance, dramatic clouds, no close-up people.'),
+    ('scenes', 'wolong', 'Wolong Mountain: a rugged wooded mountain with a rough bandit stockade of logs and tattered '
+                         'dark brown banners on its slope, a narrow mountain path winding up through pines, a misty '
+                         'afternoon sky, no close-up people.'),
+    ('scenes', 'gucheng', 'A small old walled county town among green hills: weathered grey brick walls, a closed wooden '
+                          'gate under a tiled gate tower with a big red war drum on the wall beside it, a dusty road '
+                          'leading to the gate, autumn trees, a cloud of dust rising on the far horizon, no close-up '
+                          'people.'),
+    ('scenes', 'rangshan', 'The hills of Rangshan: two army camps facing each other across a wide green valley between '
+                           'low wooded hills, green banners on the near side and black banners on the far side, supply '
+                           'wagons by the near camp, morning mist, no close-up people.'),
+    ('scenes', 'nightflight', 'A narrow mountain valley road at night under a full moon: torches of an army burning on '
+                              'the ridges on both sides, a dark winding road leading south between steep slopes, broken '
+                              'green banners lying on the ground, cold blue moonlight, no close-up people.'),
+    ('scenes', 'jingzhou', 'The great walled city of Xiangyang in Jingzhou beside the broad blue Han river: high grey '
+                           'walls, a grand gate tower with purple banners, boats on the river, green hills and fields, '
+                           'warm golden afternoon light, no close-up people.'),
 ]
 
 # Backdrops for the battle scene, one for each kind of ground a blow can land on.

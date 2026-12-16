@@ -23,6 +23,9 @@ export const spared = unit => Boolean(unit?.buffs?.some(buff => buff.type === 's
 // next to him, counting DAUNTLESS_MAX at most.
 export const DAUNTLESS = 0.1;
 export const DAUNTLESS_MAX = 3;
+// Zhou Cang (trait 'bearer'), who carries Guan Yu's blade: next to Guan Yu his
+// attack and defence are up this much.
+export const BEARER = 0.15;
 // Qu Yi's crossbowmen behind their great shields (trait 'pavise'): arrows do
 // this much less to them, and their bolts this much more to horsemen.
 export const PAVISE = { arrows: 0.5, horse: 0.2 };
@@ -210,6 +213,11 @@ export function effective(state, unit) {
       && CLASSES[other.cls].kind !== 'civ').length);
     atkScale += DAUNTLESS * around;
     defScale += DAUNTLESS * around;
+  }
+  // Zhou Cang fights hardest at Guan Yu's side.
+  if (unit.trait === 'bearer' && living(state).some(other => other.id === 'guanyu' && other.side === unit.side && manhattan(other, unit) === 1)) {
+    atkScale += BEARER;
+    defScale += BEARER;
   }
   atk *= atkScale;
   def *= defScale;

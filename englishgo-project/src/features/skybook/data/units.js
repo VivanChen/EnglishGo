@@ -608,6 +608,69 @@ export const UNITS = {
     abilities: { strength: 78, leadership: 56, intelligence: 54 },
     sprite: 'bianxi', portrait: 'bianxi',
   },
+  // Chapter 14: Cao Cao's old general, who rides after Guan Yu to avenge his
+  // nephew Qin Qi, and the flag-bearer who knows why he came.
+  caiyang: {
+    name: '蔡陽', title: '曹軍老將', cls: 'cavalry', lv: 33, general: true, boss: true, hpBonus: 56,
+    abilities: { strength: 82, leadership: 68, intelligence: 42 },
+    sprite: 'caiyang', portrait: 'caiyang',
+  },
+  cy_banner: {
+    name: '掌旗兵', title: '蔡陽部下', cls: 'infantry', lv: 28, hpBonus: -6,
+    abilities: { strength: 46, leadership: 40, intelligence: 44 },
+    sprite: 'cy_banner', portrait: 'cc_soldier',
+  },
+  // Zhou Cang of Wolong Mountain, once one of Zhang Bao's men, who will carry
+  // Guan Yu's blade for the rest of his life; and Guan Ping, the son Guan Yu
+  // takes at Guan Ding's farm.
+  zhoucang: {
+    name: '周倉', zi: '元福', title: '臥牛山好漢', cls: 'infantry', trait: 'bearer', lv: 31, hpBonus: 16,
+    abilities: { strength: 88, leadership: 58, intelligence: 40 },
+    promotions: [
+      { name: '扛刀力士', gains: { atk: 1, def: 2 } }, { name: '關家親兵', gains: { atk: 2, def: 2 } },
+      { name: '都督親衛', gains: { atk: 2, def: 3 } }, { name: '鐵脊將軍', gains: { atk: 3, def: 3 } },
+      { name: '忠義刀將', gains: { atk: 4, def: 4 } },
+    ],
+    sprite: 'zhoucang', portrait: 'zhoucang',
+  },
+  guanping: {
+    name: '關平', title: '關羽義子', cls: 'cavalry', lv: 29, hpBonus: 6,
+    abilities: { strength: 80, leadership: 74, intelligence: 64 },
+    promotions: [
+      { name: '少年騎將', gains: { atk: 2, def: 1 } }, { name: '關家少將', gains: { atk: 2, def: 2 } },
+      { name: '偏將軍', gains: { atk: 3, def: 2 } }, { name: '虎門將軍', gains: { atk: 3, def: 3 } },
+      { name: '忠孝將軍', gains: { atk: 4, def: 3 } },
+    ],
+    sprite: 'guanping', portrait: 'guanping',
+  },
+  // Chapter 15: the Runan captains who took Liu Bei in, once Yellow Turbans,
+  // and the Hebei generals who went over to Cao Cao at Guandu.
+  liupi: {
+    name: '劉辟', title: '汝南頭領', cls: 'infantry', lv: 30, hpBonus: 30,
+    abilities: { strength: 70, leadership: 60, intelligence: 42 },
+    sprite: 'liupi', portrait: 'liupi',
+  },
+  gongdu: {
+    name: '龔都', title: '汝南頭領', cls: 'infantry', lv: 30, hpBonus: 20,
+    abilities: { strength: 72, leadership: 56, intelligence: 38 },
+    sprite: 'gongdu', portrait: 'gongdu',
+  },
+  // Cao Cao home from Guandu, now Minister of Works and master of the north.
+  caocao_sk: {
+    name: '曹操', zi: '孟德', title: '司空', cls: 'lord', trait: 'fury', lv: 35, general: true, boss: true, hpBonus: 64,
+    abilities: { strength: 72, leadership: 98, intelligence: 94 },
+    sprite: 'caocao', portrait: 'caocao',
+  },
+  zhanghe: {
+    name: '張郃', zi: '儁乂', title: '曹軍大將', cls: 'cavalry', lv: 34, general: true, boss: true, hpBonus: 58,
+    abilities: { strength: 88, leadership: 90, intelligence: 72 },
+    sprite: 'zhanghe', portrait: 'zhanghe',
+  },
+  gaolan: {
+    name: '高覽', title: '曹軍降將', cls: 'cavalry', lv: 33, general: true, hpBonus: 40,
+    abilities: { strength: 84, leadership: 68, intelligence: 46 },
+    sprite: 'gaolan', portrait: 'gaolan',
+  },
   // Conjured at Zhang Bao's altars; they fall back into paper when their altar breaks.
   paper_soldier: {
     name: '紙人兵', title: '妖術', cls: 'infantry', trait: 'paper', hpBonus: -34,
@@ -653,4 +716,8 @@ export const SPEAKERS = {
   xunyou: { name: '荀攸' },
   puqing: { name: '普淨', portrait: 'puqing' },
   huban: { name: '胡班', portrait: 'cc_soldier' },
+  sunqian: { name: '孫乾', portrait: 'sunqian' },
+  peiyuanshao: { name: '裴元紹', portrait: 'rebel' },
+  guanding: { name: '關定', portrait: 'villager' },
+  liubiao: { name: '劉表', portrait: 'liubiao' },
 };

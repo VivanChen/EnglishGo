@@ -266,6 +266,25 @@ export const GEAR = {
     name: '流星錘', en: 'Meteor Hammer', kind: 'blade', atk: 3, reach: 2, from: 'bianxi',
     text: '卞喜的流星錘，鐵錘拴在長長的鏈子上，掄起來呼呼作響，隔一格也打得到人。攻擊範圍 2 格。',
   },
+  // Chapter 14: the old general who rode after Guan Yu to Gucheng.
+  tigerHelmMail: {
+    name: '虎頭鎧', en: "Cai Yang's Tiger-head Mail", kind: 'mail', def: 6, from: 'caiyang',
+    text: '蔡陽的鎧甲，胸前鑄著一顆虎頭。他常說自己在曹營打了一輩子的仗，沒有一個年輕人放在眼裡——直到古城的那一通鼓。',
+  },
+  // Chapter 15: the Hebei generals who went over to Cao Cao at Guandu.
+  qiaobianSpear: {
+    name: '巧變槍', en: "Zhang He's Spear", kind: 'spear', atk: 4, crit: 0.1, from: 'zhanghe',
+    text: '張郃用兵機巧多變，排兵布陣從不吃虧，後來連諸葛亮都要忌憚他三分。暴擊率 +10%。',
+  },
+  pojingSpear: {
+    name: '破營槍', en: "Gao Lan's Spear", kind: 'spear', atk: 4, crit: 0.05, from: 'gaolan',
+    text: '官渡之戰時，高覽奉命帶著這把槍去攻打曹營，卻和張郃一起投降了曹操。暴擊率 +5%。',
+  },
+  // Cao Cao's own sword; its twin, Qinggang, hangs at Xiahou En's side.
+  yitianSword: {
+    name: '倚天劍', en: "Cao Cao's Yitian Sword", kind: 'sword', atk: 3, crit: 0.1, from: 'caocao_sk',
+    text: '曹操有兩把寶劍：一把叫青釭，交給了隨從夏侯恩；另一把就是倚天，他一直佩在自己身上。暴擊率 +10%。',
+  },
 };
 
 export const slotOf = item => GEAR_KINDS[GEAR[item]?.kind]?.slot || null;
