@@ -23,9 +23,12 @@ export function assertServiceResponse(response, data) {
   if (response?.ok === false || data?.error) throw responseError(response, data);
 }
 
-export function serviceErrorMessage(error, fallback = 'AI 暫時無法完成回覆，請稍後重試。', service = 'Gemini') {
+export function serviceErrorMessage(error, fallback = 'AI 暫時無法完成回覆，請稍後重試。', service = error?.service || error?.details?.service || 'Gemini') {
   const status = Number(error?.status || error?.details?.status || 0);
   const kind = error?.kind || error?.details?.kind || (status ? responseError({ status }).kind : '');
+  if (kind === 'quota') return '本站提供的 OpenAI 免費額度已用完。可前往設定查看 Google Gemini 選項。';
+  if (kind === 'configuration') return '本站的 OpenAI 尚未開通或暫時無法使用，請稍後再試或聯絡站方。';
+  if (service === 'OpenAI' && kind === 'limited') return 'OpenAI 目前請求較多，請稍後再試。';
   if (kind === 'limited') return `${service} 目前達到使用限制，可能是呼叫太頻繁或額度不足。請稍後重試，或請家長查看帳號額度。`;
   if (kind === 'auth') return `${service} API Key 無效或權限不足，請到設定檢查。`;
   if (kind === 'model') return `${service} 所選模型目前不可用，請到設定檢查模型，或稍後重試。`;

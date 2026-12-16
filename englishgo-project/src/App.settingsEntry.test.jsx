@@ -8,8 +8,10 @@ it('opens and restores unified settings without selecting a grade', async()=>{
   expect(document.querySelector('.eg-key-entry')).toBeNull();
   fireEvent.click(section.querySelector('summary'));
   section.open=true;
-  fireEvent.click(screen.getByRole('button',{name:'設定（朗讀、Gemini）'}));
+  fireEvent.click(screen.getByRole('button',{name:'設定（朗讀、AI）'}));
   expect(await screen.findByRole('heading',{name:'設定'})).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:/OpenAI/})).toHaveAttribute('aria-pressed','true');
+  fireEvent.click(screen.getByRole('button',{name:/Google Gemini/}));
   expect(screen.getByLabelText('Gemini API Key')).toHaveAttribute('type','password');
   expect(screen.queryByLabelText('Giphy API Key')).not.toBeInTheDocument();
   expect(window.history.state.englishGoNavigation.lv).toBeNull();

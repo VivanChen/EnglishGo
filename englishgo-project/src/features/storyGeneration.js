@@ -1,5 +1,4 @@
-import { responseError, serviceFetch } from '../lib/serviceErrors.js';
-import { getGeminiModels } from '../lib/geminiModels.js';
+import { aiModels, requestLesson } from '../lib/aiClient.js';
 // Each attempt must return a complete story using the current model preference.
 
 
@@ -32,7 +31,7 @@ function waitForRetry(ms, signal) {
   });
 }
 
-export async function generateStoryPayload({ apiKey, prompt, pageCount, signal, fetchImpl = fetch, timeoutMs = 60_000 }) {
+export async function generateStoryPayload({ provider, apiKey, prompt, pageCount, signal, fetchImpl = fetch, timeoutMs = 60_000 }) {
   const controller = new AbortController();
   let timedOut = false;
   const cancel = () => controller.abort();
@@ -41,24 +40,18 @@ export async function generateStoryPayload({ apiKey, prompt, pageCount, signal, 
   const timer = setTimeout(() => { timedOut = true; cancel(); }, timeoutMs);
   let lastError = new Error('生成失敗');
   try {
-    for (const model of getGeminiModels(true)) {
+    for (const model of aiModels(provider, true)) {
       for (let attempt = 0; attempt < 3; attempt++) {
         controller.signal.throwIfAborted();
         try {
-          const response = await serviceFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 2500, temperature: 0.85, responseMimeType: 'application/json' } }),
-          }, fetchImpl, timeoutMs);
-          const data = await response.json();
+          const { text } = await requestLesson('story', { provider, apiKey, model }, prompt,
+            { maxOutputTokens: 2500, temperature: 0.85, responseMimeType: 'application/json' },
+            { signal: controller.signal, fetchImpl, timeoutMs });
           controller.signal.throwIfAborted();
-          if (!response.ok || data?.error) {
-            throw responseError(response, data);
-          }
-          const text = data?.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('');
           return parseStoryResponse(text, pageCount);
         } catch (error) {
           controller.signal.throwIfAborted();
-          if (error.noRetry) throw error;
+          if (provider === 'openai' || error.noRetry) throw error;
           lastError = error;
           if (attempt < 2) await waitForRetry(1000 * 2 ** attempt, controller.signal);
         }

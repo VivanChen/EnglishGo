@@ -1,5 +1,4 @@
-import { getGeminiModels } from '../lib/geminiModels.js';
-import { assertServiceResponse, serviceFetch } from '../lib/serviceErrors.js';
+import { aiReady, aiModels, requestLesson } from '../lib/aiClient.js';
 
 export function normalizeExamMeanings(raw, words) {
   const requested = new Set(words);
@@ -13,24 +12,19 @@ export function normalizeExamMeanings(raw, words) {
   return meanings;
 }
 
-export async function lookupExamMeanings({ words, apiKey, signal, onProgress }) {
-  if (!apiKey?.trim()) throw new Error('請先到設定填入 Gemini API Key。');
+export async function lookupExamMeanings({ words, provider, apiKey, signal, onProgress }) {
+  if (!aiReady(provider, apiKey)) throw new Error('請先到設定填入 Gemini API Key。');
   const result = Object.create(null);
   for (let start = 0; start < words.length; start += 20) {
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
     const batch = words.slice(start, start + 20);
     const prompt = `你是台灣英文老師。請為以下英文單字提供最常用、適合考試複習的繁體中文字義，每字只要簡短字義。若不確定或不是英文單字，請省略。不得加入未提供的單字。\n單字：${JSON.stringify(batch)}\n只回傳 JSON，例如：{"meanings":[{"word":"apple","meaning":"蘋果"}]}`;
     let lastError, found = null;
-    for (const model of getGeminiModels()) {
+    for (const model of aiModels(provider)) {
       if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
       try {
-        const response = await serviceFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey.trim())}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 2200, temperature: 0.2, responseMimeType: 'application/json' } }),
-        });
-        const data = await response.json();
-        assertServiceResponse(response, data);
-        const content = (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('').trim();
+        const { text: content } = await requestLesson('meanings', { provider, apiKey, model }, prompt,
+          { maxOutputTokens: 2200, temperature: 0.2, responseMimeType: 'application/json' }, { signal });
         if (!content) continue;
         found = normalizeExamMeanings(JSON.parse(content), batch);
         break;

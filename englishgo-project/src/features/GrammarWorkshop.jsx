@@ -1,3 +1,4 @@
+import { aiReady } from '../lib/aiClient.js';
 import { serviceErrorMessage } from '../lib/serviceErrors.js';
 import { useEffect, useRef, useState } from 'react';
 import PracticeArt from '../components/PracticeArt.jsx';
@@ -9,7 +10,7 @@ import GrammarMixedReview from './GrammarMixedReview.jsx';
 const STEPS = ['認識句型', '選選看', '組組看', '小挑戰'];
 const MIXED_COUNT = 8;
 
-export default function GrammarWorkshop({ lv, onBack, onXp, apiKey, onOpenSettings, deps }) {
+export default function GrammarWorkshop({ lv, onBack, onXp, provider, apiKey, onOpenSettings, deps }) {
   const { rules, grammarGuide, grammarDrills, generateGrammarAiExplanation, speak, stopSpeech, playSound, Hdr, c } = deps;
   const { book, live, save, saveError } = useWorkshopStorage(`eg_grammar_workshop_${lv}`);
   const [selected, setSelected] = useState(null), [step, setStep] = useState(0), [result, setResult] = useState(false);
@@ -77,9 +78,9 @@ export default function GrammarWorkshop({ lv, onBack, onXp, apiKey, onOpenSettin
   };
   const built = sentence => update(r => r.built.includes(sentence.en) ? r : ({ ...r, built: [...r.built, sentence.en] }));
   const explain = async () => {
-    if (!apiKey?.trim()) { setError('請大人先設定 AI，就能補充這一課的講解。'); onOpenSettings?.(); return; }
+    if (!aiReady(provider, apiKey)) { setError('請大人先設定 AI，就能補充這一課的講解。'); onOpenSettings?.(); return; }
     const token = ++request.current; setBusy(true); setError('');
-    try { const explanation = await generateGrammarAiExplanation(rule, lv, apiKey); if (token === request.current) setAi(explanation); }
+    try { const explanation = await generateGrammarAiExplanation(rule, lv, apiKey, provider); if (token === request.current) setAi(explanation); }
     catch (error) { if (token === request.current) setError(serviceErrorMessage(error, '講解暫時沒有回來，先看這一課的例句也可以。')); }
     finally { if (token === request.current) setBusy(false); }
   };

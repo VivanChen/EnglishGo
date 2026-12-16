@@ -1,3 +1,4 @@
+import { aiReady } from '../lib/aiClient.js';
 import { serviceErrorMessage } from '../lib/serviceErrors.js';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import PracticeArt from '../components/PracticeArt.jsx';
@@ -23,7 +24,7 @@ function countdownLine(days, remaining) {
   return `距離考試還有 ${days} 天，還有 ${remaining} 個字沒練熟，每天練約 ${Math.ceil(remaining / days)} 個就來得及。`;
 }
 const daysLabel = days => days === null || days < 0 ? '' : days === 0 ? ' · 今天考試' : ` · 還有 ${days} 天考試`;
-export default function ExamPlanner({ lv, onBack, onStart, apiKey, onOpenSettings, deps }) {
+export default function ExamPlanner({ lv, onBack, onStart, provider, apiKey, onOpenSettings, deps }) {
   const { Hdr, c, useLS, terms, counts, defaultTerm, generateWords, lookupMeanings, fetchCloudWord, findAnyWord, orderCards, loadPool } = deps;
   const { book, live, save, saveError } = useWorkshopStorage(`eg_exam_planner_${lv}`, initialWorkspace(lv), readExamWorkspace);
   const [wordProgress, setWordProgress] = useState(() => storedProgress(lv));
@@ -78,11 +79,11 @@ export default function ExamPlanner({ lv, onBack, onStart, apiKey, onOpenSetting
   };
   const lookupMeaning = async words => {
     if (meaningJob.current || !words.length) return;
-    if (!apiKey?.trim()) { setMeaningError('請大人先到設定填入 Gemini API Key，才能查詢字義。'); onOpenSettings?.(); return; }
+    if (!aiReady(provider, apiKey)) { setMeaningError('請大人先到設定填入 Gemini API Key，才能查詢字義。'); onOpenSettings?.(); return; }
     const controller = new AbortController(); meaningJob.current = controller;
     setMeaningBusy(true); setMeaningProgress(0); setMeaningTotal(words.length); setMeaningError(''); setMeaningStatus('');
     try {
-      const found = await lookupMeanings({ words, apiKey, signal: controller.signal, onProgress: done => { if (!controller.signal.aborted) setMeaningProgress(done); } });
+      const found = await lookupMeanings({ words, provider, apiKey, signal: controller.signal, onProgress: done => { if (!controller.signal.aborted) setMeaningProgress(done); } });
       if (controller.signal.aborted) return;
       const accepted = Object.entries(found).filter(([word, value]) => words.includes(word) && typeof value === 'string' && value.trim());
       updateReview(current => ({ ...current,
@@ -144,9 +145,9 @@ export default function ExamPlanner({ lv, onBack, onStart, apiKey, onOpenSetting
   };
   const generate = async () => {
     if (aiBusy) return;
-    if (!apiKey?.trim()) { setAiError('請大人先設定 AI，或直接貼上老師的單字範圍。'); onOpenSettings?.(); return; }
+    if (!aiReady(provider, apiKey)) { setAiError('請大人先設定 AI，或直接貼上老師的單字範圍。'); onOpenSettings?.(); return; }
     const token = ++aiRequest.current; setAiBusy(true); setAiError(''); setSuggestions([]);
-    try { const words = await generateWords({ term: effectiveTerm, lv, apiKey, count: counts.includes(Number(count)) ? Number(count) : 10 }); if (token === aiRequest.current) setSuggestions(parseExamDraft(words.join(' ')).words); }
+    try { const words = await generateWords({ term: effectiveTerm, lv, provider, apiKey, count: counts.includes(Number(count)) ? Number(count) : 10 }); if (token === aiRequest.current) setSuggestions(parseExamDraft(words.join(' ')).words); }
     catch (error) { if (token === aiRequest.current) setAiError(serviceErrorMessage(error, 'AI 建議暫時沒有回來，你原本的範圍仍然保留著。')); }
     finally { if (token === aiRequest.current) setAiBusy(false); }
   };

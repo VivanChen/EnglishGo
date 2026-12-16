@@ -1,3 +1,4 @@
+import { aiReady, aiModels, requestLesson } from '../lib/aiClient.js';
 import { refreshHanlinCards } from '../data/refreshHanlinCards.js';
 import { HERE_WE_GO_DECKS, getHereWeGoCards, getHereWeGoDeck } from '../data/hanlinHereWeGoWords.js';
 import HereWeGoBrowser from '../components/HereWeGoBrowser.jsx';
@@ -6,8 +7,7 @@ import { readSrsSession } from '../data/cardSpeaking.js';
 import { practiceText } from './handwriting/practice.js';
 import { normalizeCardExample } from '../data/vocabularyCardText.js';
 import { preloadWordIllustrationImages, primeWordIllustrations, useWordIllustrationState, WordIllustrationGallery } from '../components/WordIllustrations.jsx';
-import { serviceFetch, assertServiceResponse, serviceErrorMessage } from '../lib/serviceErrors.js';
-import { getGeminiModels } from '../lib/geminiModels.js';
+import { serviceErrorMessage } from '../lib/serviceErrors.js';
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   VOCABULARY_TOPIC_TARGET,
@@ -78,11 +78,11 @@ export function validateKidDictionary(data){
   return true;
 }
 
-async function generateKidDictionary(word,meaning,pos,level,apiKey){
+async function generateKidDictionary(word,meaning,pos,level,apiKey,provider){
   const cleanKey=String(word||"").trim().toLowerCase();
   const key=`v${KID_DICT_CACHE_VERSION}:${level}:${cleanKey}`;
   const storageKey=`kid_dict_v${KID_DICT_CACHE_VERSION}_${encodeURIComponent(`${level}:${cleanKey}`)}`;
-  if(!cleanKey||!apiKey)return null;
+  if(!cleanKey||!aiReady(provider,apiKey))return null;
   if(_kidDictCache.has(key)){
     const cached=_kidDictCache.get(key);
     if(validateKidDictionary(cached))return cached;
@@ -129,17 +129,10 @@ JSON 格式:
   "tips": ["學習提醒"]
 }`;
   let lastError;
-  const models=getGeminiModels();
+  const models=aiModels(provider);
   for(const model of models){
     try{
-      const res=await serviceFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,{
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:900,temperature:0.25,responseMimeType:"application/json"}}),
-      });
-      const data=await res.json();
-      assertServiceResponse(res,data);
-      const text=data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const {text}=await requestLesson("dictionary",{provider,apiKey,model},prompt,{maxOutputTokens:900,temperature:0.25,responseMimeType:"application/json"});
       if(!text)continue;
       const parsed=normalizeKidDictionary(extractJson(text),word,meaning,pos);
       if(!validateKidDictionary(parsed))continue;
@@ -148,7 +141,7 @@ JSON 格式:
       return parsed;
     }catch(error){lastError=error;if(error.noRetry)throw error;}
   }
-  throw lastError || new Error("Gemini dictionary generation failed");
+  throw lastError || new Error("AI dictionary generation failed");
 }
 
 const RATING_STATS=[["again","🌱","再看看","#E24B4A"],["hard","🤔","有點難","#BA7517"],["good","😊","記住了","#1D9E75"],["easy","🌟","很熟悉","#185FA5"]];
@@ -267,7 +260,7 @@ function withSrsLearningCursor(deck){
   return {...deck,learningSessionId,learningCursor:Math.max(attempts,Number.isInteger(deck.learningCursor)&&deck.learningCursor>=0?deck.learningCursor:0)};
 }
 
-export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sharedWord,apiKey,weakWords=[],customCards=null,customSource="",resumeSession=null,onSessionChange,onPracticeSpeaking,onPracticeWriting,onOpenSettings,doneAction=null,deps}){
+export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sharedWord,provider,apiKey,weakWords=[],customCards=null,customSource="",resumeSession=null,onSessionChange,onPracticeSpeaking,onPracticeWriting,onOpenSettings,doneAction=null,deps}){
   const {V,LV,S,fetchCloudVocab,fetchCloudVocabularyCatalog,fetchCloudWord,findAnyWord,loadExtraWords,enrichVocabularyCard=(card)=>card,shuffleCopy,sortCardsForStudy,createDeck:buildDeck,rateDeck,getWordImg,preloadImgs,isPlaceholderExample,exampleCache:_exampleCache,generateExample,preloadTts,speak,speakWebSpeech,regenerateSpeech,speechTimer,playSound,triggerRewardBurst,parseCSV,shareLine,Hdr,Confetti}=deps;
   const createDeck=items=>withSrsLearningCursor(buildDeck(items));
   const built=V[lv];const[cards,setCards]=useState([]);const[deck,setDeck]=useState(()=>createDeck([]));const[flip,setFlip]=useState(false);const[info,setInfo]=useState(false);const[loading,setLoading]=useState(true);const[src,setSrc]=useState("built-in");const c=LV[lv];const fr=useRef();const completedRef=useRef(false);
@@ -275,7 +268,11 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
   const[poolSources,setPoolSources]=useState(()=>Object.fromEntries(Object.keys(V).map(level=>[level,"local"])));
   const[selectedTopic,setSelectedTopic]=useState(null);
   const[combo,setCombo]=useState(0);const[maxCombo,setMaxCombo]=useState(0);const[comboAnim,setComboAnim]=useState(false);const[showConfetti,setShowConfetti]=useState(false);const[flipAnim,setFlipAnim]=useState(false);const[mascotMood,setMascotMood]=useState("idle");
+  const[allowAutoExamples]=useState(provider!=="openai");
+  const[requestedExample,setRequestedExample]=useState(null);
+  const[dictProvider,setDictProvider]=useState(null);
   const[exampleError,setExampleError]=useState("");const[exampleRetry,setExampleRetry]=useState(0);const[dictRetry,setDictRetry]=useState(0);
+  const requestDictionary=()=>{setDictProvider(provider);setDictRetry(n=>n+1)};
   const[undoStack,setUndoStack]=useState([]);
   const rewardedRef=useRef({sessionId:"",cards:new Set()}),undoRef=useRef(null);
   const[mediaError,setMediaError]=useState("");
@@ -336,7 +333,7 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
   const spokenExampleRef=useRef(spokenExample);
   spokenExampleRef.current=spokenExample;
   useEffect(()=>{setMediaError("");setFailedIllustrations([])},[lv,cur?.w]);
-  useEffect(()=>{let active=true;if(!studyActive||!dictOpen||!cur){setDictLoading(false);return()=>{active=false}}if(!apiKey?.trim()){setDictLoading(false);setDictData(null);setDictError("");return()=>{active=false}}setDictLoading(true);setDictError("");generateKidDictionary(cur.w,cur.m,cur.p,lv,apiKey).then(data=>{if(!active)return;setDictData(data);setDictLoading(false)}).catch(error=>{if(!active)return;setDictData(null);setDictError(serviceErrorMessage(error,"AI 字典目前產生失敗，請稍後再試，或使用 Yahoo 查詢。"));setDictLoading(false)});return()=>{active=false}},[studyActive,dictOpen,cur?.w,apiKey,lv,dictRetry]);
+  useEffect(()=>{let active=true;if(!studyActive||!dictOpen||!cur||dictProvider!==provider){setDictLoading(false);return()=>{active=false}}if(!aiReady(provider,apiKey)){setDictLoading(false);setDictData(null);setDictError("");return()=>{active=false}}setDictLoading(true);setDictError("");generateKidDictionary(cur.w,cur.m,cur.p,lv,apiKey,provider).then(data=>{if(!active)return;setDictData(data);setDictLoading(false)}).catch(error=>{if(!active)return;setDictData(null);setDictError(serviceErrorMessage(error,"AI 字典目前產生失敗，請稍後再試，或使用 Yahoo 查詢。"));setDictLoading(false)});return()=>{active=false}},[studyActive,dictOpen,cur?.w,dictProvider,provider,apiKey,lv,dictRetry]);
   // Use the illustration catalog, built-in images, or a small fallback icon.
   useEffect(()=>{if(studyActive&&cur){const upcoming=deck.queue.slice(0,4).map(i=>cards[i]).filter(Boolean);preloadImgs(upcoming,0,upcoming.length);preloadWordIllustrationImages(lv,upcoming.filter(card=>!card.illustration).map(card=>card.w),deps.fetchWordIllustrations)}},[studyActive,cur?.w,left,cards]);
   // Auto-detect bad examples and replace with AI-generated ones (when API key set)
@@ -355,15 +352,15 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
     delete _exampleCache[k];
     try{const cached=localStorage.getItem(`ex_${k}`);if(cached){const obj=normalizeCardExample(JSON.parse(cached),cur.w);if(obj){_exampleCache[k]=obj;setAiExample(obj);return}localStorage.removeItem(`ex_${k}`)}}catch{}
     // No cache - if API key available, generate
-    if(apiKey?.trim()){
+    if(aiReady(provider,apiKey)&&((allowAutoExamples&&provider!=="openai")||(requestedExample?.key===exampleKey&&requestedExample.provider===provider))){
       setExampleLoading(true);
-      generateExample(cur.w,cur.m,cur.p,apiKey).then(ex=>{
+      generateExample(cur.w,cur.m,cur.p,apiKey,provider).then(ex=>{
         const valid=normalizeCardExample(ex,cur.w);
         if(active){if(valid)setAiExample(valid);else setExampleError("AI 例句暫時無法產生，仍可繼續練習單字。");}
       }).catch(error=>{if(active)setExampleError(serviceErrorMessage(error)+" 仍可繼續練習單字。");}).finally(()=>{if(active)setExampleLoading(false)});
     }
     return()=>{active=false};
-  },[studyActive,exampleKey,apiKey,exampleRetry,pictureExample?.example,illustrationPending]);
+  },[studyActive,exampleKey,provider,apiKey,requestedExample,exampleRetry,pictureExample?.example,illustrationPending]);
   useEffect(()=>{
     if(!studyActive||!cur||loading)return;
     const upcoming=deck.queue.slice(0,5).map(i=>cards[i]?.w).filter(Boolean);
@@ -634,7 +631,7 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
               {cur.ph&&<div className="srs-back-ph">{cur.ph}</div>}
               <div className="srs-back-meaning">{cur.m}<button className="srs-sound-btn" onClick={e=>{e.stopPropagation();speak(cur.m,"zh-TW",0.9)}} aria-label={`播放中文 ${cur.m}`}>🔈</button></div>
               <div className="srs-card-actions">
-                <button ref={dictionaryActionRef} data-testid="srs-dictionary-action" className="srs-pill-btn srs-dict-cta" onClick={e=>{e.stopPropagation();setDictOpen(true)}}><span>🔎 查字典</span><small>小朋友字典</small></button>
+                <button ref={dictionaryActionRef} data-testid="srs-dictionary-action" className="srs-pill-btn srs-dict-cta" onClick={e=>{e.stopPropagation();setDictProvider(provider==="openai"?null:provider);setDictData(null);setDictError("");setDictOpen(true)}}><span>🔎 查字典</span><small>小朋友字典</small></button>
                 {!pictureExample&&spokenExample&&<button className="srs-pill-btn" onClick={e=>{e.stopPropagation();speak(spokenExample)}}>🔊 朗讀例句</button>}
                 {onPracticeSpeaking&&<button type="button" className="srs-pill-btn" onClick={event=>{event.stopPropagation();onPracticeSpeaking({word:cur.w,meaning:cur.m||'',en:cur.w,zh:cur.m||'',type:'word'});}}>🎤 練單字發音</button>}
                 {onPracticeWriting&&practiceText(cur.w)&&<button type="button" className="srs-pill-btn" onClick={event=>{event.stopPropagation();onPracticeWriting({word:cur.w,meaning:cur.m||'',en:cur.w,zh:cur.m||'',type:'word'});}}>✎ 手寫練習</button>}
@@ -669,7 +666,8 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
           }
           if(exampleError){return <div className="srs-example-card" role="status"><p>{exampleError}</p><div style={{display:"flex",flexWrap:"wrap",gap:8}}><button className="srs-pill-btn" onClick={e=>{e.stopPropagation();setExampleRetry(n=>n+1)}}>重試例句</button><button className="srs-pill-btn" onClick={e=>{e.stopPropagation();onOpenSettings?.()}}>API Key 設定</button></div></div>}
           // Missing optional generated example: keep the current word usable
-          if(isPlaceholder&&!apiKey?.trim()){
+          if(isPlaceholder&&aiReady(provider,apiKey)&&(!allowAutoExamples||provider==="openai"))return <div className="srs-example-card"><button className="srs-pill-btn" onClick={e=>{e.stopPropagation();setRequestedExample({key:exampleKey,provider})}}>用 {provider==="openai"?"OpenAI":"Gemini"} 產生例句</button></div>;
+          if(isPlaceholder&&!aiReady(provider,apiKey)){
             return(<div className="srs-example-card" style={{textAlign:"center",color:S.t3}}>
               🌱 先記住這個單字的意思，就很棒了。<br/>
               <button className="srs-pill-btn" onClick={(e)=>{e.stopPropagation();onOpenSettings?.()}} style={{marginTop:8}}>請大人協助加入例句</button>
@@ -713,18 +711,19 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
         <button onClick={closeDictionary} aria-label="Close dictionary" style={{background:S.bg2,border:`1px solid ${S.bd}`,borderRadius:10,width:34,height:34,cursor:"pointer",color:S.t2,fontSize:16}}>×</button>
       </div>
       <div className="srs-dict-body">
-        {(!apiKey?.trim()||dictError)&&<div data-testid="srs-local-dictionary" style={{padding:16,background:S.bg2,border:`1px solid ${S.bd}`,borderRadius:14,color:S.t2,lineHeight:1.8}}>
+        {(!aiReady(provider,apiKey)||dictError||dictProvider!==provider)&&<div data-testid="srs-local-dictionary" style={{padding:16,background:S.bg2,border:`1px solid ${S.bd}`,borderRadius:14,color:S.t2,lineHeight:1.8}}>
           <div style={{fontSize:12,color:c.cl,fontWeight:700}}>內建字典 · 直接學習</div>
           <h3 style={{fontSize:24,color:S.t1,margin:"8px 0"}}>{cur.m}</h3>
           <div>{partOfSpeechToZh(cur.p)} {cur.ph}</div>
           <button type="button" onClick={()=>speakDict(cur.w)} style={{...S.btn,background:c.cl,color:"#fff",padding:"8px 12px",fontSize:13,marginTop:10}}>播放單字</button>
           {spokenExample&&<div style={{paddingTop:14,marginTop:14,borderTop:`1px solid ${S.bd}`}}><b style={{color:S.t1}}>試著說一句</b><p style={{color:S.t1,margin:"8px 0"}}>{spokenExample} {speakTiny(spokenExample,"播放字典例句")}</p><p style={{margin:"4px 0",fontSize:14}}>{spokenExampleZh}</p></div>}
+          {dictProvider!==provider&&aiReady(provider,apiKey)&&!dictError&&<button className="srs-pill-btn" onClick={requestDictionary}>用 {provider==="openai"?"OpenAI":"Gemini"} 補充解釋</button>}
           <details style={{fontSize:12,marginTop:16}}><summary style={{cursor:"pointer",minHeight:44,display:"flex",alignItems:"center"}}>給家長與老師：更多字典解釋</summary><p>設定 AI 後，可加入更多解釋與搭配詞。內建字典可以繼續使用。</p><button type="button" onClick={()=>onOpenSettings?.()} style={{...S.btn,background:S.bg1,color:c.cl,padding:"8px 12px",fontSize:12}}>前往 Key 設定</button></details>
         </div>}
-        {apiKey?.trim()&&dictLoading&&<div style={{padding:"28px 0",textAlign:"center",color:S.t3}}>AI 正在整理小朋友版字典...</div>}
-        {apiKey?.trim()&&!dictLoading&&dictError&&<div style={{padding:12,background:"#fff4f4",border:"1px solid #f2c7c7",borderRadius:12,color:"#9f2f2f"}} role="status">{dictError}<div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:8}}><button className="srs-pill-btn" onClick={()=>setDictRetry(n=>n+1)}>重試 AI 字典</button><button className="srs-pill-btn" onClick={()=>onOpenSettings?.()}>API Key 設定</button></div></div>}
-        {apiKey?.trim()&&!dictLoading&&!dictError&&!dictData&&<div style={{padding:12,background:S.bg2,border:`1px solid ${S.bd}`,borderRadius:12,color:S.t3}}>尚未產生字典內容，可重新點擊查字典或使用 Yahoo 查詢。</div>}
-        {apiKey?.trim()&&!dictLoading&&dictData&&<>
+        {aiReady(provider,apiKey)&&dictLoading&&<div style={{padding:"28px 0",textAlign:"center",color:S.t3}}>AI 正在整理小朋友版字典...</div>}
+        {aiReady(provider,apiKey)&&!dictLoading&&dictError&&<div style={{padding:12,background:"#fff4f4",border:"1px solid #f2c7c7",borderRadius:12,color:"#9f2f2f"}} role="status">{dictError}<div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:8}}><button className="srs-pill-btn" onClick={requestDictionary}>重試 AI 字典</button><button className="srs-pill-btn" onClick={()=>onOpenSettings?.()}>API Key 設定</button></div></div>}
+        {aiReady(provider,apiKey)&&dictProvider===provider&&!dictLoading&&!dictError&&!dictData&&<div style={{padding:12,background:S.bg2,border:`1px solid ${S.bd}`,borderRadius:12,color:S.t3}}>尚未產生字典內容，可重新點擊查字典或使用 Yahoo 查詢。</div>}
+        {aiReady(provider,apiKey)&&!dictLoading&&dictData&&<>
           <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10,flexWrap:"wrap"}}>
             {cur.ph&&<span style={{background:S.bg2,border:`1px solid ${S.bd}`,borderRadius:999,padding:"4px 9px",fontWeight:700,color:S.t2}}>{cur.ph}</span>}
             <span style={{background:c.bg,border:`1px solid ${c.cl}33`,borderRadius:999,padding:"4px 9px",fontWeight:800,color:c.cl}}>{dictData.partOfSpeechZh||cur.p}</span>
@@ -759,7 +758,7 @@ export default function SRS({lv,onBack,onXp,onDone,onLearningEvent,trackWeak,sha
             <div className="srs-dict-label">學習提醒</div>
             {dictData.tips.map((t,i)=><div key={i} style={{color:S.t2,marginBottom:4}}>・{t}</div>)}
           </div>}
-          <div style={{fontSize:11,color:S.t3,borderTop:`1px solid ${S.bd}`,paddingTop:9,marginTop:4}}>資料來源：Gemini AI 產生，已快取於本機 · Yahoo 可作外部查詢參考</div>
+          <div style={{fontSize:11,color:S.t3,borderTop:`1px solid ${S.bd}`,paddingTop:9,marginTop:4}}>資料來源：AI 產生，已快取於本機 · Yahoo 可作外部查詢參考</div>
         </>}
       </div>
       </aside>}

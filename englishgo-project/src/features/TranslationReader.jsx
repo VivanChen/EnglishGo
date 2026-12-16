@@ -1,3 +1,4 @@
+import { aiReady } from '../lib/aiClient.js';
 import { serviceErrorMessage } from '../lib/serviceErrors.js';
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
@@ -127,7 +128,7 @@ function getTranslationErrorMessage(error) {
 }
 
 export default function TranslationReader({
-  apiKey,
+  provider, apiKey,
   onBack,
   onOpenSettings,
   speak,
@@ -230,7 +231,7 @@ export default function TranslationReader({
     event.preventDefault();
     stopSpeech?.();
     setSpeaking(null);
-    if (!apiKey?.trim()) {
+    if (!aiReady(provider, apiKey)) {
       setResult(null);
       setStatus("error");
       setMessage("需要 Gemini API Key。");
@@ -251,7 +252,7 @@ export default function TranslationReader({
       const nextResult = await translateText({
         text,
         direction,
-        apiKey,
+        provider, apiKey,
         signal: controller.signal,
         onRequestStart: startCooldown,
       });
@@ -448,7 +449,7 @@ export default function TranslationReader({
         </div>
       </form>
 
-      {!apiKey?.trim() ? (
+      {!aiReady(provider, apiKey) ? (
         <div className="translation-reader-notice">
           <p>需要 Gemini API Key</p>
           <button

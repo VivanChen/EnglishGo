@@ -44,6 +44,7 @@ it('keeps the back illustration gallery after a front illustration fails', async
 });
 
 it('shows a Gemini permission error with a settings action and keeps local dictionary content',async()=>{
+  localStorage.setItem('eg_ai_provider', 'gemini');
   localStorage.setItem('eg_gemkey',JSON.stringify('feedback-gemini-key'));
   vi.spyOn(globalThis,'fetch').mockResolvedValue({ok:false,status:403,json:async()=>({error:{code:403,message:'do-not-display-this-secret'}})});
   const card=await openCards();fireEvent.click(card);

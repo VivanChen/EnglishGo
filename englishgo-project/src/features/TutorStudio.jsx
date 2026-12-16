@@ -1,3 +1,4 @@
+import { aiReady } from '../lib/aiClient.js';
 import { useEffect, useRef, useState } from 'react';
 import PracticeArt from '../components/PracticeArt.jsx';
 import { DESK_LIMITS, deskId, deskRequest, newTutorSession, readTutorBook, tutorContents, tutorError } from '../data/learningDesk.js';
@@ -8,7 +9,7 @@ function TutorText({ text, onSpeak }) {
   return <div className="tutor-answer-text">{text.split('\n').map((line, i) => <p key={i}>{line.split(/(\*\*.+?\*\*)/g).map((part, j) => part.startsWith('**') && part.endsWith('**') ? /^[A-Za-z]/.test(part.slice(2)) ? <button key={j} className="tutor-inline-word" aria-label={`朗讀 ${part.slice(2, -2)}`} onClick={() => onSpeak(part.slice(2, -2))}>{part.slice(2, -2)}</button> : <strong key={j}>{part.slice(2, -2)}</strong> : part)}</p>)}</div>;
 }
 
-export default function TutorStudio({ lv, onBack, apiKey, onOpenSettings, onOpenPractice, deps }) {
+export default function TutorStudio({ lv, onBack, provider, apiKey, onOpenSettings, onOpenPractice, deps }) {
   const { Hdr, c, speakMx, stopSpeech, ask = requestTutor } = deps;
   const { book, live, save, saveError } = useWorkshopStorage(`eg_tutor_studio_${lv}`, readTutorBook({ sessions: [] }), readTutorBook);
   const current = book.sessions.find(session => session.id === book.activeId);
@@ -63,14 +64,14 @@ export default function TutorStudio({ lv, onBack, apiKey, onOpenSettings, onOpen
     const session = live.current.sessions.find(item => item.id === live.current.activeId), last = session.turns.at(-1);
     const question = (retry ? last?.question : session.draft)?.trim();
     if (!question || (retry && last?.status === 'done')) return;
-    if (!apiKey?.trim()) { setNotice('請大人先設定 AI，你寫的問題已保留。'); return; }
+    if (!aiReady(provider, apiKey)) { setNotice('請大人先設定 AI，你寫的問題已保留。'); return; }
     if (!retry && session.turns.length >= DESK_LIMITS.turns) { setNotice('這本已經寫了 20 個問題，開一本新練習簿再繼續吧。'); return; }
     const turn = retry ? { ...last, status: 'pending', error: '' } : { id: deskId(), question, answer: '', status: 'pending', error: '' };
     const controller = new AbortController(), pending = { controller, sessionId: session.id, turnId: turn.id };
     job.current = pending; silence(); setBusy(true); setNotice(''); setUndoDraft(null);
     updateSession(session.id, item => ({ ...item, draft: retry ? item.draft : '', title: item.turns.length ? item.title : question.slice(0, 22), turns: retry ? [...item.turns.slice(0, -1), turn] : [...item.turns, turn] }));
     try {
-      const answer = await deskRequest(() => ask({ level: c, apiKey, contents: tutorContents(retry ? session.turns.slice(0, -1) : session.turns, question), signal: controller.signal }), { signal: controller.signal, timeout: 45000 });
+      const answer = await deskRequest(() => ask({ level: c, provider, apiKey, contents: tutorContents(retry ? session.turns.slice(0, -1) : session.turns, question), signal: controller.signal }), { signal: controller.signal, timeout: 45000 });
       if (!mounted.current || job.current !== pending) return;
       if (typeof answer !== 'string' || !answer.trim()) throw new Error('Empty answer');
       updateSession(session.id, item => ({ ...item, turns: item.turns.map(row => row.id === turn.id ? { ...row, answer: answer.slice(0, 10000), status: 'done' } : row) }));
@@ -122,8 +123,8 @@ export default function TutorStudio({ lv, onBack, apiKey, onOpenSettings, onOpen
   const turns = showEarlier ? current.turns : current.turns.slice(-4), full = current.turns.length >= DESK_LIMITS.turns;
   return <div className="practice-world tutor-studio">
     <Hdr t="AI 英語家教" cl={c.cl} onBack={() => { cancel(); silence(); onBack(); }} />
-    <section className="practice-intro"><PracticeArt kind="tutor" /><div><span className="practice-eyebrow">一個問題，一次小練習</span><h2>家教練習室</h2><p>先選模式，再用聊天微調。</p><p>可朗讀、可複製，也能把有幫助的回答收好。</p><span className="desk-status">{c.l} · {apiKey?.trim() ? 'AI 設定已填入' : '請大人協助設定 AI'}</span></div></section>
-    {!apiKey?.trim() && <section className="practice-resume"><div><h3>先把問題寫下來也可以</h3><p>AI 需要大人協助設定，問題會留在這本練習簿。</p></div><div className="practice-actions"><button onClick={onOpenSettings}>請大人設定 AI</button><button onClick={() => { cancel(); silence(); onOpenPractice?.(); }}>先練現有句型</button></div></section>}
+    <section className="practice-intro"><PracticeArt kind="tutor" /><div><span className="practice-eyebrow">一個問題，一次小練習</span><h2>家教練習室</h2><p>先選模式，再用聊天微調。</p><p>可朗讀、可複製，也能把有幫助的回答收好。</p><span className="desk-status">{c.l} · {provider === 'openai' ? 'OpenAI · 本站免費提供' : aiReady(provider, apiKey) ? 'AI 設定已填入' : '請大人協助設定 AI'}</span></div></section>
+    {!aiReady(provider, apiKey) && <section className="practice-resume"><div><h3>先把問題寫下來也可以</h3><p>AI 需要大人協助設定，問題會留在這本練習簿。</p></div><div className="practice-actions"><button onClick={onOpenSettings}>請大人設定 AI</button><button onClick={() => { cancel(); silence(); onOpenPractice?.(); }}>先練現有句型</button></div></section>}
     <section className="practice-config tutor-workbook"><div className="desk-section-title"><div><span className="practice-eyebrow">目前的練習簿</span><h3>{current.title}</h3><p>{current.turns.length} / 20 個問題 · 自動保存在這台裝置</p></div><button onClick={newSession}>開一本新練習簿</button></div>
       <details open={current.turns.length === 0 ? true : undefined} className="tutor-starters" data-testid="ai-tutor-starters"><summary>選一個小練習</summary><p>先放入問題框，準備好再送出。</p><div className="tutor-starter-grid">{starters.map(starter => <button key={starter.id} disabled={busy || full} onClick={() => fill(starter.prompt, starter.id)}><span>{starter.icon}</span><strong>{starter.title}</strong><small>{starter.desc}</small></button>)}</div></details>
       <details className="tutor-more-prompts"><summary>更多練習主題</summary>{promptGroups.map(([name, prompts]) => <fieldset key={name}><legend>{name}</legend><div className="desk-chips">{prompts.map(([label, prompt]) => <button key={label} disabled={busy || full} onClick={() => fill(prompt)}>{label}</button>)}</div></fieldset>)}</details>
