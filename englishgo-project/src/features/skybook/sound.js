@@ -109,6 +109,17 @@ const SOUNDS = {
     noise({ dur: 0.9, gain: 0.16, freq: 380, q: 0.5 });
   },
   thunder: () => { noise({ dur: 1.2, gain: 0.25, freq: 160, q: 0.4, type: 'lowpass' }); noise({ dur: 0.2, gain: 0.18, freq: 2200, q: 0.5 }); },
+  // The Skybook falls open: a rush of pages and a shimmering rising chime.
+  chant: () => {
+    noise({ dur: 0.5, gain: 0.07, freq: 3000, q: 0.5, type: 'highpass' });
+    [523, 659, 784, 988, 1175, 1568].forEach((f, i) => tone(f, { at: 0.08 + i * 0.05, dur: 0.5, gain: 0.03, type: 'sine' }));
+    tone(262, { at: 0.05, dur: 1, gain: 0.03, type: 'triangle' });
+  },
+  // Golden chains snapping tight: bright clinks over a low hum.
+  chain: () => {
+    [0, 0.07, 0.15, 0.21].forEach((at, i) => { noise({ at, dur: 0.06, gain: 0.08, freq: 4200 + i * 400, q: 4 }); tone(1900 + i * 230, { at, dur: 0.12, gain: 0.025, type: 'triangle' }); });
+    tone(130, { dur: 0.6, gain: 0.04, type: 'sawtooth', to: 110 });
+  },
   win: () => { drum(0, 0.16); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, { at: 0.12 + i * 0.11, dur: 0.45, gain: 0.05, type: 'triangle' })); },
   lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, { at: i * 0.18, dur: 0.4, gain: 0.045 })),
   tick: () => tone(1320, { dur: 0.05, gain: 0.025, type: 'square' }),

@@ -4,6 +4,10 @@
 // in between; this folds each run of them into one { type: 'exchange' } and
 // moves those notes to just after it. Anything else in between (a line of
 // dialogue, a tip) ends the run, so the story still plays in order.
+// A strategy cast at a foe gets a scene of its own too: { type: 'casting' },
+// with the number of foes its thunder splashes (those still play on the map).
+
+import { SPELL_ARTS } from '../data/battleArts.js';
 
 // Notes that can wait until the scene is over.
 const DEFERRABLE = new Set(['exp', 'gearup', 'guard', 'primed', 'levelup', 'loot']);
@@ -19,6 +23,11 @@ export function groupExchanges(list = []) {
   const out = [];
   for (let i = 0; i < list.length; i += 1) {
     const first = list[i];
+    if (first.type === 'spell' && SPELL_ARTS[first.spell] && !first.splash) {
+      const splashes = list.slice(i + 1).filter(fx => fx.type === 'spell' && fx.splash && fx.uid === first.uid && fx.spell === first.spell).length;
+      out.push({ type: 'casting', uid: first.uid, target: first.target, spell: first.spell, beats: [{ ...first, splashes }] });
+      continue;
+    }
     if (!opens(first)) { out.push(first); continue; }
     const beats = [first];
     const deferred = [];

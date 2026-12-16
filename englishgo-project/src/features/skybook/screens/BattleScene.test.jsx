@@ -1,12 +1,13 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BACKDROP_IDS, CLASS_ARTS, SIGNATURES, TACTIC_ARTS, VFX, artOf, backdropOf, isOfficer, lineFor } from '../data/battleArts.js';
+import { BACKDROP_IDS, BOUND_LINES, CLASS_ARTS, SIGNATURES, SPELL_ARTS, TACTIC_ARTS, VFX, artOf, backdropOf, isOfficer, lineFor, spellArtOf } from '../data/battleArts.js';
+import { SPELLS, SPELL_POWER } from '../data/spells.js';
 import { TERRAIN } from '../data/classes.js';
 import { TACTICS } from '../data/tactics.js';
 import { UNITS } from '../data/units.js';
 import { DAXING } from '../data/scenarios.js';
 import { createBattle, findUnit } from '../engine/battle.js';
-import BattleScene, { buildTimeline, splitDamage } from './BattleScene.jsx';
+import BattleScene, { CUE_MS, SPELL_HITS, buildTimeline, splitDamage } from './BattleScene.jsx';
 import { groupExchanges } from './exchange.js';
 import { DEFAULT_PROFILE } from './common.jsx';
 
@@ -65,6 +66,86 @@ describe('groupExchanges', () => {
     const out = groupExchanges(list);
     expect(out.map(fx => fx.type)).toEqual(['exchange', 'exp', 'exp', 'exchange']);
     expect(out[0].beats.map(beat => beat.uid)).toEqual(['lb', 'gy', 'zf', 'x']);
+  });
+});
+
+const spell = (uid, target, id, more = {}) => ({ type: 'spell', spell: id, uid, target, amount: 12, power: SPELL_POWER.normal, word: 'blaze', meaning: '火焰', ...more });
+
+describe('strategies cast at a foe', () => {
+  it('gives a strategy at a foe its own scene, leaving a heal or a rally on the map', () => {
+    const list = [
+      { type: 'move', uid: 'hero' },
+      spell('hero', 'a', 'thunder'),
+      { type: 'retreat', uid: 'a' },
+      spell('hero', 'b', 'thunder', { splash: true, word: undefined }),
+      spell('hero', 'c', 'thunder', { splash: true, word: undefined }),
+      { type: 'exp', uid: 'hero', amount: 9 },
+    ];
+    const out = groupExchanges(list);
+    expect(out.map(fx => fx.type)).toEqual(['move', 'casting', 'retreat', 'spell', 'spell', 'exp']);
+    expect(out[1]).toMatchObject({ uid: 'hero', target: 'a', spell: 'thunder' });
+    expect(out[1].beats).toHaveLength(1);
+    expect(out[1].beats[0].splashes).toBe(2);
+    for (const id of ['heal', 'rally', 'revive']) {
+      expect(groupExchanges([spell('hero', 'liubei', id)]).map(fx => fx.type)).toEqual(['spell']);
+    }
+  });
+
+  it('has an art, a grand form and lines for every strategy cast at a foe', () => {
+    const atFoes = Object.entries(SPELLS).filter(([, def]) => def.target === 'enemy').map(([id]) => id);
+    expect(Object.keys(SPELL_ARTS).sort()).toEqual(atFoes.sort());
+    for (const id of atFoes) {
+      const normal = spellArtOf({ spell: id, power: SPELL_POWER.normal });
+      const grand = spellArtOf({ spell: id, power: SPELL_POWER.full });
+      const weak = spellArtOf({ spell: id, power: SPELL_POWER.weak });
+      expect(normal).toMatchObject({ move: SPELL_ARTS[id].move, grand: false, signature: true, style: 'cast' });
+      expect(grand).toMatchObject({ move: SPELL_ARTS[id].grand, grand: true, weight: 'heavy' });
+      expect(weak.weak).toBe(true);
+      expect(grand.vfx.length).toBeGreaterThan(normal.vfx.length);
+      expect(grand.cry.length && normal.cry.length).toBeTruthy();
+      expect(SPELL_HITS[id]).toBeTruthy();
+    }
+    expect(spellArtOf({ spell: 'heal', power: 1 })).toBeNull();
+  });
+
+  const state = createBattle(DAXING, { seed: 7 });
+  const hero = findUnit(state, 'hero');
+  const rider = { ...findUnit(state, 'yt_rider'), hp: 30 };
+
+  it('chants the word, calls the strategy, casts it and lets it land, in that order', () => {
+    const steps = buildTimeline({ beats: [spell(hero.uid, rider.uid, 'fire', { amount: 12 })], left: rider, right: hero, cutins: [false] });
+    expect(steps.map(step => step.cue)).toEqual(['enter', 'chant', 'call', 'cast', 'strike', 'react', 'back', 'end']);
+    const chant = steps.find(step => step.cue === 'chant');
+    expect(chant).toMatchObject({ word: 'blaze', meaning: '火焰', grand: false, ms: CUE_MS.chant, from: 'right' });
+    expect(chant.art.move).toBe('烈火');
+    expect(SPELL_ARTS.fire.cry).toContain(steps.find(step => step.cue === 'call').line);
+    const strike = steps.find(step => step.cue === 'strike');
+    expect(strike.hits.reduce((sum, part) => sum + part, 0)).toBe(12);
+    expect(strike.hits).toHaveLength(SPELL_ARTS.fire.hits);
+    expect(strike.hp[rider.uid]).toBe(18);
+    // The foe's strength holds until the strategy lands.
+    expect(steps.find(step => step.cue === 'cast').hp[rider.uid]).toBe(30);
+  });
+
+  it('takes longer over the grand form, and routs the foe it burns out', () => {
+    const steps = buildTimeline({ beats: [spell(hero.uid, rider.uid, 'fire', { amount: 40, power: SPELL_POWER.full })], left: rider, right: hero });
+    const chant = steps.find(step => step.cue === 'chant');
+    expect(chant).toMatchObject({ grand: true, ms: CUE_MS.chantGrand });
+    expect(chant.art.move).toBe(SPELL_ARTS.fire.grand);
+    expect(SPELL_ARTS.fire.grandCry).toContain(steps.find(step => step.cue === 'call').line);
+    expect(steps.map(step => step.cue)).toContain('down');
+    expect(steps.find(step => step.cue === 'strike').crit).toBe(true);
+  });
+
+  it('binds without a blow: no damage, and a general cries out that he cannot move', () => {
+    const chief = findUnit(state, 'chengyuanzhi') || findUnit(state, 'dengmao');
+    const steps = buildTimeline({ beats: [spell(hero.uid, chief.uid, 'bind', { amount: { hold: 'root', turns: 1 }, hold: 'root', turns: 1 })], left: chief, right: hero });
+    const strike = steps.find(step => step.cue === 'strike');
+    expect(strike).toMatchObject({ dmg: 0, hits: [], bound: { hold: 'root', turns: 1 } });
+    expect(strike.hp[chief.uid]).toBe(chief.hp);
+    const react = steps.find(step => step.cue === 'react');
+    expect(BOUND_LINES).toContain(react.line);
+    expect(react.speaker).toBe(chief.uid);
   });
 });
 
@@ -190,6 +271,55 @@ describe('the scene', () => {
     expect(scene.querySelector('.sb-clash-fighter.side-right.is-aside')).not.toBeNull();
     expect(scene.querySelector('.sb-clash-hud').textContent).toContain('關羽');
     expect(scene.querySelector('.sb-clash-move small').textContent).toBe('援護攻擊');
+  });
+
+  it('opens the Skybook for a strategy, writes the word out and lands the phoenix on a spelled word', () => {
+    vi.useFakeTimers();
+    const state = createBattle(DAXING, { seed: 7 });
+    const hero = findUnit(state, 'hero');
+    const rider = { ...findUnit(state, 'yt_rider'), hp: 30 };
+    const done = vi.fn();
+    render(<BattleScene left={rider} right={hero} beats={[spell(hero.uid, rider.uid, 'fire', { amount: 14, power: SPELL_POWER.full, splashes: 0 })]}
+      profile={DEFAULT_PROFILE} onDone={done}/>);
+    const scene = screen.getByRole('dialog', { name: '戰鬥演出' });
+    act(() => { vi.advanceTimersByTime(450); });
+    const chant = scene.querySelector('.sb-chant');
+    expect(chant.classList.contains('is-grand')).toBe(true);
+    expect([...chant.querySelectorAll('.sb-chant-word span')].map(span => span.textContent).join('')).toBe('blaze');
+    expect(chant.querySelector('.sb-chant-word small').textContent).toBe('火焰');
+    expect(chant.querySelector('.sb-chant-name').textContent).toContain('完美詠唱');
+    expect(chant.querySelector('.sb-chant-name strong').textContent).toBe('火鳳燎原');
+    expect(chant.querySelector('.sb-chant-tome').getAttribute('src')).toContain('/vfx/skybook.webp');
+    let struck = false;
+    for (let i = 0; i < 60 && !struck; i += 1) {
+      act(() => { vi.advanceTimersByTime(100); });
+      struck = scene.classList.contains('cue-strike');
+    }
+    expect(struck).toBe(true);
+    expect(scene.querySelector('.sb-chant')).toBeNull();
+    expect(scene.querySelector('.sb-spell.spell-fire.on-left .sp-phoenix')).not.toBeNull();
+    expect(scene.querySelector('.sb-clash-fighter.side-right.is-casting')).not.toBeNull();
+    expect(scene.querySelector('.sb-clash-pops.is-spell .total').textContent).toContain('−14');
+    for (let i = 0; i < 20; i += 1) act(() => { vi.advanceTimersByTime(1000); });
+    expect(done).toHaveBeenCalled();
+  });
+
+  it('shows a bound foe in gold with how long it is held, and no damage', () => {
+    vi.useFakeTimers();
+    const state = createBattle(DAXING, { seed: 7 });
+    const hero = findUnit(state, 'hero');
+    const rider = { ...findUnit(state, 'yt_rider'), hp: 30 };
+    render(<BattleScene left={rider} right={hero} beats={[spell(hero.uid, rider.uid, 'bind', { amount: { hold: 'root', turns: 2 }, hold: 'root', turns: 2 })]}
+      profile={DEFAULT_PROFILE} onDone={() => {}}/>);
+    const scene = screen.getByRole('dialog', { name: '戰鬥演出' });
+    let struck = false;
+    for (let i = 0; i < 60 && !struck; i += 1) {
+      act(() => { vi.advanceTimersByTime(100); });
+      struck = scene.classList.contains('cue-strike');
+    }
+    expect(scene.querySelector('.sb-clash-fighter.side-left.is-bound')).not.toBeNull();
+    expect(scene.querySelector('.sb-spell .sb-clash-stamp.is-bound').textContent).toBe('定身・2 回合');
+    expect(scene.querySelector('.sb-clash-pops')).toBeNull();
   });
 
   it('skips on a tap', () => {

@@ -953,13 +953,15 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
   if (word) state.words.push({ ...word, spell: spellId });
   gainMomentum(state, unit, MOMENTUM.cast);
   const amount = spellAmount(state, unit, spellId, target, power);
+  // The battle scene writes the chanted word out as the incantation.
+  const chant = word?.w ? { word: word.w, ...(word.m ? { meaning: word.m } : {}) } : {};
   const learned = power >= 1 ? WORD_EXP : 1;
   if (spellId === 'fire') {
     if (state.fire && !state.fire.wind) state.stats.struckEarly = true;
     const spot = { x: target.x, y: target.y };
     const dealt = Math.min(target.hp, amount);
     target.hp -= dealt;
-    state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount, power });
+    state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount, power, ...chant });
     const killed = target.hp <= 0;
     useGear(state, unit, 'weapon', killed ? 3 : 1);
     giveExp(state, unit, (expFor(unit, target, killed) + 4) * learned);
@@ -993,7 +995,7 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
     for (const { foe, dmg } of hits) {
       if (state.outcome) break;
       foe.hp -= Math.min(foe.hp, dmg);
-      state.fx.push({ type: 'spell', spell: spellId, uid, target: foe.uid, amount: dmg, power, ...(foe === target ? {} : { splash: true }) });
+      state.fx.push({ type: 'spell', spell: spellId, uid, target: foe.uid, amount: dmg, power, ...(foe === target ? chant : { splash: true }) });
       if (foe.hp <= 0) { downed += 1; knockOut(state, foe, unit); } else runEvents(state, { damaged: true });
     }
     useGear(state, unit, 'weapon', downed ? 3 : 1);
@@ -1002,7 +1004,7 @@ export function castSpell(input, uid, spellId, targetUid, power = 1, word = null
     // A buff on a foe wears off at the start of its phases: one more turn
     // than it is meant to hold for.
     target.buffs = target.buffs.filter(buff => buff.type !== 'bind').concat({ type: 'bind', hold: amount.hold, turns: amount.turns + 1 });
-    state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount: 0, hold: amount.hold, turns: amount.turns, power });
+    state.fx.push({ type: 'spell', spell: spellId, uid, target: targetUid, amount: 0, hold: amount.hold, turns: amount.turns, power, ...chant });
     useGear(state, unit, 'weapon', 1);
     giveExp(state, unit, 12 * learned);
   } else if (spellId === 'revive') {

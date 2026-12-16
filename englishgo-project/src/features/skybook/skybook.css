@@ -1607,3 +1607,186 @@ html[data-eg-calm=true] .sb-unit.is-primed .sb-unit-base, html[data-eg-calm=true
 @keyframes sb-clash-slam { 0% { opacity: 0; scale: 2.2; letter-spacing: .5em; } 100% { opacity: 1; scale: 1; } }
 @keyframes sb-clash-stamp { 0% { opacity: 0; scale: 2.6; } 100% { opacity: 1; scale: 1; } }
 @keyframes sb-clash-line { from { opacity: 0; translate: 0 30%; } to { opacity: 1; translate: 0 0; } }
+
+/* The Skybook's chant: a night sky, the book falling open on its magic circle,
+   the strategist's face, the chanted word in gold and the strategy's name. */
+.sb-chant { --stamp: 1000; position: absolute; inset: 0; z-index: 8; overflow: hidden; pointer-events: none;
+  background: radial-gradient(ellipse at 34% 58%, #22306a 0%, #0c1434 52%, #03050d 100%);
+  animation: sb-chant-in calc(var(--t) * 260) ease-out both, sb-chant-out calc(var(--t) * 240) ease-in calc(var(--t) * (var(--ms) - 240)) forwards; }
+.sb-chant.is-grand { --stamp: 1350; background: radial-gradient(ellipse at 34% 58%, #4a3410 0%, #23143a 50%, #04030b 100%); }
+.sb-chant-rays { position: absolute; left: 32%; top: 52%; width: 170cqw; aspect-ratio: 1; translate: -50% -50%; opacity: .5;
+  background: repeating-conic-gradient(from 0deg, #ffd76a66 0deg 3deg, transparent 3deg 14deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 55%); mask-image: radial-gradient(circle, #000 0%, transparent 55%);
+  animation: sb-spin calc(var(--t) * 9000) linear infinite; }
+.sb-chant.is-grand .sb-chant-rays { opacity: .8; background: repeating-conic-gradient(from 0deg, #ffe7a066 0deg 4deg, transparent 4deg 10deg); }
+.sb-chant-stars { position: absolute; inset: 0; opacity: .8; animation: sb-chant-twinkle calc(var(--t) * 900) ease-in-out infinite alternate;
+  background-image: radial-gradient(1.5px 1.5px at 8% 18%, #fff, transparent), radial-gradient(1px 1px at 22% 70%, #fff, transparent),
+    radial-gradient(2px 2px at 41% 12%, #ffe9b0, transparent), radial-gradient(1px 1px at 55% 82%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 63% 30%, #fff, transparent), radial-gradient(1px 1px at 12% 88%, #cfe2ff, transparent),
+    radial-gradient(2px 2px at 30% 40%, #fff6d8, transparent), radial-gradient(1px 1px at 47% 55%, #fff, transparent); }
+.sb-chant-face { position: absolute; right: -2cqw; top: 0; bottom: 0; width: 46cqw; overflow: hidden;
+  -webkit-mask-image: linear-gradient(270deg, #000 55%, transparent); mask-image: linear-gradient(270deg, #000 55%, transparent);
+  animation: sb-chant-face calc(var(--t) * 700) cubic-bezier(.2, .9, .3, 1) calc(var(--t) * 120) both; }
+.sb-chant-face img { position: absolute; right: -6%; top: 6%; height: 104%; width: auto; scale: -1 1; filter: drop-shadow(0 0 24px #ffd76a80); }
+.sb-chant-face::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 40%, #ffe9a044 50%, transparent 60%); background-size: 300% 100%; animation: sb-chant-sheen calc(var(--t) * 1100) ease-in-out calc(var(--t) * 500) both; }
+.sb-chant-book { position: absolute; left: 32%; top: 52%; width: min(34cqw, 46cqh); aspect-ratio: 1; translate: -50% -50%; }
+.sb-chant-circle { position: absolute; inset: -14%; width: 128%; height: 128%; opacity: .85; filter: drop-shadow(0 0 14px #ffd76a);
+  animation: sb-chant-open calc(var(--t) * 520) ease-out both, sb-spin calc(var(--t) * 6000) linear infinite; }
+.sb-chant.is-weak .sb-chant-circle { opacity: .45; filter: grayscale(.4) drop-shadow(0 0 6px #ffd76a); }
+.sb-chant-tome { position: absolute; inset: 6%; width: 88%; height: 88%; filter: drop-shadow(0 0 22px #ffd76a) drop-shadow(0 0 50px #ffb02066);
+  animation: sb-chant-rise calc(var(--t) * 700) cubic-bezier(.2, .9, .3, 1.15) calc(var(--t) * 80) both, sb-chant-float calc(var(--t) * 1400) ease-in-out calc(var(--t) * 800) infinite alternate; }
+.sb-chant.is-weak .sb-chant-tome { filter: brightness(.75) saturate(.7) drop-shadow(0 0 10px #ffd76a); animation-name: sb-chant-rise, sb-chant-flicker; }
+.sb-chant-page { position: absolute; left: 46%; top: 44%; width: 9%; aspect-ratio: 3 / 4; border-radius: 2px; background: linear-gradient(160deg, #fffdf2, #f2e2b4);
+  box-shadow: 0 0 10px #ffd76a, 0 0 2px #fff; opacity: 0; animation: sb-chant-page calc(var(--t) * 1100) cubic-bezier(.2, .7, .3, 1) calc(var(--t) * (300 + var(--i) * 70)) both; }
+.sb-chant-word { position: absolute; left: 32%; top: 7%; translate: -50% 0; margin: 0; display: flex; justify-content: center; white-space: nowrap;
+  font: 900 max(20px, min(7.4cqw, 13cqh, calc(84cqw / var(--len)))) / 1 var(--sb-serif); letter-spacing: .06em; color: #fff7d6;
+  text-shadow: 0 0 10px #ffd76a, 0 0 26px var(--c), 0 3px 0 #5a3a08; }
+.sb-chant-word span { display: inline-block; opacity: 0; animation: sb-chant-letter calc(var(--t) * 420) cubic-bezier(.2, 1.4, .4, 1) calc(var(--t) * (420 + var(--i) * 65)) both; }
+.sb-chant.is-weak .sb-chant-word { color: #c9d3e0; text-shadow: 0 0 8px #8fa7c8; }
+.sb-chant.is-weak .sb-chant-word span { animation-name: sb-chant-letter, sb-chant-flicker; animation-duration: calc(var(--t) * 420), calc(var(--t) * 180); animation-iteration-count: 1, infinite; }
+.sb-chant-word small { position: absolute; left: 50%; top: calc(100% + .35em); translate: -50% 0; font: 800 clamp(12px, 2.2cqw, 20px) var(--sb-kai); letter-spacing: .3em; color: #f6d79b; text-shadow: 0 2px 4px #000; opacity: 0;
+  animation: sb-chant-in calc(var(--t) * 300) ease-out calc(var(--t) * (480 + var(--len) * 65)) both; }
+.sb-chant-name { position: absolute; left: 32%; bottom: 4%; translate: -50% 0; display: grid; justify-items: center; gap: .4cqh; text-align: center;
+  animation: sb-clash-stamp calc(var(--t) * 420) cubic-bezier(.3, 1.6, .5, 1) calc(var(--t) * var(--stamp)) both; }
+.sb-chant-name small { padding: .2em 1em; border: 1px solid #ffd76a; border-radius: 99px; background: #2a1a06cc; font: 800 clamp(11px, 1.9cqw, 17px) var(--sb-kai); letter-spacing: .35em; color: #ffe7a6; }
+.sb-chant.is-grand .sb-chant-name small { background: linear-gradient(90deg, #a5720f, #ffd76a, #a5720f); color: #2a1604; border-color: #fff3c0; box-shadow: 0 0 16px #ffd76a; }
+.sb-chant.is-weak .sb-chant-name small { border-color: #8fa7c8; color: #c9d3e0; background: #10182acc; }
+.sb-chant-name strong { font: 900 clamp(34px, min(10cqw, 15cqh), 120px) / 1 var(--sb-kai); letter-spacing: .12em; color: #fffbe8; text-shadow: 0 0 22px var(--c), 0 0 6px var(--c), 0 4px 0 #2a1004; }
+.sb-chant-name i { font: italic 700 clamp(13px, 2.4cqw, 22px) var(--sb-serif); letter-spacing: .12em; color: color-mix(in srgb, var(--c) 55%, #fff); }
+.sb-chant-burst { position: absolute; left: 32%; top: 52%; width: 30cqw; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(circle, #fffef0 0%, #ffe7a0 25%, color-mix(in srgb, var(--c) 70%, transparent) 45%, transparent 70%); mix-blend-mode: screen; opacity: 0;
+  animation: sb-chant-burst calc(var(--t) * 700) ease-out calc(var(--t) * (var(--stamp) - 60)) both; }
+
+/* The strategist's magic circle and column of light as he casts. */
+.sb-cast { position: absolute; z-index: -1; bottom: 0; width: 28cqw; height: 100%; pointer-events: none; }
+.sb-cast.side-right { right: 9cqw; }
+.sb-cast.side-left { left: 9cqw; }
+.sb-cast-circle { position: absolute; left: 50%; bottom: 0; width: 40cqw; aspect-ratio: 1; translate: -50% 50%; transform: scaleY(.3); }
+.sb-cast-circle img { width: 100%; height: 100%; filter: drop-shadow(0 0 10px var(--c)); animation: sb-chant-open calc(var(--t) * 360) ease-out both, sb-spin calc(var(--t) * 3200) linear infinite; }
+.sb-cast-pillar { position: absolute; left: 50%; bottom: 0; width: 24cqw; height: 135%; translate: -50% 0; transform-origin: bottom; mix-blend-mode: screen; filter: blur(3px);
+  background: linear-gradient(0deg, color-mix(in srgb, #ffe7a0 70%, #fff) 0%, #ffd76a66 35%, transparent 90%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
+  animation: sb-cast-pillar calc(var(--t) * 640) ease-out both; }
+.sb-cast-page { position: absolute; left: 50%; bottom: 8%; width: 2.6cqw; aspect-ratio: 3 / 4; border-radius: 1px; background: linear-gradient(160deg, #fffdf2, #f2e2b4); box-shadow: 0 0 10px #ffd76a;
+  opacity: 0; animation: sb-cast-page calc(var(--t) * 900) ease-out calc(var(--t) * var(--i) * 90) both; }
+.sb-clash-fighter.is-casting .sb-clash-fig { filter: drop-shadow(0 0 10px #ffd76a) drop-shadow(0 0 22px var(--c)) brightness(1.12); }
+
+/* A strategy over its target: an under layer (the circle on the ground) and
+   the effects over the figures. --x is the target's centre on the stage. */
+.sb-spell, .sb-spell-under { position: absolute; inset: 0; pointer-events: none; --x: 23cqw; }
+.sb-spell.on-right, .sb-spell-under.on-right { --x: 77cqw; }
+.sb-spell { z-index: 4; }
+.sb-spell-under { z-index: -1; }
+.sb-spell > *, .sb-spell-under > * { position: absolute; }
+.sp-circle { left: var(--x); bottom: 0; width: 38cqw; aspect-ratio: 1; translate: -50% 50%; transform: scaleY(.3); }
+.sp-circle img { width: 100%; height: 100%; animation: sb-chant-open calc(var(--t) * 380) ease-out both, sb-spin calc(var(--t) * 2600) linear infinite reverse; }
+.spell-fire .sp-circle img { filter: hue-rotate(-28deg) saturate(1.6) drop-shadow(0 0 12px #ff5a1f); }
+.spell-thunder .sp-circle img { filter: hue-rotate(170deg) saturate(.9) brightness(1.2) drop-shadow(0 0 12px #6ab8ff); }
+.spell-bind .sp-circle img { filter: drop-shadow(0 0 12px #ffd76a); }
+.sb-clash.cue-react .sb-spell > :not(.sb-clash-stamp):not(.sp-seal):not(.sp-chains), .sb-clash.cue-down .sb-spell > :not(.sb-clash-stamp),
+.sb-clash.cue-react .sp-circle, .sb-clash.cue-down .sp-circle { opacity: 0; transition: opacity calc(var(--t) * 420); }
+
+/* 烈火: tongues of flame, embers and a glow; the grand form brings the phoenix. */
+.sb-clash.spell-fire.cue-strike .sb-clash-sky { filter: sepia(.5) saturate(1.9) hue-rotate(-18deg) brightness(.78); }
+.sp-glow { left: var(--x); bottom: -4cqh; width: 64cqw; height: 70cqh; translate: -50% 0; opacity: 0;
+  background: radial-gradient(ellipse at 50% 80%, #ffb34799, #ff5a1f55 35%, transparent 66%); animation: sb-chant-in calc(var(--t) * 400) ease-out calc(var(--t) * (var(--lead) - 200)) both; }
+.sp-flames { left: var(--x); bottom: -2cqh; width: 30cqw; height: 40cqh; translate: -50% 0; }
+.sp-flames i { position: absolute; bottom: 0; left: calc(var(--i) * 9.6% - 4%); width: 24%; height: var(--h); border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; transform-origin: bottom center;
+  background: radial-gradient(ellipse at 50% 88%, #fffbe0e0 0%, #ffd25ac0 20%, #ff7a1f99 46%, #d12a0a55 64%, transparent 72%); filter: blur(1.5px); opacity: 0;
+  animation: sb-flame-rise calc(var(--t) * 520) cubic-bezier(.2, .9, .3, 1.2) calc(var(--t) * (var(--lead) - 160 + var(--i) * 40)) both,
+    sb-flame-flicker calc(var(--t) * 190) ease-in-out calc(var(--t) * (var(--lead) + 380 + var(--i) * 23)) infinite alternate,
+    sb-flame-die calc(var(--t) * 900) ease-in calc(var(--t) * (var(--lead) + 700 + var(--i) * 30)) forwards; }
+.sp-flames i:nth-child(odd) { background: radial-gradient(ellipse at 50% 88%, #fff6c8d0 0%, #ffb347b0 26%, #ff4a1288 52%, transparent 70%); }
+.sp-embers { left: var(--x); bottom: 0; width: 36cqw; height: 60cqh; translate: -50% 0; }
+.sp-embers i { position: absolute; bottom: 8%; left: var(--ex); width: .8cqw; aspect-ratio: 1; border-radius: 50%; background: #ffe2a0; box-shadow: 0 0 6px #ff9b3d, 0 0 12px #ff5a1f; opacity: 0;
+  animation: sb-ember calc(var(--t) * 1100) ease-out calc(var(--t) * (var(--lead) + var(--i) * 45)) both; }
+.sp-phoenix { z-index: 2; left: 0; top: -18cqh; width: 60cqw; filter: drop-shadow(0 0 18px #ff7a1f) drop-shadow(0 0 40px #ff5a1f88) brightness(1.1); opacity: 0;
+  animation: sb-phoenix calc(var(--t) * (var(--lead) + 160)) cubic-bezier(.45, .05, .6, 1) both; }
+.on-right .sp-phoenix { transform: scaleX(-1); animation-name: sb-phoenix-r; }
+.spell-fire.is-grand .sp-flames { width: 38cqw; height: 50cqh; }
+
+/* 落雷: a storm darkens the sky and bolts fork down; the grand form brings the dragon. */
+.sb-clash.spell-thunder.cue-strike .sb-clash-sky { filter: brightness(.42) saturate(.5) hue-rotate(185deg); }
+.sp-storm { left: -2cqw; right: -2cqw; top: -20cqh; height: 66cqh; opacity: 0;
+  background: radial-gradient(ellipse 30% 22% at 18% 8%, #2a3150, transparent 70%), radial-gradient(ellipse 34% 26% at 52% 4%, #232a45, transparent 70%),
+    radial-gradient(ellipse 30% 22% at 84% 10%, #2a3150, transparent 70%), linear-gradient(180deg, #04060eee 0%, #0a0f22aa 55%, transparent);
+  animation: sb-chant-in calc(var(--t) * 480) ease-out both; }
+.sp-bolts { inset: 0; }
+.sp-bolts svg { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px #8cc4ff) drop-shadow(0 0 26px #3a7bff); }
+.sp-bolts svg { position: absolute; top: -20cqh; height: calc(20cqh + 100%); width: 11cqw; overflow: visible; left: calc(var(--x) - 5.5cqw + (var(--i) - 1) * 3cqw + var(--late) * (var(--i) - 2) * 5cqw); }
+.sp-bolts polyline { fill: none; stroke: #fffef0; stroke-width: 5; vector-effect: non-scaling-stroke; stroke-linejoin: bevel; opacity: 0;
+  animation: sb-fx-bolt calc(var(--t) * 420) steps(1) calc(var(--t) * (var(--lead) - 40 + var(--k) * var(--gap) + var(--late) * 110)) forwards; }
+.sp-flash { left: -2cqw; right: -2cqw; top: -30cqh; bottom: -30cqh; background: radial-gradient(circle at var(--x) 40%, #ffffff, #dcefffcc 40%, #bfe0ff66); opacity: 0; animation: sb-spell-flash calc(var(--t) * 300) ease-out calc(var(--t) * var(--lead)) forwards; }
+.sp-dragon { z-index: 2; left: var(--x); top: -22cqh; height: 74cqh; width: auto; translate: -50% 0; filter: drop-shadow(0 0 14px #6ab8ff) drop-shadow(0 0 34px #3a7bff88) brightness(1.15); opacity: 0;
+  animation: sb-dragon calc(var(--t) * (var(--lead) + 260)) cubic-bezier(.5, 0, .85, .55) both; }
+.sp-splash { left: var(--x); top: -6cqh; translate: -50% 0; white-space: nowrap; font: 900 clamp(14px, 2.8cqw, 26px) var(--sb-kai); letter-spacing: .15em; color: #dff0ff; text-shadow: 0 0 10px #5a9bff, 0 2px 0 #000; opacity: 0;
+  animation: sb-chant-in calc(var(--t) * 300) ease-out calc(var(--t) * (var(--lead) + var(--gap) + 200)) both; }
+
+/* 定身: golden chains drop from the sky and shoot from the Skybook, rings
+   close round the foe, and the grand form stamps the seal on him. */
+.sb-clash.spell-bind.cue-strike .sb-clash-sky { filter: brightness(.7) sepia(.45); }
+.sp-chains { inset: 0; }
+.sp-chains > i { position: absolute; border-radius: 1cqw; box-shadow: 0 0 10px #ffd76a, 0 0 2px #fff6d0; }
+.sp-chains .from-sky { top: -20cqh; bottom: 30%; width: 1.3cqw; left: calc(var(--x) - 5cqw); transform-origin: top;
+  background: repeating-linear-gradient(180deg, #fff0b8 0 1.5cqw, #b8862a 1.5cqw 1.8cqw, transparent 1.8cqw 2.3cqw);
+  animation: sb-chain-drop calc(var(--t) * 380) cubic-bezier(.3, 0, .2, 1) calc(var(--t) * (var(--lead) - 380)) both; }
+.sp-chains .from-sky.b { left: calc(var(--x) + 4cqw); animation-delay: calc(var(--t) * (var(--lead) - 300)); }
+.sp-chains .from-side { bottom: 38%; height: 1.3cqw; left: var(--x); right: 23cqw; transform-origin: right;
+  background: repeating-linear-gradient(90deg, #fff0b8 0 1.5cqw, #b8862a 1.5cqw 1.8cqw, transparent 1.8cqw 2.3cqw);
+  animation: sb-chain-shoot calc(var(--t) * 360) cubic-bezier(.3, 0, .2, 1) calc(var(--t) * (var(--lead) - 360)) both; }
+.on-right .sp-chains .from-side { left: 23cqw; right: calc(100% - var(--x)); transform-origin: left; }
+.sp-chains .coil { position: absolute; left: var(--x); bottom: calc(10% + var(--i) * 18%); width: 20cqw; height: 5cqh; translate: -50% 50%; border-radius: 50%;
+  border: .7cqw dashed #ffe08a; box-shadow: 0 0 10px #ffd76a, inset 0 0 8px #ffd76a; opacity: 0;
+  animation: sb-coil calc(var(--t) * 420) cubic-bezier(.2, .9, .3, 1.3) calc(var(--t) * (var(--lead) + var(--i) * 90)) both; }
+.sp-seal { left: var(--x); bottom: 12%; width: 20cqw; aspect-ratio: 1; translate: -50% 0; display: grid; place-items: center; border-radius: 50%;
+  border: .6cqw solid #ffd76a; outline: .25cqw solid #ffd76a; outline-offset: .6cqw; background: radial-gradient(circle, #ffd76a55, transparent 70%);
+  font: 900 13cqw / 1 var(--sb-kai); color: #fff3c0; text-shadow: 0 0 18px #ffb020, 0 3px 0 #6a4206; opacity: 0;
+  animation: sb-clash-stamp calc(var(--t) * 380) cubic-bezier(.3, 1.6, .5, 1) calc(var(--t) * (var(--lead) + 280)) both; }
+.sb-clash-stamp.is-bound { left: var(--x); top: 18%; border-color: #e8b93a; color: #ffe08a; background: #2a1d06c0; text-shadow: 0 0 14px #ffb020; font-size: clamp(24px, 6cqw, 60px); rotate: -6deg;
+  animation-delay: calc(var(--t) * (var(--lead) + 460)); }
+.sb-clash-fighter.is-bound .sb-clash-fig { filter: sepia(1) saturate(2.2) hue-rotate(-8deg) brightness(1.12) drop-shadow(0 0 10px #ffd76a);
+  transition: filter calc(var(--t) * 300) calc(var(--t) * var(--lead)); animation: sb-bound-shake calc(var(--t) * 120) linear calc(var(--t) * var(--lead)) 4; }
+
+/* A strategy's numbers land with its blows; its hurt and quake wait for them too. */
+.sb-clash-pops.is-spell span { animation-delay: calc(var(--t) * (var(--lead) + var(--i) * var(--gap))); }
+.sb-clash-pops.is-spell .total { animation-delay: calc(var(--t) * (var(--lead) + max(0, var(--i) - 1) * var(--gap) + 160)); }
+.sb-clash.spell-fire .sb-clash-fighter.is-struck .sb-clash-fig:not(.is-fallen),
+.sb-clash.spell-thunder .sb-clash-fighter.is-struck .sb-clash-fig:not(.is-fallen) { animation-delay: calc(var(--t) * var(--lead)); animation-fill-mode: forwards; }
+.sb-clash.is-heavy.spell-fire .sb-clash-stage, .sb-clash.is-heavy.spell-thunder .sb-clash-stage, .sb-clash.is-heavy.spell-bind .sb-clash-stage,
+.sb-clash.is-heavy.spell-fire .sb-clash-sky, .sb-clash.is-heavy.spell-thunder .sb-clash-sky, .sb-clash.is-heavy.spell-bind .sb-clash-sky { animation-delay: calc(var(--t) * var(--lead)); }
+
+/* The strategist's own cut-in, for his ordinary blows: the Skybook behind him. */
+.sb-clash-cutin.is-skybook .tome { position: absolute; z-index: 1; left: 24%; top: 50%; width: min(30%, 46cqh); translate: -50% -50%; filter: drop-shadow(0 0 20px #ffd76a) drop-shadow(0 0 40px #ffb02066);
+  animation: sb-chant-rise calc(var(--t) * 600) cubic-bezier(.2, .9, .3, 1.15) both; }
+.sb-clash-cutin.is-skybook.from-left .tome { left: auto; right: 24%; translate: 50% -50%; }
+.sb-clash-cutin.is-skybook .words { position: relative; z-index: 2; }
+
+@keyframes sb-spin { to { rotate: 360deg; } }
+@keyframes sb-chant-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sb-chant-out { to { opacity: 0; } }
+@keyframes sb-chant-twinkle { from { opacity: .45; } to { opacity: .95; } }
+@keyframes sb-chant-face { from { translate: 30cqw 0; opacity: 0; } to { translate: 0 0; opacity: 1; } }
+@keyframes sb-chant-sheen { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes sb-chant-open { from { scale: .2; opacity: 0; } to { scale: 1; opacity: 1; } }
+@keyframes sb-chant-rise { from { translate: 0 40%; scale: .6; opacity: 0; } to { translate: 0 0; scale: 1; opacity: 1; } }
+@keyframes sb-chant-float { from { translate: 0 0; } to { translate: 0 -3%; } }
+@keyframes sb-chant-flicker { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@keyframes sb-chant-page { 0% { opacity: 0; translate: 0 0; rotate: 0deg; scale: .4; }
+  15% { opacity: 1; }
+  100% { opacity: 0; translate: calc(cos(var(--i) * 51deg) * 26cqw) calc(sin(var(--i) * 51deg) * 18cqw - 14cqw); rotate: calc(var(--i) * 97deg + 240deg); scale: 1.2; } }
+@keyframes sb-chant-letter { 0% { opacity: 0; scale: 2.6; filter: blur(6px); translate: 0 -30%; } 60% { opacity: 1; filter: blur(0); } 100% { opacity: 1; scale: 1; translate: 0 0; } }
+@keyframes sb-chant-burst { 0% { opacity: 0; scale: .2; } 25% { opacity: 1; } 100% { opacity: 0; scale: 5; } }
+@keyframes sb-cast-pillar { 0% { scale: .3 0; opacity: 0; } 40% { scale: 1 1; opacity: 1; } 100% { scale: .8 1; opacity: .7; } }
+@keyframes sb-cast-page { 0% { opacity: 0; translate: -50% 0; rotate: 0deg; } 20% { opacity: 1; } 100% { opacity: 0; translate: calc(-50% + (var(--i) - 2) * 4cqw) -34cqh; rotate: calc(var(--i) * 140deg + 90deg); } }
+@keyframes sb-flame-rise { 0% { scale: .6 0; opacity: 0; } 60% { scale: 1.1 1.18; opacity: 1; } 100% { scale: 1 1; opacity: .95; } }
+@keyframes sb-flame-die { to { opacity: .35; } }
+@keyframes sb-flame-flicker { from { transform: skewX(-4deg) scaleY(1); } to { transform: skewX(5deg) scaleY(1.12); } }
+@keyframes sb-ember { 0% { opacity: 0; translate: 0 0; } 15% { opacity: 1; } 100% { opacity: 0; translate: calc(var(--dx) * 1.4cqw) -42cqh; } }
+@keyframes sb-phoenix { 0% { translate: 92cqw -4cqh; scale: .7; opacity: 0; } 12% { opacity: 1; } 72% { translate: 18cqw 6cqh; scale: 1; opacity: 1; } 100% { translate: -6cqw 14cqh; scale: 1.5; opacity: 0; } }
+@keyframes sb-phoenix-r { 0% { translate: -44cqw -4cqh; scale: .7; opacity: 0; } 12% { opacity: 1; } 72% { translate: 30cqw 6cqh; scale: 1; opacity: 1; } 100% { translate: 54cqw 14cqh; scale: 1.5; opacity: 0; } }
+@keyframes sb-dragon { 0% { translate: -50% -74cqh; scale: .8; opacity: 0; } 18% { opacity: 1; } 78% { translate: -50% 0; scale: 1; opacity: 1; } 100% { translate: -50% 6cqh; scale: 1.25; opacity: 0; } }
+@keyframes sb-spell-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes sb-chain-drop { from { scale: 1 0; } to { scale: 1 1; } }
+@keyframes sb-chain-shoot { from { scale: 0 1; } to { scale: 1 1; } }
+@keyframes sb-coil { 0% { scale: 2.6; opacity: 0; rotate: -25deg; } 100% { scale: 1; opacity: 1; rotate: 0deg; } }
+@keyframes sb-bound-shake { 0%, 100% { translate: 0 0; } 25% { translate: -1.5% 0; } 75% { translate: 1.5% 0; } }

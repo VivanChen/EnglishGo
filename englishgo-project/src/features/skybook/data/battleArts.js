@@ -134,6 +134,51 @@ export const TACTIC_ARTS = {
   ward: { color: SIGNATURES.hero.color, vfx: ['pages', 'ring'], hits: 1 },
 };
 
+// The strategist's strategies against the foe (data/spells.js) in the battle
+// scene. Each opens with the Skybook falling open and the chanted word written
+// out in gold; a word spelled out in full (SPELL_POWER.full) calls up the grand
+// form, a missed one only a weak flicker. `vfx` (and `grandVfx`) for strategies:
+//   flames   tongues of fire bursting up round the target, with embers
+//   phoenix  a phoenix of fire sweeping across the stage into the target
+//   storm    the sky goes dark and stormy
+//   bolts    forked lightning striking down, one bolt per blow
+//   dragon   a dragon of lightning diving out of the clouds
+//   chains   golden chains shooting in and coiling round the target
+//   seal     a great golden seal stamped over the bound foe
+// Every strategy also turns a magic circle under the caster and the target.
+export const SPELL_ARTS = {
+  fire: {
+    move: '烈火', en: 'Fire', grand: '火鳳燎原', grandEn: 'Phoenix Blaze', color: '#ff8a3c', hits: 3,
+    vfx: ['flames'], grandVfx: ['phoenix', 'flames'],
+    cry: ['烈火，燒盡眼前之敵！', '風起了——燒吧！'], grandCry: ['以天書之名，火鳳降臨！'],
+  },
+  thunder: {
+    move: '落雷', en: 'Thunder', grand: '九天雷龍', grandEn: 'Thunder Dragon', color: '#9fd8ff', hits: 2,
+    vfx: ['storm', 'bolts'], grandVfx: ['storm', 'dragon', 'bolts'],
+    cry: ['九天之雷，聽我號令！', '雷霆萬鈞——落！'], grandCry: ['雷龍啊，從九天之上降下吧！'],
+  },
+  bind: {
+    move: '定身', en: 'Bind', grand: '天書金鎖', grandEn: 'Golden Chains', color: '#ffd76a', hits: 0,
+    vfx: ['chains'], grandVfx: ['chains', 'seal'],
+    cry: ['天書金鎖，給我定！', '別想再往前一步！'], grandCry: ['天書為鎖，萬象皆定！'],
+  },
+};
+// What a foe caught in the chains cries out.
+export const BOUND_LINES = ['動、動不了了……！', '這是什麼妖術！', '可惡，給我鬆開！'];
+
+// The art a strategy's effect plays with in the battle scene, or null for the
+// strategies cast on our own side.
+export function spellArtOf(fx) {
+  const art = SPELL_ARTS[fx?.spell];
+  if (!art) return null;
+  const grand = fx.power >= 1.4, weak = fx.power < 1;
+  return {
+    spell: fx.spell, color: art.color, hits: art.hits, style: 'cast', signature: true, grand, weak,
+    move: grand ? art.grand : art.move, en: grand ? art.grandEn : art.en, vfx: grand ? art.grandVfx : art.vfx,
+    weight: grand ? 'heavy' : undefined, cry: grand ? art.grandCry : art.cry,
+  };
+}
+
 // Each class's own art, for named officers without a signature and for the
 // rank and file. Soldiers do not get the move name's English.
 export const CLASS_ARTS = {

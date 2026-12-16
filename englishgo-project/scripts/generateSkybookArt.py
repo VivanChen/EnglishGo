@@ -54,6 +54,11 @@ BATTLE_STYLE = ('Side-view stage backdrop for a close-up battle scene in a tacti
                 'third with nothing standing on it, scenery kept to the background and the far left and right edges, '
                 'no people, no animals, no weapons, no text, no letters, no logos, no watermark.')
 
+VFX_STYLE = ('Brilliant luminous magical effect artwork for a close-up battle animation in a painterly Three Kingdoms '
+             'storybook tactics game, glowing light with soft painterly edges, one single subject centered and fully '
+             'visible with room around it, no people, no text, no letters, no frame, no border, no ground, '
+             'transparent background.')
+
 LIUBEI = ('Liu Bei as a kind earnest handsome young man of about twenty-four with natural slightly long earlobes, '
           'gentle determined eyes, '
           'a black topknot tied with a plain dark cloth, a simple beige and green Han-dynasty robe with a light brown '
@@ -744,7 +749,26 @@ def api_key():
     raise RuntimeError('OPENAI_API_KEY is not configured in the environment or .env.local.')
 
 
-STYLE = {'portraits': PORTRAIT_STYLE, 'units': SPRITE_STYLE, 'decor': DECOR_STYLE, 'scenes': SCENE_STYLE, 'battle': BATTLE_STYLE}
+# The strategist's strategies in the battle scene: the Skybook itself, and what
+# each strategy calls up (screens/BattleScene.jsx, SpellEffects).
+VFX = [
+    ('vfx', 'skybook', 'The wordless Skybook, an ancient Chinese thread-bound book floating wide open, its blank parchment '
+                       'pages blazing with warm golden light, a few loose pages fluttering up out of it, streams of '
+                       'golden light and tiny sparkles rising from the open pages, deep blue cloth cover with gold '
+                       'corner fittings, seen from the front and a little above.'),
+    ('vfx', 'phoenix', 'A majestic phoenix made entirely of roaring fire and glowing embers, wings swept wide, long '
+                       'flowing tail feathers of flame, flying to the left seen from the side, its head and beak at the '
+                       'left, bright orange, crimson and golden-yellow flames.'),
+    ('vfx', 'dragon', 'A long serpentine Chinese dragon made entirely of crackling blue-white lightning and electric light, '
+                      'its body coiling from the top of the picture down to its horned head at the bottom, jaws open as '
+                      'it dives straight down, glowing cyan, violet and white.'),
+    ('vfx', 'circle', 'A flat glowing golden Taoist magic circle seen straight on from the front, concentric rings of '
+                      'luminous golden light lines with the eight bagua trigram symbols around a yin-yang in the centre, '
+                      'ornamental and perfectly symmetrical.'),
+]
+
+STYLE = {'portraits': PORTRAIT_STYLE, 'units': SPRITE_STYLE, 'decor': DECOR_STYLE, 'scenes': SCENE_STYLE, 'battle': BATTLE_STYLE,
+         'vfx': VFX_STYLE}
 WIDE = {'scenes', 'battle'}
 
 
@@ -797,7 +821,7 @@ def trimmed(raw):
     return image.crop(alpha.getbbox() or (0, 0, *image.size))
 
 
-SIZES = {'portraits': 512, 'units': 256, 'decor': 256}
+SIZES = {'portraits': 512, 'units': 256, 'decor': 256, 'vfx': 768}
 
 
 def pack(entry):
@@ -810,11 +834,12 @@ def pack(entry):
         Image.open(raw).convert('RGB').resize((1280, 853), Image.Resampling.LANCZOS).save(out, 'WEBP', quality=80, method=6)
         return out
     # Centre the figure in a square, standing on the bottom edge, so every
-    # unit and portrait shares the same footprint.
+    # unit and portrait shares the same footprint. Effects float in the middle.
     figure = trimmed(raw)
     side = int(max(figure.size) * 1.04)
     canvas = Image.new('RGBA', (side, side), (0, 0, 0, 0))
-    canvas.paste(figure, ((side - figure.width) // 2, side - figure.height))
+    top = (side - figure.height) // 2 if folder == 'vfx' else side - figure.height
+    canvas.paste(figure, ((side - figure.width) // 2, top))
     size = SIZES[folder]
     canvas.resize((size, size), Image.Resampling.LANCZOS).save(out, 'WEBP', quality=86, method=6)
     return out
@@ -842,7 +867,7 @@ def main():
     parser.add_argument('--concurrency', type=int, default=5)
     parser.add_argument('--pack-only', action='store_true')
     args = parser.parse_args()
-    entries = PORTRAITS + SPRITES + DECOR + SCENES + BATTLE
+    entries = PORTRAITS + SPRITES + DECOR + SCENES + BATTLE + VFX
     if args.only:
         wanted = {item.strip() for item in args.only.split(',') if item.strip()}
         entries = [entry for entry in entries if entry[1] in wanted or f'{entry[0]}/{entry[1]}' in wanted]

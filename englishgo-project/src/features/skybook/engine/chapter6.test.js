@@ -12,6 +12,7 @@ import { gearBearers } from './gear.js';
 import { treasureBearers } from './treasures.js';
 import { hardPool, spellingQuestion } from './words.js';
 import { manhattan, stepCost } from './grid.js';
+import { groupExchanges } from '../screens/exchange.js';
 
 // An open field where each test places its own troops.
 const field = (id, deploy, enemies) => ({
@@ -53,6 +54,15 @@ describe('the higher Skybook strategies', () => {
     expect(after.units.find(unit => unit.uid === far.uid).hp).toBe(far.hp);
     expect(findUnit(after, 'guanyu').hp).toBe(findUnit(state, 'guanyu').hp);
     expect(findUnit(after, 'hero').sp).toBe(hero.sp - SPELLS.thunder.cost);
+    // The thunderbolt itself carries the chanted word into the battle scene; its splash plays on the map after it.
+    expect(centre.word).toBe('thunder');
+    expect(hits.filter(fx => fx.splash).every(fx => !fx.word)).toBe(true);
+    const scenes = groupExchanges(after.fx);
+    const casting = scenes.find(fx => fx.type === 'casting');
+    expect(casting).toMatchObject({ uid: hero.uid, target: aimed.uid, spell: 'thunder' });
+    expect(casting.beats[0].splashes).toBe(2);
+    expect(scenes.filter(fx => fx.type === 'spell' && fx.splash)).toHaveLength(2);
+    expect(scenes.indexOf(casting)).toBeLessThan(scenes.findIndex(fx => fx.type === 'spell'));
   });
 
   it('binds a foe in place through its next phase, two with a spelled word; a missed word or a general only slows', () => {

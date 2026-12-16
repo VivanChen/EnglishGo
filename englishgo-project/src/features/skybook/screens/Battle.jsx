@@ -239,6 +239,25 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
       await wait(fx.counter ? 430 : fx.sweep ? 380 : 520);
       setMotion({});
     };
+    // A strategy on the map: a burst on the target and its number.
+    const spellOnMap = async fx => {
+      const unit = find(fx.uid), target = find(fx.target);
+      if (!unit || !target) return;
+      focus(target);
+      const kind = fx.spell === 'talisman' ? 'heal' : fx.spell;
+      // A revived officer stands up again beside the strategist.
+      if (fx.spell === 'revive') Object.assign(target, { out: false, fading: false, hp: 0, x: fx.x, y: fx.y });
+      burst(target.x, target.y, kind);
+      play({ fire: 'fire', thunder: 'thunder', rally: 'rally', bind: 'primed', revive: 'levelup' }[kind] || 'heal');
+      await wait(fx.splash ? 120 : 320);
+      if (fx.spell === 'fire' || fx.spell === 'thunder') { target.hp = Math.max(0, target.hp - fx.amount); setMotion({ [target.uid]: { hurt: true } }); float(target, `${fx.amount}`, fx.power > 1 ? 'crit' : 'dmg'); }
+      else if (fx.spell === 'rally') float(target, `攻擊 +${Math.round(fx.amount * 100)}%`, 'buff');
+      else if (fx.spell === 'bind') float(target, fx.hold === 'root' ? `定身 ${fx.turns} 回合` : `移動 −${BIND_SLOW}`, 'buff');
+      else { target.hp = Math.min(target.stats.maxHp, target.hp + fx.amount); float(target, `+${fx.amount}`, 'heal'); }
+      push();
+      await wait(620);
+      setMotion({});
+    };
     // A blow, its second cut and the counter play as one battle scene.
     for (const fx of groupExchanges(next.fx || [])) {
       if (!mounted.current) return;
@@ -325,22 +344,38 @@ export default function Battle({ initial, profile, pool, settings, onSetting, sp
           // A sweep's blows land on the map, one after another, right after its band.
           await strikeOnMap(fx);
           break;
-        case 'spell': {
-          if (!unit || !target) break;
-          focus(target);
-          const kind = fx.spell === 'talisman' ? 'heal' : fx.spell;
-          // A revived officer stands up again beside the strategist.
-          if (fx.spell === 'revive') Object.assign(target, { out: false, fading: false, hp: 0, x: fx.x, y: fx.y });
-          burst(target.x, target.y, kind);
-          play({ fire: 'fire', thunder: 'thunder', rally: 'rally', bind: 'primed', revive: 'levelup' }[kind] || 'heal');
-          await wait(fx.splash ? 120 : 320);
-          if (fx.spell === 'fire' || fx.spell === 'thunder') { target.hp = Math.max(0, target.hp - fx.amount); setMotion({ [target.uid]: { hurt: true } }); float(target, `${fx.amount}`, fx.power > 1 ? 'crit' : 'dmg'); }
-          else if (fx.spell === 'rally') float(target, `攻擊 +${Math.round(fx.amount * 100)}%`, 'buff');
-          else if (fx.spell === 'bind') float(target, fx.hold === 'root' ? `定身 ${fx.turns} 回合` : `移動 −${BIND_SLOW}`, 'buff');
-          else { target.hp = Math.min(target.stats.maxHp, target.hp + fx.amount); float(target, `+${fx.amount}`, 'heal'); }
+        case 'spell':
+          // Strategies on our own side, and a thunderbolt's splash, play on the map.
+          await spellOnMap(fx);
+          break;
+        case 'casting': {
+          // A strategy cast at a foe gets the battle scene: the Skybook's chant, then the strategy.
+          const [cast] = fx.beats;
+          const caster = find(fx.uid), foe = find(fx.target);
+          if (!caster || !foe) break;
+          if (rush.current || !cinema()) { await spellOnMap(cast); break; }
+          focus(foe);
+          face(caster.uid, foe.x - caster.x);
+          face(foe.uid, caster.x - foe.x);
+          await new Promise(resolve => {
+            const done = () => {
+              if (sceneDone.current !== done) return;
+              sceneDone.current = null;
+              if (mounted.current) setCinematic(null);
+              resolve();
+            };
+            sceneDone.current = done;
+            const left = caster.side === 'enemy' ? caster : foe;
+            const right = left === caster ? foe : caster;
+            setCinematic({
+              left: { ...left }, right: { ...right }, helpers: [], beats: fx.beats, cutins: [], pace: pace(), seed: next.turn || 0,
+              terrain: backdropOf(terrainKey(next.map, foe.x, foe.y)), onDone: done,
+            });
+          });
+          if (!mounted.current) return;
+          if (cast.spell !== 'bind') foe.hp = Math.max(0, foe.hp - cast.amount);
           push();
-          await wait(620);
-          setMotion({});
+          if (cast.spell === 'bind') { float(foe, cast.hold === 'root' ? `定身 ${cast.turns} 回合` : `移動 −${BIND_SLOW}`, 'buff'); await wait(450); }
           break;
         }
         case 'heal':
