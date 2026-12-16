@@ -69,12 +69,13 @@ export function WelcomeScreen({ levels, counts, formatCount, onSelect, onOpenSet
         <div className="eg-levels">{Object.entries(levels).map(([key,level],i)=><button className={`eg-level-choice tone-${i}`} type="button" onClick={()=>onSelect(key)} key={key}><span className="eg-level-symbol"><LearningIcon name={['learn','read','star'][i]} size={30}/></span><span className="eg-level-choice-title">{level.l}<small>{level.en}</small></span><p>{['從生活單字出發，快樂打好基礎','讀故事、練表達，一步步更有信心','拓展詞彙，探索更大的英文世界'][i]}</p><span className="eg-level-choice-bottom"><span className="eg-level-badge">{formatCount(counts?.[key],counts!==null)}</span><LearningIcon name="arrow" size={20}/></span>{lastLevel===key&&<span className="eg-last-level">上次的起點</span>}</button>)}</div>
       </section>
       <section className="eg-how"><div><span>01</span><h3>聽聽看，認識新單字</h3><p>有發音、有例句，不懂也沒關係。</p></div><div><span>02</span><h3>動動手，把英文玩起來</h3><p>配對、故事、歌曲，選你喜歡的方式。</p></div><div><span>03</span><h3>看看自己，又進步一點</h3><p>留下學習足跡，陪寵物一起長大。</p></div></section>
-      <details className="eg-grownup"><summary><LearningIcon name="tools" size={20}/> 給家長與老師 <span>學習資源與進階設定</span></summary><p>基本單字、遊戲和內建內容可以直接開始。AI 屬於選用功能，可由大人協助設定。</p><div><button type="button" className="eg-grownup-settings" onClick={onOpenSettings}>設定（朗讀、Gemini）</button><a href="/learn/srs-method.html">單字記憶方法 ↗</a><a href="/learn/speaking-tips.html">口說練習指南 ↗</a><a href="/learn/api-keys.html">API Key 教學 ↗</a></div></details>
+      <details className="eg-grownup"><summary><LearningIcon name="tools" size={20}/> 給家長與老師 <span>學習資源與進階設定</span></summary><p>基本單字、遊戲和內建內容可以直接開始。AI 屬於選用功能，可由大人協助設定。</p><div><button type="button" className="eg-grownup-settings" onClick={onOpenSettings}>設定（朗讀、AI）</button><a href="/learn/srs-method.html">單字記憶方法 ↗</a><a href="/learn/speaking-tips.html">口說練習指南 ↗</a><a href="/learn/api-keys.html">API Key 教學 ↗</a></div></details>
     </main><footer className="eg-welcome-footer"><span>EnglishGo · 讓學習，成為每天的小美好。</span><small>雲端發音由 AI 生成</small></footer>
   </div>;
 }
 
 const modulePresentation = {
+  essay:['learn','英文作文練習','打字、手寫或拍下作文，核對內容後再請 AI 給建議。','分級寫作'],
   handwriting:['pencil','英文習字本','跟著筆順動畫描字母，練習單字和草寫。','四線格描寫'],
   srs:['learn','單字小花園','認識新朋友，把單字慢慢記起來。','約 5 分鐘'],
   exam:['learn','複習小幫手','把課本範圍變成自己的單字卡。','自訂範圍'],
@@ -82,7 +83,7 @@ const modulePresentation = {
   quiz:['star','小小挑戰','選一選，看看記住了哪些單字。','選擇練習'],
   grammar:['learn','句型積木','用簡單的規則，把句子搭起來。','一步一步'],
   speak:['sound','勇敢說出口','單字與例句的聽說練習，先聽再開口。','可先跟讀'],
-  ai:['star','問問小老師','有英文問題？讓小老師陪你想。','請大人設定'],
+  ai:['star','問問小老師','有英文問題？讓小老師陪你想。','英文問答'],
   translate:['read','句子的旅行','看看中英文，聽懂句子的意思。','每分鐘 1 次'],
   reading:['read','短文探險','讀一小篇，發現故事裡的線索。','讀一讀'],
   pictureBooks:['read','互動童書','點一點立體插畫，聽故事、找單字。','親子共讀'],

@@ -11,13 +11,15 @@ export default function localSpeechPlugin() {
       for (const [name, value] of Object.entries(env)) {
         if (!process.env[name] && value) process.env[name] = value;
       }
-      const [{ default: openai }, { default: elevenlabs }] = await Promise.all([
+      const [{ default: openai }, { default: elevenlabs }, { default: openaiText }] = await Promise.all([
         import('../netlify/functions/openai-tts.mjs'),
         import('../netlify/functions/elevenlabs-tts.js'),
+        import('../netlify/functions/openai-text.mjs'),
       ]);
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-        const handler = url.pathname === '/.netlify/functions/openai-tts' ? openai
+        const handler = url.pathname === '/.netlify/functions/openai-text' ? openaiText
+          : url.pathname === '/.netlify/functions/openai-tts' ? openai
           : url.pathname === '/.netlify/functions/elevenlabs-tts' ? elevenlabs : null;
         if (!handler) return next();
         const controller = new AbortController();

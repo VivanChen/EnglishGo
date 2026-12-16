@@ -1,5 +1,4 @@
-import { serviceFetch, responseError } from '../lib/serviceErrors.js';
-import { getGeminiModels } from '../lib/geminiModels.js';
+import { aiReady, aiModels, requestAi } from '../lib/aiClient.js';
 export const MAX_ENGLISH_WORDS = 20;
 export const MAX_CHINESE_CHARACTERS = 20;
 
@@ -300,8 +299,6 @@ export function validateTranslationInput(text, direction = "auto") {
 }
 
 
-const GEMINI_API_BASE =
-  "https://generativelanguage.googleapis.com/v1beta/models";
 const GEMINI_SAFETY_CATEGORIES = [
   "HARM_CATEGORY_HARASSMENT",
   "HARM_CATEGORY_HATE_SPEECH",
@@ -322,7 +319,7 @@ function isPlainObject(value) {
 function createInvalidResponseError(details = {}) {
   return new TranslationServiceError(
     "invalid_response",
-    "Gemini returned an invalid translation response.",
+    "Invalid translation response.",
     details,
   );
 }
@@ -330,7 +327,7 @@ function createInvalidResponseError(details = {}) {
 function createApiError(details = {}) {
   return new TranslationServiceError(
     "api_error",
-    "Gemini translation request failed.",
+    "Translation request failed.",
     details,
   );
 }
@@ -338,7 +335,7 @@ function createApiError(details = {}) {
 function createTranslationTooLongError(details = {}) {
   return new TranslationServiceError(
     "translation_too_long",
-    "Gemini translation output exceeded the allowed length.",
+    "Translation output exceeded the allowed length.",
     details,
   );
 }
@@ -769,7 +766,10 @@ export function parseTranslationResponse(data, expected) {
     return { status: "unsafe" };
   }
 
-  const responseText = extractResponseText(data);
+  return parseTranslationText(extractResponseText(data), expected);
+}
+
+function parseTranslationText(responseText, expected) {
   let parsed;
 
   try {
@@ -824,44 +824,15 @@ export function parseTranslationResponse(data, expected) {
   };
 }
 
-async function readResponseData(response) {
-  try {
-    return await response.json();
-  } catch {
-    throw createInvalidResponseError();
-  }
-}
-
-function buildGeminiRequestUrl(model, apiKey) {
-  return `${GEMINI_API_BASE}/${model}:generateContent?key=${encodeURIComponent(
-    apiKey,
-  )}`;
-}
-
-function isRetryableStatus(status) {
-  return status === 503;
-}
-
-function createFetchInit(body, signal) {
-  return {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-    signal,
-  };
-}
-
 export async function translateStudentText({
   text,
   direction = "auto",
-  apiKey,
+  provider, apiKey,
   signal,
   fetchImpl = fetch,
   onRequestStart,
 }) {
-  if (!String(apiKey ?? "").trim()) {
+  if (!aiReady(provider, apiKey)) {
     throw new TranslationServiceError(
       "missing_key",
       "Gemini API key is required.",
@@ -883,50 +854,23 @@ export async function translateStudentText({
   let lastApiError = null;
   onRequestStart?.();
 
-  const models = getGeminiModels();
+  const models = aiModels(provider);
   for (const model of models) {
-    let response;
+    let result;
     try {
-      response = await serviceFetch(
-        buildGeminiRequestUrl(model, apiKey),
-        createFetchInit(requestBody, signal), fetchImpl,
-      );
+      result = await requestAi('translate', { provider, apiKey, model }, requestBody, { signal, fetchImpl });
     } catch (error) {
-      if (isAbortError(error)) {
-        throw error;
-      }
-
-      throw createApiError({
-        model,
-        kind: error?.kind,
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-
-    if (!response?.ok) {
-      const status = response?.status;
-      const failure = responseError(response, await response.json());
-      lastApiError = createApiError({ status, model, kind: failure.kind });
-
-      if (isRetryableStatus(status) && model !== models.at(-1)) {
-        continue;
-      }
-
+      if (isAbortError(error) || provider === 'openai') throw error;
+      lastApiError = createApiError({ status: error.status, model, kind: error.kind });
+      if (error.status === 503 && model !== models.at(-1)) continue;
       throw lastApiError;
     }
-
-    const data = await readResponseData(response);
-    const result = parseTranslationResponse(data, {
+    const expected = {
       sourceText: validated.sourceText,
       sourceLanguage: validated.sourceLanguage,
       targetLanguage: validated.targetLanguage,
-    });
-
-    if (result.status === "unsafe") {
-      return result;
-    }
-
-    return result;
+    };
+    return provider === 'openai' ? parseTranslationText(result.text, expected) : parseTranslationResponse(result.data, expected);
   }
 
   throw lastApiError ?? createApiError();

@@ -17,6 +17,8 @@ function drawPoint(ctx, stroke, i) {
   const { points, color, weight } = stroke;
   const p = points[i], previous = points[i - 1], before = points[i - 2];
   const width = weight * p.pressure;
+  const mode = stroke.erase ? 'destination-out' : 'source-over';
+  if (ctx.globalCompositeOperation !== mode) ctx.globalCompositeOperation = mode;
   ctx.beginPath();
   if (!previous) {
     ctx.fillStyle = color;
@@ -40,7 +42,7 @@ function drawPoint(ctx, stroke, i) {
   ctx.stroke();
 }
 
-function redraw(ctx, ink) {
+export function redraw(ctx, ink) {
   ctx.save();
   ctx.resetTransform();
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -48,7 +50,7 @@ function redraw(ctx, ink) {
   for (const stroke of ink) stroke.points.forEach((_, i) => drawPoint(ctx, stroke, i));
 }
 
-export default function InkCanvas({ layout, ink, color, weight, onStroke, onBlocked, label, penOnly, locked }) {
+export default function InkCanvas({ layout, ink, color, weight, onStroke, onBlocked, label, penOnly, locked, erase = false }) {
   const canvas = useRef(null);
   const active = useRef(null);
   const context = useRef(null);
@@ -105,7 +107,7 @@ export default function InkCanvas({ layout, ink, color, weight, onStroke, onBloc
       redraw(context.current, ink);
     }
     const rect = canvas.current.getBoundingClientRect();
-    active.current = { id: event.pointerId, type: event.pointerType, rect, color, weight, points: [], rawTime: -1 };
+    active.current = { id: event.pointerId, type: event.pointerType, rect, color, weight, erase, points: [], rawTime: -1 };
     canvas.current.setPointerCapture(event.pointerId);
     canvas.current.dataset.writing = 'true';
     sample(event);
@@ -139,14 +141,14 @@ export default function InkCanvas({ layout, ink, color, weight, onStroke, onBloc
     if (event.pointerId !== active.current?.id) return;
     if (active.current.type === 'pen') lastPen.current = performance.now();
     if (event.type === 'pointerup') sample(event, true);
-    const { color, weight, points } = active.current;
+    const { color, weight, erase, points } = active.current;
     active.current = null;
     delete canvas.current.dataset.writing;
     if (event.type === 'pointercancel') {
       redraw(context.current, ink);
       return;
     }
-    const stroke = { color, weight, points };
+    const stroke = { color, weight, points, ...(erase && { erase: true }) };
     painted.current = { stroke, layout };
     if (onStroke(stroke) === false) {
       painted.current = null;

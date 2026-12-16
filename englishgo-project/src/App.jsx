@@ -1,5 +1,6 @@
-import { serviceFetch, assertServiceResponse, serviceErrorMessage } from './lib/serviceErrors.js';
-import { getGeminiModels, getGeminiModelPreference, saveGeminiModelPreference, GEMINI_MODEL_OPTIONS } from './lib/geminiModels.js';
+import { aiReady, aiModels, requestLesson, QUOTA_EVENT } from './lib/aiClient.js';
+import { serviceErrorMessage } from './lib/serviceErrors.js';
+import { AiSettings, AiDialog, useAiPreferences } from './components/AiSettings.jsx';
 import { followPageAnchor, withoutPageAnchor } from "./data/pageAnchors.js";
 import { refreshPetCare } from "./data/petCare.js";
 import { readTownSnapshot, recordTownLearning, operationId as townOperationId } from './features/pet-town/townStorage.js';
@@ -35,6 +36,7 @@ const LearningPractice=lazy(()=>import("./features/LearningPractice.jsx"));
 const ReviewGarden=lazy(()=>import("./features/ReviewGarden.jsx"));
 const GrammarWorkshop=lazy(()=>import("./features/GrammarWorkshop.jsx"));
 const SpeakingStudio=lazy(()=>import("./features/SpeakingStudio.jsx"));
+const EssayStudio=lazy(()=>import("./features/essay/EssayStudio.jsx"));
 const Handwriting=lazy(()=>import("./features/handwriting/Handwriting.jsx"));
 const SongsStudio=lazy(()=>import("./features/SongsStudio.jsx"));
 const ExamPlanner=lazy(()=>import("./features/ExamPlanner.jsx"));
@@ -1886,8 +1888,8 @@ function countExamRawItems(text){
 function escapeRegexSafe(s){return s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}
 // AI-generate a quality example sentence (cached per word)
 const _exampleCache={};
-async function generateExample(word, meaning, pos, apiKey){
-  if(!word||!apiKey)return null;
+async function generateExample(word, meaning, pos, apiKey, provider){
+  if(!word||!aiReady(provider,apiKey))return null;
   const k=word.toLowerCase();
   const memory=normalizeCardExample(_exampleCache[k],word);
   if(memory)return memory;
@@ -1906,16 +1908,10 @@ async function generateExample(word, meaning, pos, apiKey){
 Return STRICT JSON only:
 {"en": "English sentence here", "zh": "中文翻譯"}`;
   let lastError;
-  const models=getGeminiModels();
+  const models=aiModels(provider);
   for(const model of models){
     try{
-      const res=await serviceFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:300,temperature:0.7}}),
-      });
-      const data=await res.json();
-      assertServiceResponse(res,data);
-      let text=data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      let {text}=await requestLesson("example",{provider,apiKey,model},prompt,{maxOutputTokens:300,temperature:0.7});
       if(!text)continue;
       text=text.trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```\s*$/,"");
       const s=text.indexOf("{");const e=text.lastIndexOf("}");
@@ -2194,7 +2190,7 @@ export default function App(){
   const initialNavigation=useMemo(()=>{
     const params=new URLSearchParams(window.location.search);
     const shared=params.get("word"),sharedLevel=params.get("lv");
-    if(params.get("view")==="handwriting")return normalizeEnglishGoNavigation({lv:LV[sharedLevel]?sharedLevel:"elementary",mod:"handwriting",menuGroup:"learn",depth:0});
+    if(["handwriting","essay"].includes(params.get("view")))return normalizeEnglishGoNavigation({lv:LV[sharedLevel]?sharedLevel:"elementary",mod:params.get("view"),menuGroup:"learn",depth:0});
     if(params.get("view")==="pets")return normalizeEnglishGoNavigation({lv:LV[sharedLevel]?sharedLevel:"elementary",mod:"pets",menuGroup:"pet",depth:0});
     if(shared&&sharedLevel&&LV[sharedLevel])return normalizeEnglishGoNavigation({lv:sharedLevel,mod:"srs",menuGroup:"learn",sharedWord:shared,depth:0});
     return readEnglishGoNavigation(window.history.state)||normalizeEnglishGoNavigation();
@@ -2227,7 +2223,16 @@ export default function App(){
   const comfort={dark,setDark,calm,setCalm,quiet,setQuiet};
   useEffect(()=>{document.documentElement.dataset.egCalm=String(calm);document.documentElement.dataset.egQuiet=String(quiet);if(_battleAudioCtx&&_battleAudioCtx.state!=="closed"){if(quiet)_battleAudioCtx.suspend?.();else _battleAudioCtx.resume?.()}},[calm,quiet]);
   useEffect(()=>{if(lv)setLastLevel(lv)},[lv]);
-  const[gemKey,setGemKey]=useLS("gemkey","");
+  const preferences=useAiPreferences();
+  const ai={provider:preferences.provider,apiKey:preferences.provider==="gemini"?preferences.gemKey:""};
+  const[aiDialog,setAiDialog]=useState(null);
+  useEffect(()=>{
+    if(ai.provider!=="openai"||!lv||!mod||mod==="settings")return;
+    const showQuota=()=>setAiDialog(current=>current||"quota");
+    window.addEventListener(QUOTA_EVENT,showQuota);
+    return()=>window.removeEventListener(QUOTA_EVENT,showQuota);
+  },[ai.provider,lv,mod]);
+  useEffect(()=>setAiDialog(null),[lv,mod]);
   useEffect(()=>{try{localStorage.removeItem("eg_gifkey")}catch{}},[]);
   const[weakWords,setWeakWords]=useLS("weak",[]);
   const[history,setHistory]=useLS("hist",[]);
@@ -2285,7 +2290,7 @@ export default function App(){
   // Keep browser Back / iOS swipe-back aligned with EnglishGo's screen hierarchy.
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
-    const cleanSharedUrl=params.has("word")||params.get("view")==="handwriting"?window.location.pathname:initialNavigation.lv?withoutPageAnchor(window.location.href):window.location.href;
+    const cleanSharedUrl=params.has("word")||["handwriting","essay"].includes(params.get("view"))?window.location.pathname:initialNavigation.lv?withoutPageAnchor(window.location.href):window.location.href;
     window.history.replaceState({...(window.history.state||{}),[ENGLISHGO_HISTORY_KEY]:initialNavigation},"",cleanSharedUrl);
     const handlePopState=event=>{
       const navigation=readEnglishGoNavigation(event.state);
@@ -2480,7 +2485,7 @@ export default function App(){
   useEffect(()=>()=>stopSpeech(),[lv,mod]);
 
   const openKeySettings=()=>navigateEnglishGo({mod:"settings",menuGroup:"tools",sharedWord:null,customDeck:null});
-  if(!lv&&mod==="settings")return <div className="eg-app-shell"><nav className="eg-app-nav" aria-label="網站導覽"><Brand onClick={()=>backEnglishGo({lv:null,mod:null})}/><div className="eg-nav-spacer"/><ComfortControls {...comfort}/></nav><main className="eg-app-content is-module module-settings" style={{maxWidth:760,margin:"0 auto",padding:"12px"}}><SettingsPage onBack={()=>backEnglishGo({lv:null,mod:null})} c={LV.elementary} gemKey={gemKey} setGemKey={setGemKey}/></main></div>;
+  if(!lv&&mod==="settings")return <div className="eg-app-shell"><nav className="eg-app-nav" aria-label="網站導覽"><Brand onClick={()=>backEnglishGo({lv:null,mod:null})}/><div className="eg-nav-spacer"/><ComfortControls {...comfort}/></nav><main className="eg-app-content is-module module-settings" style={{maxWidth:760,margin:"0 auto",padding:"12px"}}><SettingsPage onBack={()=>backEnglishGo({lv:null,mod:null})} c={LV.elementary} preferences={preferences}/></main></div>;
   if(!lv)return<Landing onOpenSettings={openKeySettings} onSelect={nextLv=>navigateEnglishGo({lv:nextLv,mod:null,menuGroup:"learn",sharedWord:null,customDeck:null})} comfort={comfort} lastLevel={lastLevel}/>;
   const c=LV[lv],back=()=>backEnglishGo({lv,mod:null,menuGroup,sharedWord:null,customDeck:null});
   const townPets=readTownSnapshot(petAccount,coins).worldState.ownedPets;
@@ -2555,108 +2560,45 @@ export default function App(){
       {!mod&&showAch&&<div className="eg-achievement-toast" role="status"><span aria-hidden="true">{showAch.icon}</span><div><b>新成就 · {showAch.name}</b><small>你的努力，已經收藏在成就牆。</small></div><button type="button" onClick={()=>setShowAch(null)} aria-label="關閉成就提醒">×</button></div>}
         {!mod?<MenuV2 lv={lv} onSelect={openModule} activeGroup={menuGroup} onGroupChange={changeMenuGroup} daily={daily} c={c} xp={xp} coins={coins} streak={learningStreak(streak,daily)} achUnlocked={achUnlocked} weakWords={levelWeakWords} pets={townPets} eggs={[]} onQuickStart={startMiniMission} lastActivity={lastActivity} loginGift={loginBonusModal} claimGift={claimLoginBonus}/>:
          mod==="wordsearch"?<WordSearchM lv={lv} onBack={back} onReviewCards={cards=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:{cards,source:"我的單字收藏"}})} onOpenCard={(word,level)=>navigateEnglishGo({lv:level||lv,mod:"srs",menuGroup:"learn",sharedWord:word,customDeck:null})}/>:
-         mod==="exam"?<ExamReviewM lv={lv} onBack={back} c={c} apiKey={gemKey} onOpenSettings={()=>openModule("settings","tools")} onStart={deck=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:deck})}/>:
-         mod==="srs"?<SRS lv={lv} onBack={back} onLevelChange={nextLv=>navigateEnglishGo({lv:nextLv,sharedWord:null,customDeck:null},{replace:true})} onXp={n=>addXpWithTask(n,"srsToday")} onLearningEvent={customDeck?.origin==="exam"?event=>{onTownLearningEvent(event);recordExamPractice(lv,event)}:onTownLearningEvent} doneAction={customDeck?.origin==="exam"?{label:"📝 回考試範圍，練下一批",onClick:()=>backEnglishGo({lv,mod:"exam",menuGroup:"learn",sharedWord:null,customDeck:null})}:null} onDone={()=>setStats(s=>({...s,srsRounds:s.srsRounds+1}))} trackWeak={trackWeak} sharedWord={sharedWord} apiKey={gemKey} weakWords={levelWeakWords} customCards={customDeck?.cards||null} customSource={customDeck?.source||""} resumeSession={srsSession} onSessionChange={rememberSrsSession} onPracticeWriting={practice=>navigateEnglishGo({lv,mod:"handwriting",menuGroup:"learn",sharedWord:null,customDeck:null,cardPractice:practice})} onPracticeSpeaking={practice=>navigateEnglishGo({lv,mod:"speak",menuGroup:"learn",sharedWord:null,customDeck:null,cardPractice:practice})} onOpenSettings={()=>openModule("settings","tools")}/>:
+         mod==="exam"?<ExamReviewM lv={lv} onBack={back} c={c} {...ai} onOpenSettings={()=>openModule("settings","tools")} onStart={deck=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:deck})}/>:
+         mod==="srs"?<SRS lv={lv} onBack={back} onLevelChange={nextLv=>navigateEnglishGo({lv:nextLv,sharedWord:null,customDeck:null},{replace:true})} onXp={n=>addXpWithTask(n,"srsToday")} onLearningEvent={customDeck?.origin==="exam"?event=>{onTownLearningEvent(event);recordExamPractice(lv,event)}:onTownLearningEvent} doneAction={customDeck?.origin==="exam"?{label:"📝 回考試範圍，練下一批",onClick:()=>backEnglishGo({lv,mod:"exam",menuGroup:"learn",sharedWord:null,customDeck:null})}:null} onDone={()=>setStats(s=>({...s,srsRounds:s.srsRounds+1}))} trackWeak={trackWeak} sharedWord={sharedWord} {...ai} weakWords={levelWeakWords} customCards={customDeck?.cards||null} customSource={customDeck?.source||""} resumeSession={srsSession} onSessionChange={rememberSrsSession} onPracticeWriting={practice=>navigateEnglishGo({lv,mod:"handwriting",menuGroup:"learn",sharedWord:null,customDeck:null,cardPractice:practice})} onPracticeSpeaking={practice=>navigateEnglishGo({lv,mod:"speak",menuGroup:"learn",sharedWord:null,customDeck:null,cardPractice:practice})} onOpenSettings={()=>openModule("settings","tools")}/>:
          mod==="quiz"?<QuizM lv={lv} weakWords={levelWeakWords} onBack={back} onXp={n=>addXpWithTask(n,"quizToday")} onPerfect={()=>setStats(s=>({...s,perfectQuiz:s.perfectQuiz+1}))} trackWeak={trackWeak} onReviewWords={cards=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:{cards,source:"小任務複習"}})}/>:
+         mod==="essay"?<Suspense fallback={<ModuleLoading label="準備英文作文練習…"/>}><EssayStudio key={lv} lv={lv} c={c} Hdr={Hdr} onBack={back} {...ai} onOpenSettings={()=>setAiDialog("settings")}/></Suspense>:
          mod==="handwriting"?<Suspense fallback={<ModuleLoading label="準備手寫練習…"/>}><Handwriting key={lv} lv={lv} words={V[lv]} card={cardPractice} onBack={back} onXp={addXp} speak={speak} stopSpeech={stopSpeech}/></Suspense>:
-         mod==="speak"?<SpeakM lv={lv} cardPractice={cardPractice} onBack={back} onXp={n=>addXpWithTask(n,"speakToday")} apiKey={gemKey} onOpenSettings={()=>openModule("settings","tools")}/>:
+         mod==="speak"?<SpeakM lv={lv} cardPractice={cardPractice} onBack={back} onXp={n=>addXpWithTask(n,"speakToday")} {...ai} onOpenSettings={()=>openModule("settings","tools")}/>:
          mod==="colorIsland"?<ColorIslandM lv={lv} onBack={back} onXp={addXp}/>:mod==="wordDash"?<WordDashM lv={lv} onBack={back} onXp={addXp}/>:mod==="echoArchive"?<EchoArchiveM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="doodleBrawl"?<DoodleBrawlM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="wordClash"?<WordClashM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="skybook"?<SkybookM lv={lv} onBack={back} onXp={addXp} trackWeak={trackWeak}/>:mod==="whack"?<WhackM lv={lv} onBack={back} onXp={addXp}/>:
          mod==="match"?<MatchM lv={lv} onBack={back} onXp={addXp}/>:
          mod==="bomb"?<BombM lv={lv} onBack={back} onXp={addXp}/>:
-         mod==="grammar"?<GrammarM lv={lv} onBack={back} onXp={addXp} apiKey={gemKey} onOpenSettings={()=>openModule("settings","tools")}/>:
+         mod==="grammar"?<GrammarM lv={lv} onBack={back} onXp={addXp} {...ai} onOpenSettings={()=>openModule("settings","tools")}/>:
          mod==="reading"?<ReadingM lv={lv} onBack={back} onXp={addXp}/>:
          mod==="pictureBooks"?<Suspense fallback={<ModuleLoading label="載入互動童書..."/>}><PictureBooks lv={lv} onBack={back} onLearningEvent={onTownLearningEvent} onXp={addXp} trackWeak={trackWeak} speak={speak} stopSpeech={stopSpeech}/></Suspense>:
          mod==="novels"?<NovelM lv={lv} onBack={back} onXp={addXp}/>:
          mod==="songs"?<SongsM lv={lv} onBack={back} onXp={addXp}/>:
          mod==="dictation"?<DictM lv={lv} onBack={back} onXp={addXp} onDone={()=>setStats(s=>({...s,dictDone:s.dictDone+1}))}/>:
          mod==="scramble"?<ScramM lv={lv} onBack={back} onXp={addXp} onDone={()=>setStats(s=>({...s,scramDone:s.scramDone+1}))}/>:
-         mod==="ai"?<AIT lv={lv} onBack={back} onOpenPractice={()=>openModule("grammar","learn")} apiKey={gemKey} onOpenSettings={()=>openModule("settings","tools")}/>:
-         mod==="translate"?<Suspense fallback={<ModuleLoading label="載入翻譯朗讀..."/>}><TranslationReader apiKey={gemKey} onBack={back} onOpenSettings={()=>openModule("settings","tools")} speak={speak} speakWebSpeech={speakWebSpeech} stopSpeech={stopSpeech} Header={Hdr} theme={{accent:c.cl,accentSoft:c.ac,surface:S.bg1,surfaceAlt:S.bg2,border:S.bd,text:S.t1,muted:S.t2}}/></Suspense>:
-         mod==="story"?<StoryMode lv={lv} onBack={back} apiKey={gemKey} pets={townPets} onOpenPets={()=>openModule("pets","pet")} c={c} onXp={addXp} trackWeak={trackWeak} onOpenSettings={()=>openModule("settings","tools")}/>:
+         mod==="ai"?<AIT lv={lv} onBack={back} onOpenPractice={()=>openModule("grammar","learn")} {...ai} onOpenSettings={()=>openModule("settings","tools")}/>:
+         mod==="translate"?<Suspense fallback={<ModuleLoading label="載入翻譯朗讀..."/>}><TranslationReader {...ai} onBack={back} onOpenSettings={()=>openModule("settings","tools")} speak={speak} speakWebSpeech={speakWebSpeech} stopSpeech={stopSpeech} Header={Hdr} theme={{accent:c.cl,accentSoft:c.ac,surface:S.bg1,surfaceAlt:S.bg2,border:S.bd,text:S.t1,muted:S.t2}}/></Suspense>:
+         mod==="story"?<StoryMode lv={lv} onBack={back} {...ai} pets={townPets} onOpenPets={()=>openModule("pets","pet")} c={c} onXp={addXp} trackWeak={trackWeak} onOpenSettings={()=>openModule("settings","tools")}/>:
          mod==="achievements"?<AchPage onBack={back} onOpen={openModule} onQuickStart={startMiniMission} unlocked={achUnlocked} values={{...stats,xp,streak:learningStreak(streak,daily)}} c={c}/>:
          mod==="weak"?<WeakPage onBack={back} weakWords={levelWeakWords} allWeakWords={weakWords} setWeakWords={setWeakWords} c={c} lv={lv} onCards={cards=>navigateEnglishGo({lv,mod:"srs",menuGroup:"learn",sharedWord:null,customDeck:{cards,source:"單字再練一次"}})} onSearch={()=>openModule("wordsearch","learn")}/>:
          mod==="dashboard"?<Dashboard onBack={back} onOpen={openModule} onQuickStart={startMiniMission} c={c} xp={xp} streak={learningStreak(streak,daily)} stats={stats} daily={daily} weakWords={levelWeakWords} history={history} achUnlocked={achUnlocked} lv={lv}/>:
-         mod==="settings"?<SettingsPage onBack={back} c={c} gemKey={gemKey} setGemKey={setGemKey}/>:
+         mod==="settings"?<SettingsPage onBack={back} c={c} preferences={preferences}/>:
          mod==="pets"?<Suspense fallback={<PetFeatureFallback/>}><PetTown lv={lv} onBack={back} onNavigate={navigatePet} coins={coins} setCoins={setCoins} petAccount={petAccount} setPetAccount={setPetAccount} speak={speak} stopSpeech={stopSpeech} onXp={n=>addXp(n,{awardCoins:false})} quiet={quiet} calm={calm} onEnableSound={()=>setQuiet(false)}/></Suspense>:
          null}
       </SpeechSpeedContext.Provider>
       </main>
+      {aiDialog&&<AiDialog initial={aiDialog} preferences={preferences} onClose={()=>setAiDialog(null)}/>}
       <footer className="eg-app-footer"><div>🌱 每天一點點，讓英文慢慢長大。</div><button type="button" onClick={()=>openModule("settings","tools")}>設定（家長與老師）</button><div>EnglishGo · 無廣告的學習小天地</div></footer>
     </div>
   );
 }
 
-function SettingsPage({onBack,c,gemKey,setGemKey}){
-  const[modelChoice,setModelChoice]=useState(getGeminiModelPreference);
-  const[modelStatus,setModelStatus]=useState("");
-  const[gemInp,setGemInp]=useState(gemKey||"");
-  const[showGem,setShowGem]=useState(false);
-  const[saved,setSaved]=useState("");
-  useEffect(()=>setGemInp(gemKey||""),[gemKey]);
-  const flash=id=>{setSaved(id);window.setTimeout(()=>setSaved(""),1200)};
-  const saveGem=()=>{setGemKey(gemInp.trim());flash("gem")};
-  const clearGem=()=>{setGemInp("");setGemKey("");flash("gem-clear")};
-  const status=ok=>(
-    <span style={{fontSize:11,fontWeight:900,color:ok?c.cl:S.t3,background:ok?c.bg:S.bg2,border:`1px solid ${ok?`${c.cl}33`:S.bd}`,borderRadius:999,padding:"4px 9px"}}>
-      {ok?"已填入・未驗證":"未填入"}
-    </span>
-  );
-  const pill=t=><span key={t} style={{fontSize:11,color:c.cl,fontWeight:900,background:c.bg,border:`1px solid ${c.cl}26`,borderRadius:999,padding:"5px 9px"}}>{t}</span>;
-  const inputStyle={width:"100%",padding:"11px 12px",borderRadius:12,border:`1px solid ${S.bd}`,fontSize:13,fontFamily:"inherit",background:S.bg1,color:S.t1,outline:"none",boxSizing:"border-box"};
-  return(<div>
+function SettingsPage({onBack,c,preferences}){
+  return <div>
     <Hdr t="設定" onBack={onBack} cl={c.cl}/>
+    <AiSettings preferences={preferences}/>
     <ReadingSettings c={c}/>
-    <div style={{...S.card,padding:"18px 20px",marginBottom:12,background:`linear-gradient(135deg,${c.bg},var(--color-background-primary,#fff))`}}>
-      <div style={{fontSize:18,fontWeight:1000,color:S.t1,marginBottom:6}}>AI 與外部服務設定</div>
-      <div style={{fontSize:13,color:S.t2,lineHeight:1.7}}>Key 只會儲存在目前瀏覽器的 localStorage，用來呼叫 Gemini；不會寫入雲端資料庫。</div>
-    </div>
-
-    <section style={{...S.card,padding:"18px 20px",marginBottom:12}}>
-      <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:12,marginBottom:12}}>
-        <div>
-          <div style={{fontSize:16,fontWeight:1000,color:S.t1}}>Gemini API Key</div>
-          <div style={{fontSize:12,color:S.t3,marginTop:3}}>AI 例句、AI 字典、家教與故事模式共用</div>
-        </div>
-        {status(!!gemKey?.trim())}
-      </div>
-      <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:12}}>
-        {["SRS AI 例句","SRS 小朋友字典","AI 家教","AI 故事"].map(pill)}
-      </div>
-      <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:8,alignItems:"center"}}>
-        <input aria-label="Gemini API Key" autoComplete="off" spellCheck={false} inputMode="text" value={gemInp} onChange={e=>setGemInp(e.target.value)} type={showGem?"text":"password"} placeholder="貼上 Gemini API Key" style={inputStyle}/>
-        <button onClick={()=>setShowGem(v=>!v)} style={{...S.btn,background:S.bg2,color:S.t2,padding:"10px 12px",fontSize:12}}>{showGem?"隱藏":"顯示"}</button>
-      </div>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginTop:10}}>
-        <button onClick={saveGem} style={{...S.btn,background:c.cl,color:"#fff",padding:"10px 16px",fontSize:13}}>儲存 Gemini Key</button>
-        <button onClick={clearGem} style={{...S.btn,background:S.bg2,color:S.t2,padding:"10px 14px",fontSize:13}}>清除</button>
-        <a href="/learn/api-keys.html#google" target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:c.cl,fontWeight:900,textDecoration:"underline"}}>圖解申請教學</a>
-        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:S.t3,fontWeight:800,textDecoration:"underline"}}>直接開啟 AI Studio</a>
-        {(saved==="gem"||saved==="gem-clear")&&<span style={{fontSize:12,color:c.cl,fontWeight:900}}>已更新</span>}
-      </div>
-      <div style={{marginTop:20,borderTop:`1px solid ${S.bd}`,paddingTop:16}}>
-        <label htmlFor="gemini-model" style={{display:"block",fontSize:15,fontWeight:900,marginBottom:8}}>Gemini 模型</label>
-        <select id="gemini-model" value={modelChoice} onChange={e=>{const value=e.target.value;if(saveGeminiModelPreference(value)){setModelChoice(value);setModelStatus("已儲存，下一次 AI 請求生效。")}else{setModelStatus("無法儲存，請確認瀏覽器允許儲存網站資料。")}}} style={{...inputStyle,minWidth:0}}>
-          {GEMINI_MODEL_OPTIONS.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
-        <p role="status" style={{fontSize:12,color:c.cl}}>{modelStatus}</p>
-        <p style={{fontSize:13,color:S.t2,lineHeight:1.8}}>自動：一般功能先用 Flash-Lite，家教與故事先用 Flash；失敗時可能嘗試另一個模型。指定模型：只使用所選模型，不會自動切換。全站後續 AI 請求共用此設定，已儲存的內容不會重新生成。</p>
-        <div style={{background:S.bg2,borderRadius:12,padding:14,fontSize:13,color:S.t2,lineHeight:1.9,overflowWrap:"anywhere"}}>
-          <strong style={{color:S.t1}}>給家長：帳號、額度與費用</strong>
-          <p>請由家長自行申請 Google 帳號與 API Key。AI 用量歸屬這把 Key 所屬的 Google 專案；同專案的多把 Key 共用額度，各家庭使用自己的專案才各自計算。</p>
-          <p>以上兩個模型目前提供免費層額度，但選模型不等於切換免費方案。是否收費取決於您的 Google 專案方案；本站無法判斷帳務狀態，也不會替您開啟付費。請先到 AI Studio 確認 Free Tier、可用模型與額度。</p>
-          <p>免費層有每分鐘與每日等限制，用完需等待恢復；付費專案依實際用量計費。自動切換模型也不保證免費。免費服務的輸入與回覆可能被 Google 用於改善產品，請勿輸入個資或敏感資料。</p>
-          <p>家長申請 Key 不代表未成年使用限制已解除。Google 現行 Gemini API 條款不允許用於面向或可能由未滿 18 歲者使用的網站／應用程式；請勿提供孩子直接使用這些 AI 功能。一般題庫與已備妥教材可不填 Key 使用。</p>
-          <div style={{display:"flex",flexWrap:"wrap",gap:12}}>
-            <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener noreferrer">查看用量與方案</a>
-            <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener noreferrer">官方價格</a>
-            <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">使用條款</a>
-          </div>
-          <p style={{marginBottom:0}}>模型設定與 Key 儲存在目前瀏覽器，換裝置需重新設定。模型及免費額度可能調整，請以 Google 官方與您的專案頁面為準。</p>
-        </div>
-      </div>
-    </section>
-
-  </div>);
+  </div>;
 }
 
 // ═══ LANDING ════════════════════════════════════════════════════════
@@ -2691,13 +2633,14 @@ function MenuV2({lv,onSelect,activeGroup="learn",onGroupChange,daily,c,xp,coins,
 
   const modules=[
     {id:"srs",group:"learn",icon:"▣",t:"單字卡",d:vocabularyCount?`目前 ${Number(vocabularyCount).toLocaleString("zh-TW")} 個單字可練習`:"用間隔重複記單字",tag:"每日核心"},
+    {id:"essay",group:"learn",icon:"✐",t:"英文作文練習",d:"打字、手寫或拍照，分級寫作與 AI 回饋",tag:"作文練習"},
     {id:"handwriting",group:"learn",icon:"✎",t:"手寫練習",d:"英文字母、單字、正楷與連筆草寫",tag:"四線格"},
     {id:"exam",group:"learn",icon:"📝",t:"考試複習",d:"輸入考試範圍自訂一輪",tag:"範圍複習"},
     {id:"wordsearch",group:"learn",icon:"⌕",t:"單字查詢",d:"查英文、中文、變化形",tag:"快速查找"},
     {id:"quiz",group:"learn",icon:"✓",t:"單字測驗",d:"選擇題確認理解",tag:"檢查記憶"},
     {id:"grammar",group:"learn",icon:"¶",t:"文法學堂",d:`${G?.[lv]?.length||0} 個文法主題`,tag:"句型理解"},
     {id:"speak",group:"learn",icon:"◉",t:"口說練習",d:"聽、念、比對發音",tag:"開口練習"},
-    {id:"ai",group:"learn",icon:"AI",t:"AI 家教",d:"用 Gemini 問英文問題",tag:"個別指導"},
+    {id:"ai",group:"learn",icon:"AI",t:"AI 家教",d:"用 AI 問英文問題",tag:"個別指導"},
     {id:"translate",group:"learn",icon:"⇄",t:"AI 翻譯朗讀",d:"短句互譯、翻譯解析與英文發音",tag:"每分鐘 1 次"},
     {id:"reading",group:"read",icon:"R",t:"閱讀理解",d:`${R?.[lv]?.length||0} 篇短文練習`,tag:"短文測驗"},
     {id:"pictureBooks",group:"read",icon:"B",t:"互動童書",d:"點圖聽英文，走進雙語故事",tag:"有聲互動"},
@@ -2719,7 +2662,7 @@ function MenuV2({lv,onSelect,activeGroup="learn",onGroupChange,daily,c,xp,coins,
     {id:"achievements",group:"tools",icon:"★",t:"成就牆",d:`${achUnlocked.length}/${ACH_DEFS.length} 個已解鎖`,tag:"學習成果"},
     {id:"weak",group:"tools",icon:"!",t:"弱點單字",d:weakWords.length?`${weakWords.length} 個需要複習`:"目前沒有弱點紀錄",tag:"補強清單"},
     {id:"dashboard",group:"tools",icon:"▤",t:"學習報告",d:"查看 XP、連續天數與紀錄",tag:"進度分析"},
-    {id:"settings",group:"tools",icon:"Key",t:"設定",d:"朗讀與 Gemini 設定",tag:"設定"},
+    {id:"settings",group:"tools",icon:"Key",t:"設定",d:"朗讀與 AI 設定",tag:"設定"},
   ];
   const groups=[
     {id:"learn",icon:"▣",t:"學習",d:"單字、手寫、文法、口說",color:gradeTheme.groups?.learn||c.cl},
@@ -2796,8 +2739,8 @@ function normalizeExamAiWords(raw,count){
     return true;
   }).slice(0,count);
 }
-async function generateExamAiWords({term,lv,apiKey,count=10}){
-  if(!apiKey?.trim())throw new Error("請先到設定填入 Gemini API Key。");
+async function generateExamAiWords({term,lv,provider,apiKey,count=10}){
+  if(!aiReady(provider,apiKey))throw new Error("請先到設定填入 Gemini API Key。");
   const termLabel=EXAM_AI_TERMS.find(([id])=>id===term)?.[1]||LV[lv]?.l||"指定學年";
   const prompt=`你是台灣學生的英文考試複習老師。請依「${termLabel}」程度產生 ${count} 個適合考前複習的英文單字。
 
@@ -2811,16 +2754,10 @@ async function generateExamAiWords({term,lv,apiKey,count=10}){
 請輸出 STRICT JSON：
 {"words":["apple","school","water"]}`;
   let lastError;
-  const models=getGeminiModels();
+  const models=aiModels(provider);
   for(const model of models){
     try{
-      const res=await serviceFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:1800,temperature:0.55,responseMimeType:"application/json"}}),
-      });
-      const data=await res.json();
-      assertServiceResponse(res,data);
-      const text=(data?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
+      const {text}=await requestLesson("exam",{provider,apiKey,model},prompt,{maxOutputTokens:1800,temperature:0.55,responseMimeType:"application/json"});
       if(!text)continue;
       const words=normalizeExamAiWords(parseGrammarJson(text),count);
       if(words.length)return words;
@@ -3157,8 +3094,8 @@ function normalizePronunciationGuide(raw,item,lv,source="ai"){
     source,
   };
 }
-async function generatePronunciationGuide(item,lv,apiKey,coachingContext=null){
-  if(!item||!apiKey?.trim())throw new Error("需要 Gemini API Key 才能產生 AI 發音提示。");
+async function generatePronunciationGuide(item,lv,apiKey,coachingContext=null,provider){
+  if(!item||!aiReady(provider,apiKey))throw new Error("需要 Gemini API Key 才能產生 AI 發音提示。");
   const isSentence=item.type==="sentence";
   const target=speakGuideTarget(item);
   const contextKey=coachingContext?.heard?`:heard-${normalizeText(coachingContext.heard)}:${coachingContext.pct??0}`:"";
@@ -3203,16 +3140,10 @@ ${analysisBlock}
 - 文字要短，小學生也看得懂。
 - words 請固定回傳空陣列。`;
   let lastError;
-  const models=getGeminiModels();
+  const models=aiModels(provider);
   for(const model of models){
     try{
-      const res=await serviceFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:900,temperature:0.35,responseMimeType:"application/json"}}),
-      });
-      const data=await res.json();
-      assertServiceResponse(res,data);
-      const text=(data?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
+      const {text}=await requestLesson("pronunciation",{provider,apiKey,model},prompt,{maxOutputTokens:900,temperature:0.35,responseMimeType:"application/json"});
       if(!text)continue;
       const normalized=normalizePronunciationGuide(parseGrammarJson(text),item,lv,"ai");
       try{localStorage.setItem(cacheKey,JSON.stringify(normalized))}catch{}
@@ -3345,8 +3276,8 @@ function normalizeGrammarAi(raw,rule){
   }:null;
   return {simple,examples:examples.length?examples:fallback.examples.slice(0,3),practice};
 }
-async function generateGrammarAiExplanation(rule,lv,apiKey){
-  if(!rule||!apiKey?.trim())throw new Error("需要 Gemini API Key 才能產生 AI 講解。");
+async function generateGrammarAiExplanation(rule,lv,apiKey,provider){
+  if(!rule||!aiReady(provider,apiKey))throw new Error("需要 Gemini API Key 才能產生 AI 講解。");
   const cacheKey=`grammar_ai_${encodeURIComponent(`${lv}:${rule.t}`)}`;
   try{const cached=localStorage.getItem(cacheKey);if(cached)return normalizeGrammarAi(JSON.parse(cached),rule)}catch{}
   const guide=grammarGuide(rule);
@@ -3364,16 +3295,10 @@ async function generateGrammarAiExplanation(rule,lv,apiKey){
 請用繁體中文輸出 STRICT JSON：
 {"simple":"用學生聽得懂的方式講解 2-3 句","examples":[{"en":"英文例句","zh":"繁中翻譯"}],"practice":{"prompt":"一題含 ___ 的練習題","answer":"答案","explanation":"為什麼"}}`;
   let lastError;
-  const models=getGeminiModels();
+  const models=aiModels(provider);
   for(const model of models){
     try{
-      const res=await serviceFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:900,temperature:0.45,responseMimeType:"application/json"}}),
-      });
-      const data=await res.json();
-      assertServiceResponse(res,data);
-      const text=(data?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
+      const {text}=await requestLesson("grammar",{provider,apiKey,model},prompt,{maxOutputTokens:900,temperature:0.45,responseMimeType:"application/json"});
       if(!text)continue;
       const normalized=normalizeGrammarAi(parseGrammarJson(text),rule);
       try{localStorage.setItem(cacheKey,JSON.stringify(normalized))}catch{}
@@ -3757,7 +3682,7 @@ function normalizeStoryPayload(raw,{lv,petName,themeName}){
   };
 }
 
-export function StoryMode({lv,onBack,apiKey,pets,c,onXp,trackWeak,onOpenSettings,onOpenPets}){
+export function StoryMode({lv,onBack,provider,apiKey,pets,c,onXp,trackWeak,onOpenSettings,onOpenPets}){
   const[step,setStep]=useState("setup");// setup | loading | reading | quiz | done
   const[selectedPet,setSelectedPet]=useState(pets[0]||null);
   const[theme,setTheme]=useState("adventure");
@@ -3786,7 +3711,7 @@ export function StoryMode({lv,onBack,apiKey,pets,c,onXp,trackWeak,onOpenSettings
 
   const genStory=async()=>{
     if(storyRequestRef.current)return;
-    if(!apiKey?.trim()){onOpenSettings?.();setShowApiKeyInput(true);return}
+    if(!aiReady(provider,apiKey)){onOpenSettings?.();setShowApiKeyInput(true);return}
     if(!selectedPet){setError("先到海風小鎮迎接一位夥伴，再一起創造故事。");return}
     const controller=new AbortController();storyRequestRef.current=controller;
     setStep("loading");setError("");
@@ -3827,7 +3752,7 @@ Return STRICT JSON only (no markdown, no explanations):
   ]
 }`;
     try{
-      const parsed=await generateStoryPayload({apiKey:apiKey.trim(),prompt,pageCount:levelProfile.pages,signal:controller.signal});
+      const parsed=await generateStoryPayload({provider,apiKey,prompt,pageCount:levelProfile.pages,signal:controller.signal});
       if(storyRequestRef.current!==controller||controller.signal.aborted)return;
       setStory(normalizeStoryPayload(parsed,{lv,petName,themeName:themeObj.name}));
       rewardedQuestionsRef.current=new Set();
@@ -3865,7 +3790,7 @@ Return STRICT JSON only (no markdown, no explanations):
     return(<div><Hdr t="🔑 設定 Gemini API" onBack={()=>setShowApiKeyInput(false)} cl={c.cl}/>
       <div style={{...S.card,padding:"20px"}}>
         <div style={{fontSize:13,color:S.t2,lineHeight:1.7,marginBottom:14}}>
-          故事模式共用全站 Gemini API Key。請到統一設定頁輸入或更新，回來後即可開始產生故事。<br/>
+          目前選用 Google Gemini。請到設定頁檢查自己的 Key，或選擇 OpenAI。<br/>
           也可以到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style={{color:c.cl}}>Google AI Studio</a> 建立 API Key。
         </div>
         <button onClick={()=>onOpenSettings?.()} style={{...S.btn,background:c.cl,color:"#fff",width:"100%",padding:"14px",fontSize:14,marginTop:12}}>前往 Key 設定</button>
@@ -3924,7 +3849,7 @@ Return STRICT JSON only (no markdown, no explanations):
       <button onClick={genStory} style={{...S.btn,background:`linear-gradient(135deg,${c.cl},${c.ac})`,color:"#fff",width:"100%",padding:"16px",fontSize:15,boxShadow:`0 4px 12px ${c.cl}44`}}>✨ 開始生成故事</button>
 
       <div style={{fontSize:11,color:S.t3,textAlign:"center",marginTop:8}}>
-        {apiKey?"✓ API Key 已設定":<button onClick={()=>onOpenSettings?.()} style={{background:"none",border:"none",color:c.cl,fontSize:11,textDecoration:"underline",cursor:"pointer"}}>前往 Key 設定</button>}
+        {provider==="openai"?"OpenAI · 本站免費提供":apiKey?"✓ API Key 已設定":<button onClick={()=>onOpenSettings?.()} style={{background:"none",border:"none",color:c.cl,fontSize:11,textDecoration:"underline",cursor:"pointer"}}>前往 Key 設定</button>}
       </div>
     </div>);
   }

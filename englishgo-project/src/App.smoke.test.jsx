@@ -337,6 +337,7 @@ describe('EnglishGo app smoke flow', () => {
     fireEvent.click(settingsCard);
 
     expect(await screen.findByRole('heading', { name: '設定', exact: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:/Google Gemini/}));
     expect(screen.getByText('Gemini API Key')).toBeInTheDocument();
     expect(screen.queryByText('Giphy API Key')).not.toBeInTheDocument();
   });
@@ -353,6 +354,7 @@ describe('EnglishGo app smoke flow', () => {
   });
 
   it('opens AI tutor with polished practice starters', async () => {
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.setItem('eg_gemkey', JSON.stringify('test-gemini-key'));
     await openElementaryMenu();
 
@@ -369,6 +371,7 @@ describe('EnglishGo app smoke flow', () => {
   });
 
   it('opens the safe AI translation reader from the learning menu', async () => {
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.setItem('eg_gemkey', JSON.stringify('test-gemini-key'));
     await openElementaryMenu();
 
@@ -383,6 +386,7 @@ describe('EnglishGo app smoke flow', () => {
   });
 
   it('opens shared API key settings from the translation reader', async () => {
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.removeItem('eg_gemkey');
     await openElementaryMenu();
 
@@ -395,6 +399,7 @@ describe('EnglishGo app smoke flow', () => {
   });
 
   it('shows expanded grammar content with AI explanation for the current topic', async () => {
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.setItem('eg_gemkey', JSON.stringify('test-gemini-key'));
     localStorage.removeItem('grammar_ai_elementary%3ABe%20%E5%8B%95%E8%A9%9E');
 
@@ -570,6 +575,7 @@ describe('EnglishGo app smoke flow', () => {
   it('opens speaking practice and checks the recorded word without a separate text step', async () => {
     const media = mockVoiceRecording();
     const pauseAudio = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.setItem('eg_gemkey', JSON.stringify('test-gemini-key'));
     assessRecording.mockResolvedValue({ speechDetected: true, transcript: 'apple', delivery: 'clear', tip: 'keep_going', focus: 'apple' });
     try {
@@ -655,6 +661,7 @@ describe('EnglishGo app smoke flow', () => {
   });
 
   it('keeps AI pronunciation coaching hidden until there is a speaking result', async () => {
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.setItem('eg_gemkey', JSON.stringify('test-gemini-key'));
     localStorage.removeItem('speak_pron_elementary%3Aapple');
     const restoreSpeechRecognition = installMockSpeechRecognition();
@@ -676,6 +683,7 @@ describe('EnglishGo app smoke flow', () => {
   });
 
   it('uses the whole sentence as the AI pronunciation target in sentence practice', async () => {
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.setItem('eg_gemkey', JSON.stringify('test-gemini-key'));
     localStorage.removeItem('speak_pron_elementary%3Ai%20like%20to%20eat%20apples');
     const restoreSpeechRecognition = installMockSpeechRecognition();
@@ -703,6 +711,7 @@ describe('EnglishGo app smoke flow', () => {
   it('turns the same recording into one small practice tip for the child', async () => {
     const media = mockVoiceRecording();
     const pauseAudio = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.setItem('eg_gemkey', JSON.stringify('test-gemini-key'));
     assessRecording.mockResolvedValue({ speechDetected: true, transcript: 'I like apples', delivery: 'practice', tip: 'listen_again', focus: '' });
     try {
@@ -754,6 +763,7 @@ describe('EnglishGo app smoke flow', () => {
   });
 
   it('generates grade-semester exam words into the review range with AI', async () => {
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.setItem('eg_gemkey', JSON.stringify('test-gemini-key'));
 
     await openElementaryMenu();
@@ -820,6 +830,7 @@ describe('EnglishGo app smoke flow', () => {
   });
 
   it('opens dictionary lookup results from the SRS card back', async () => {
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.setItem('eg_gemkey', JSON.stringify('test-gemini-key'));
     localStorage.removeItem('kid_dict_v2_elementary%3Aapple');
     const randomMock = vi.spyOn(Math, 'random').mockReturnValue(0.999999);
@@ -873,6 +884,7 @@ describe('EnglishGo app smoke flow', () => {
   });
 
   it('uses the optimized SRS study layout after flipping a card', async () => {
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.removeItem('eg_gemkey');
 
     await openElementaryMenu();
@@ -899,6 +911,7 @@ describe('EnglishGo app smoke flow', () => {
   });
 
   it('generates a level-aware AI story with reading guidance', async () => {
+    localStorage.setItem('eg_ai_provider', 'gemini');
     localStorage.setItem('eg_gemkey', JSON.stringify('test-gemini-key'));
     saveTownSnapshot(null, { worldState: applyTownAction(createTownWorld(), { type: 'ADOPT_STARTER', speciesId: 'garden-rabbit' }).world, coins: 0, revision: 0, pending: [] });
 
